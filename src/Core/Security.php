@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use DOMDocument;
+use DOMElement;
+use DOMNode;
+
+/**
+ * Oturum, güvenlik başlıkları ve içerik temizleme.
+ */
+final class Security
+{
+    private static string $nonce = '';
+
+    /** İzin verilen içerik etiketleri ve öznitelikleri. */
+    private const ALLOWED_TAGS = [
+        'p' => [], 'br' => [], 'hr' => [],
+        'h2' => [], 'h3' => [], 'h4' => [],
+        'ul' => [], 'ol' => [], 'li' => [],
+        'blockquote' => [], 'pre' => [], 'code' => [],
+        'strong' => [], 'b' => [], 'em' => [], 'i' => [],
+        'a' => ['href', 'title'],
+        'img' => ['src', 'alt', 'width', 'height', 'loading'],
+        'figure' => [], 'figcaption' => [],
+        'table' => [], 'thead' => [], 'tbody' => [], 'tr' => [],
+        'th' => [], 'td' => [], 'sup' => [], 'sub' => [],
+    ];
+
+    /** İçeriğiyle birlikte tamamen kaldırılacak etiketler. */
+    private const DROP_TAGS = [
+        'script', 'style', 'iframe', 'object', 'embed', 'form', 'input',
+        'button', 'textarea', 'select', 'link', 'meta', 'base', 'svg', 'math',
+        'template', 'noscript',
+    ];
+
+    public static function startSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        session_name('tamio_session');
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => base_path() === '' ? '/' : base_path(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure' => $isHttps,
+        ]);
+        session_start();
+    }
+
+    public static function nonce(): string
+    {
+        if (self::$nonce === '') {
+            self::$nonce = base64_encode(random_bytes(16));
+        }
+        return self::$nonce;
+    }
+
+    public static function sendHeaders(): void
+    {
+        $nonce = self::nonce();
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+        header(
+            "Content-Security-Policy: default-src 'self'; "
+            . "script-src 'self' 'nonce-{$nonce}' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net https://adservice.google.com; "
+            . "style-src 'self' 'unsafe-inline'; "
+            . "img-src 'self' data: https:; "
+            . "font-src 'self' data:; "
+            . "connect-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://pagead2.googlesyndication.com; "
+            . "frame-src https://googleads.g.doubleclick.net https://*.googlesyndication.com https://*.doubleclick.net; "
+            . "base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self'"
+        );
+    }
+
+    /**
+     * Yönetici içeriğindeki HTML'i beyaz listeye göre temizler.
+     */
+    public static function sanitizeHtml(string $html): string
+    {
+        if (trim($html) === '') {
+            return '';
+        }
+        $doc = new DOMDocument('1.0', 'UTF-8');
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="__root">'
+            . $html . '</div></body></html>',
+            LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
+        );
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $root = $doc->getElementById('__root');
+        if (!$root instanceof DOMElement) {
+            return '';
+        }
+        self::cleanNode($root);
+
+        $output = '';
+        foreach (iterator_to_array($root->childNodes) as $child) {
+            $output .= $doc->saveHTML($child);
+        }
+        return trim($output);
+    }
+
+    private static function cleanNode(DOMNode $node): void
+    {
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            if (!($child instanceof DOMElement)) {
+                // Yorumları kaldır, metin düğümlerini koru.
+                if ($child->nodeType === XML_COMMENT_NODE) {
+                    $node->removeChild($child);
+                }
+                continue;
+            }
+            $tag = strtolower($child->tagName);
+
+            if (in_array($tag, self::DROP_TAGS, true)) {
+                $node->removeChild($child);
+                continue;
+            }
+
+            self::cleanNode($child);
+
+            if (!array_key_exists($tag, self::ALLOWED_TAGS)) {
+                // Bilinmeyen etiketi kaldır, içeriğini koru.
+                while ($child->firstChild !== null) {
+                    $node->insertBefore($child->firstChild, $child);
+                }
+                $node->removeChild($child);
+                continue;
+            }
+
+            $allowedAttrs = self::ALLOWED_TAGS[$tag];
+            $attrs = [];
+            foreach (iterator_to_array($child->attributes) as $attr) {
+                $attrs[] = $attr->name;
+            }
+            foreach ($attrs as $attrName) {
+                $name = strtolower($attrName);
+                $value = $child->getAttribute($attrName);
+                if (!in_array($name, $allowedAttrs, true) || !self::isSafeAttribute($tag, $name, $value)) {
+                    $child->removeAttribute($attrName);
+                }
+            }
+
+            if ($tag === 'a') {
+                $child->setAttribute('rel', 'noopener noreferrer');
+            }
+            if ($tag === 'img') {
+                $child->setAttribute('loading', 'lazy');
+                if (!$child->hasAttribute('alt')) {
+                    $child->setAttribute('alt', '');
+                }
+            }
+        }
+    }
+
+    private static function isSafeAttribute(string $tag, string $name, string $value): bool
+    {
+        $value = trim($value);
+        if ($name === 'href') {
+            return self::isSafeUrl($value, ['http', 'https', 'mailto', 'tel'], true);
+        }
+        if ($name === 'src') {
+            return self::isSafeUrl($value, ['http', 'https'], true);
+        }
+        if ($name === 'width' || $name === 'height') {
+            return $value === '' || ctype_digit($value);
+        }
+        if (in_array($name, ['alt', 'title'], true)) {
+            return true;
+        }
+        if ($name === 'loading') {
+            return in_array($value, ['lazy', 'eager'], true);
+        }
+        return false;
+    }
+
+    /**
+     * Göreli yollar veya izin verilen şemalar dışındaki adresleri reddeder.
+     *
+     * @param list<string> $schemes
+     */
+    public static function isSafeUrl(string $url, array $schemes = ['http', 'https'], bool $allowRelative = false): bool
+    {
+        $url = trim($url);
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+            return false;
+        }
+        if ($allowRelative && (str_starts_with($url, '/') || str_starts_with($url, '#') || str_starts_with($url, '?'))) {
+            return !str_starts_with($url, '//') && !str_contains($url, '\\');
+        }
+        $parts = parse_url($url);
+        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+            return false;
+        }
+        return in_array(strtolower($parts['scheme']), $schemes, true);
+    }
+}

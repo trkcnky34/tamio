@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Models\Media;
+use App\Models\Post;
+
+final class MediaAdminController extends AdminController
+{
+    public function __construct()
+    {
+        parent::__construct();
+        \App\Core\Auth::requireRole('editor');
+    }
+
+    public function index(): void
+    {
+        $posts = Post::paginate('post', 1, 1000, null, null)['items'];
+        $pages = Post::paginate('page', 1, 1000, null, null)['items'];
+        $contents = array_merge($posts, $pages);
+        usort($contents, static fn (array $a, array $b): int => strcasecmp((string) $a['title'], (string) $b['title']));
+
+        $this->render('admin/media/index', [
+            'pageTitle' => 'Medya Kütüphanesi',
+            'items' => Media::all(),
+            'contents' => $contents,
+        ]);
+    }
+
+    public function upload(): void
+    {
+        verify_csrf();
+        [$path, $error] = Media::handleUpload();
+        if ($error !== null) {
+            flash('error', $error);
+        } else {
+            flash('success', 'Görsel yüklendi: ' . (string) $path);
+        }
+        redirect('/admin/medya');
+    }
+
+    public function delete(): void
+    {
+        verify_csrf();
+        $path = trim((string) ($_POST['path'] ?? ''));
+        [$ok, $error] = Media::delete($path);
+        if ($ok) {
+            flash('success', 'Görsel silindi.');
+        } else {
+            flash('error', $error ?? 'Görsel silinemedi.');
+        }
+        redirect('/admin/medya');
+    }
+
+    public function setAlt(): void
+    {
+        verify_csrf();
+        $path = trim((string) ($_POST['path'] ?? ''));
+        $alt = trim((string) ($_POST['alt'] ?? ''));
+        if ($path !== '') {
+            \App\Models\Media::setAlt($path, $alt);
+            flash('success', 'Alt metin güncellendi.');
+        }
+        redirect('/admin/medya');
+    }
+
+    public function addToPost(): void
+    {
+        verify_csrf();
+        $path = trim((string) ($_POST['path'] ?? ''));
+        $postId = (int) ($_POST['post_id'] ?? 0);
+        $mode = (string) ($_POST['mode'] ?? 'featured');
+        if (!in_array($mode, ['featured', 'content'], true)) {
+            $mode = 'featured';
+        }
+        $error = Media::addToPost($postId, $path, $mode);
+        if ($error !== null) {
+            flash('error', $error);
+        } else {
+            flash('success', $mode === 'featured'
+                ? 'Görsel öne çıkan görsel olarak eklendi.'
+                : 'Görsel yazı içeriğine eklendi.');
+        }
+        redirect('/admin/medya');
+    }
+}

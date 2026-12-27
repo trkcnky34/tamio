@@ -1,0 +1,376 @@
+<?php
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$port = 8099;
+$tmp = sys_get_temp_dir() . '/tamio-test-' . getmypid();
+if (!is_dir($tmp)) {
+    mkdir($tmp, 0777, true);
+}
+$uploads = $tmp . '/uploads';
+if (!is_dir($uploads)) {
+    mkdir($uploads, 0777, true);
+}
+$dbPath = $tmp . '/database.sqlite';
+
+$env = array_merge(getenv() ?: [], [
+    'DB_PATH' => $dbPath,
+    'APP_URL' => "http://127.0.0.1:{$port}",
+    'APP_ENV' => 'local',
+    'APP_DEBUG' => '1',
+    'ADMIN_USERNAME' => 'admin',
+    'ADMIN_PASSWORD' => 'admin123',
+    'ADMIN_EMAIL' => 'admin@example.com',
+]);
+
+$failures = 0;
+function check(bool $condition, string $message): void
+{
+    global $failures;
+    if ($condition) {
+        echo "PASS: {$message}\n";
+    } else {
+        echo "FAIL: {$message}\n";
+        $failures++;
+    }
+}
+
+function http_request(string $method, string $url, ?string $body = null, string $cookie = ''): array
+{
+    $parts = parse_url($url);
+    $host = $parts['host'] ?? '127.0.0.1';
+    $port = $parts['port'] ?? 80;
+    $path = ($parts['path'] ?? '/');
+    if (isset($parts['query'])) {
+        $path .= '?' . $parts['query'];
+    }
+    $fp = @fsockopen($host, $port, $errno, $errstr, 5);
+    if (!is_resource($fp)) {
+        return [0, '', '', ''];
+    }
+    $request = $method . ' ' . $path . " HTTP/1.1\r\n";
+    $request .= 'Host: ' . $host . "\r\n";
+    if ($cookie !== '') {
+        $request .= 'Cookie: ' . $cookie . "\r\n";
+    }
+    if ($body !== null) {
+        $request .= "Content-Type: application/x-www-form-urlencoded\r\n";
+        $request .= 'Content-Length: ' . strlen($body) . "\r\n";
+    }
+    $request .= "Connection: close\r\n\r\n";
+    if ($body !== null) {
+        $request .= $body;
+    }
+    fwrite($fp, $request);
+    $response = '';
+    while (!feof($fp)) {
+        $response .= fgets($fp, 4096);
+    }
+    fclose($fp);
+
+    $chunks = explode("\r\n\r\n", $response, 2);
+    $head = $chunks[0] ?? '';
+    $body = $chunks[1] ?? '';
+    $status = 0;
+    if (preg_match('#^HTTP/\S+\s+(\d+)#', $head, $m)) {
+        $status = (int) $m[1];
+    }
+    $setCookie = '';
+    if (preg_match('/Set-Cookie:\s*tamio_session=([^;]+)/i', $head, $m)) {
+        $setCookie = $m[1];
+    }
+    $location = '';
+    if (preg_match('/Location:\s*(.+)/i', $head, $m)) {
+        $location = trim($m[1]);
+    }
+    return [$status, $body, $setCookie, $location];
+}
+
+
+function http_upload(string $url, string $fileName, string $fileContent, string $csrfToken, string $cookie): array
+{
+    $parts = parse_url($url);
+    $host = $parts['host'] ?? '127.0.0.1';
+    $port = $parts['port'] ?? 80;
+    $path = ($parts['path'] ?? '/');
+    if (isset($parts['query'])) {
+        $path .= '?' . $parts['query'];
+    }
+    $fp = @fsockopen($host, $port, $errno, $errstr, 5);
+    if (!is_resource($fp)) {
+        return [0, '', '', ''];
+    }
+    $boundary = '----TamioTest' . bin2hex(random_bytes(8));
+    $body = '';
+    $body .= "--{$boundary}\r\n";
+    $body .= "Content-Disposition: form-data; name=\"_token\"\r\n\r\n";
+    $body .= $csrfToken . "\r\n";
+    $body .= "--{$boundary}\r\n";
+    $body .= "Content-Disposition: form-data; name=\"file\"; filename=\"{$fileName}\"\r\n";
+    $body .= "Content-Type: text/markdown\r\n\r\n";
+    $body .= $fileContent . "\r\n";
+    $body .= "--{$boundary}--\r\n";
+
+    $request = "POST {$path} HTTP/1.1\r\n";
+    $request .= "Host: {$host}\r\n";
+    if ($cookie !== '') {
+        $request .= "Cookie: {$cookie}\r\n";
+    }
+    $request .= "Content-Type: multipart/form-data; boundary={$boundary}\r\n";
+    $request .= "Content-Length: " . strlen($body) . "\r\n";
+    $request .= "Connection: close\r\n\r\n";
+    $request .= $body;
+    fwrite($fp, $request);
+    $response = '';
+    while (!feof($fp)) {
+        $response .= fgets($fp, 4096);
+    }
+    fclose($fp);
+
+    $chunks = explode("\r\n\r\n", $response, 2);
+    $head = $chunks[0] ?? '';
+    $body = $chunks[1] ?? '';
+    $status = 0;
+    if (preg_match('#^HTTP/\S+\s+(\d+)#', $head, $m)) {
+        $status = (int) $m[1];
+    }
+    $setCookie = '';
+    if (preg_match('/Set-Cookie:\s*tamio_session=([^;]+)/i', $head, $m)) {
+        $setCookie = $m[1];
+    }
+    $location = '';
+    if (preg_match('/Location:\s*(.+)/i', $head, $m)) {
+        $location = trim($m[1]);
+    }
+    return [$status, $body, $setCookie, $location];
+}
+
+function csrf_token(string $html): string
+{
+    if (preg_match('/name="_token" value="([^"]+)"/', $html, $m)) {
+        return $m[1];
+    }
+    return '';
+}
+
+$seedCmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/database/seed.php');
+$seedProc = proc_open($seedCmd, [
+    0 => ['pipe', 'r'],
+    1 => ['file', $tmp . '/seed.log', 'w'],
+    2 => ['file', $tmp . '/seed.err', 'w'],
+], $pipes, $root, $env);
+if (!is_resource($seedProc)) {
+    fwrite(STDERR, "Seed süreci başlatılamadı.\n");
+    exit(1);
+}
+fclose($pipes[0]);
+$seedStatus = proc_close($seedProc);
+if ($seedStatus !== 0) {
+    fwrite(STDERR, "Seed başarısız. Detay: " . $tmp . "/seed.err\n");
+    exit(1);
+}
+
+$serverCmd = escapeshellarg(PHP_BINARY)
+    . ' -S 127.0.0.1:' . $port
+    . ' -t ' . escapeshellarg($root . '/public')
+    . ' ' . escapeshellarg($root . '/public/router.php');
+$serverProc = proc_open($serverCmd, [
+    0 => ['pipe', 'r'],
+    1 => ['file', $tmp . '/server.log', 'w'],
+    2 => ['file', $tmp . '/server.err', 'w'],
+], $pipes, $root, $env);
+if (!is_resource($serverProc)) {
+    fwrite(STDERR, "Sunucu başlatılamadı.\n");
+    exit(1);
+}
+fclose($pipes[0]);
+
+$ready = false;
+for ($i = 0; $i < 50; $i++) {
+    [$status] = http_request('GET', "http://127.0.0.1:{$port}/");
+    if ($status !== 0) {
+        $ready = true;
+        break;
+    }
+    usleep(100000);
+}
+if (!$ready) {
+    fwrite(STDERR, "Sunucu yanıt vermedi. Detay: " . $tmp . "/server.err\n");
+    
+proc_terminate($serverProc);
+    proc_close($serverProc);
+    exit(1);
+}
+
+$base = "http://127.0.0.1:{$port}";
+
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200, 'Ana sayfa 200 döner');
+
+[$status, $body] = http_request('GET', $base . '/sitemap.xml');
+check($status === 200 && str_contains($body, '<loc>'), 'sitemap.xml geçerli ve adres içerir');
+
+[$status, $body] = http_request('GET', $base . '/robots.txt');
+check($status === 200 && str_contains($body, 'User-agent') && str_contains($body, 'GPTBot'), 'robots.txt AI bot izinlerini içerir');
+
+[$status, $body] = http_request('GET', $base . '/llms.txt');
+check($status === 200 && str_contains($body, '.md'), 'llms.txt Markdown bağlantıları içerir');
+
+[$status, $body] = http_request('GET', $base . '/php-ile-hafif-cms-nasil-kurulur.md');
+check($status === 200 && str_contains($body, 'PHP ile Hafif'), 'Yazı Markdown çıktısı döner');
+
+[$status, $body, $cookie] = http_request('GET', $base . '/admin/login');
+$loginToken = csrf_token($body);
+[$status, $body, $cookie, $location] = http_request('POST', $base . '/admin/login', http_build_query([
+    'username' => 'admin',
+    'password' => 'admin123',
+    '_token' => $loginToken,
+]), 'tamio_session=' . $cookie);
+check($status === 302 && str_contains($location, '/admin'), 'Yönetici girişi başarılı');
+$sessionCookie = 'tamio_session=' . ($cookie !== '' ? $cookie : '');
+
+[$status, $body] = http_request('GET', $base . '/admin', null, $sessionCookie);
+check($status === 200, 'Panel oturumla açılır');
+
+[$status, $body] = http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => 'CSRF Test',
+    'content' => '<p>test</p>',
+]), $sessionCookie);
+check($status === 419, 'CSRF belirteci olmayan istek reddedilir (419)');
+
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$formToken = csrf_token($body);
+$title = 'Otomatik Test Yazısı ' . time();
+[$status, $body, $c, $location] = http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => $title,
+    'slug' => '',
+    'excerpt' => '',
+    'content' => '<p>Otomatik test içeriği.</p>',
+    'status' => 'draft',
+    '_token' => $formToken,
+]), $sessionCookie);
+check($status === 302, 'Yeni yazı oluşturulur');
+
+if (preg_match('#/admin/posts/(\d+)/edit#', $location, $m)) {
+    $postId = (int) $m[1];
+    [$status, $body] = http_request('GET', $base . '/admin/posts', null, $sessionCookie);
+    check(str_contains($body, $title), 'Oluşturulan yazı listede görünür');
+
+    [$status, $body] = http_request('GET', $base . "/admin/posts/{$postId}/edit", null, $sessionCookie);
+    $deleteToken = csrf_token($body);
+    [$status, $body, $c2, $loc] = http_request('POST', $base . "/admin/posts/{$postId}/delete", http_build_query([
+        '_token' => $deleteToken,
+    ]), $sessionCookie);
+    check($status === 302, 'Yazı silinir');
+
+    [$status, $body] = http_request('GET', $base . '/admin/posts', null, $sessionCookie);
+    check(!str_contains($body, $title), 'Silinen yazı listeden kalkar');
+} else {
+    check(false, 'Oluşturulan yazının kimliği alınamadı');
+}
+
+// ---- Yeni özellik duman testleri ----
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+check($status === 200, 'İçerik aktar sayfası açılır');
+
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+check($status === 200, 'Kullanıcılar sayfası açılır');
+
+[$status, $body] = http_request('GET', $base . '/admin/denetim', null, $sessionCookie);
+check($status === 200, 'Denetim günlüğü sayfası açılır');
+
+[$status, $body] = http_request('GET', $base . '/admin/icerik/disari-aktar', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'posts'), 'İçerik dışa aktarımı JSON döner');
+
+// Rol kapısı: author kullanıcısı ayarlar sayfasına erişemez.
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$ut = csrf_token($body);
+$uname = 'authtest' . time();
+[$status, $body] = http_request('POST', $base . '/admin/kullanicilar', http_build_query([
+    'username' => $uname,
+    'email' => $uname . '@example.com',
+    'password' => 'password123',
+    'role' => 'author',
+    '_token' => $ut,
+]), $sessionCookie);
+check($status === 302, 'Author kullanıcı oluşturulur');
+
+[$status, $body, $cookie] = http_request('GET', $base . '/admin/login');
+$lt = csrf_token($body);
+[$status, $body, $ac, $loc] = http_request('POST', $base . '/admin/login', http_build_query([
+    'username' => $uname,
+    'password' => 'password123',
+    '_token' => $lt,
+]), 'tamio_session=' . $cookie);
+$authorCookie = 'tamio_session=' . ($ac !== '' ? $ac : '');
+[$status, $body] = http_request('GET', $base . '/admin/ayarlar', null, $authorCookie);
+check($status === 403, 'Author kullanıcısı ayarlar sayfasına erişemez (403)');
+
+[$status, $body] = http_request('GET', $base . '/admin/posts', null, $authorCookie);
+check($status === 200, 'Author kullanıcısı yazı listesini görebilir');
+
+
+// ---- Yorum, analitik ve içe aktarım testleri ----
+$slug = 'php-ile-hafif-cms-nasil-kurulur';
+[$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);
+$ct = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/' . $slug . '/yorum', http_build_query([
+    'author_name' => 'Test Yorumcu',
+    'author_email' => 'test@example.com',
+    'content' => 'Test yorumu icerigi',
+    '_token' => $ct,
+]), $sessionCookie);
+
+[$status, $body] = http_request('GET', $base . '/' . $slug . '?yanit=1#yorumlar', null, $sessionCookie);
+$ct2 = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/' . $slug . '/yorum', http_build_query([
+    'author_name' => 'Test Yorumcu 2',
+    'content' => 'Yanit yorumu',
+    'parent_id' => '1',
+    '_token' => $ct2,
+]), $sessionCookie);
+check($status === 302, 'Yanıt yorumu gönderimi yönlendirme döner');
+
+[$status, $body] = http_request('GET', $base . '/admin', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Toplam'), 'Analitik özeti panelde görünür');
+
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$it = csrf_token($body);
+$md = "# İçe Aktarılan Test
+
+Bu bir test içeriğidir.";
+[$status, $body, $c, $loc] = http_upload($base . '/admin/icerik/ice-aktar', 'import.md', $md, $it, $sessionCookie);
+check($status === 302, 'İçerik içe aktarımı yönlendirme döner');
+
+// ---- Rate limiting duman testi ----
+[$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);
+$rlt = csrf_token($body);
+$lastStatus = 0;
+for ($i = 0; $i < 6; $i++) {
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/' . $slug . '/yorum', http_build_query([
+        'author_name' => 'RL User ' . $i,
+        'content' => 'Rate limit test yorumu ' . $i,
+        '_token' => $rlt,
+    ]), $sessionCookie);
+    $lastStatus = $status;
+}
+check($lastStatus === 302, 'Rate limit aşıldığında da yönlendirme döner');
+
+proc_terminate($serverProc);
+@proc_close($serverProc);
+
+@unlink($tmp . '/database.sqlite');
+@unlink($tmp . '/seed.log');
+@unlink($tmp . '/seed.err');
+@unlink($tmp . '/server.log');
+@unlink($tmp . '/server.err');
+@rmdir($tmp . '/uploads');
+@rmdir($tmp);
+
+echo "\n";
+if ($failures === 0) {
+    echo "Tüm testler başarılı.\n";
+    exit(0);
+}
+echo "{$failures} test başarısız.\n";
+exit(1);

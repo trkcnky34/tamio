@@ -1,0 +1,8 @@
+storage/database.sqlite
+storage/backups/
+storage/cache/
+public/uploads/
+tests/run.*.log
+.env
+.claude/
+.impeccable/

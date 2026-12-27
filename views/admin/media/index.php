@@ -1,0 +1,69 @@
+<?php
+declare(strict_types=1);
+
+/** @var list<array<string, mixed>> $items */
+/** @var list<array<string, mixed>> $contents */
+?>
+<?php $items = $items ?? []; $contents = $contents ?? []; $hasContents = $contents !== []; ?>
+<div class="panel">
+    <h2 class="panel-title">Görsel yükle</h2>
+    <form method="post" action="<?= e(url('/admin/medya/yukle')) ?>" enctype="multipart/form-data" class="inline-form">
+        <?= csrf_field() ?>
+        <div class="field field-grow">
+            <label for="media-file">Görsel (JPEG, PNG, WebP, GIF · en fazla 5 MB)</label>
+            <input id="media-file" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Yükle</button>
+    </form>
+    <p class="hint">Yüklenen görseller GD ile yeniden kodlanır ve rastgele bir adla kaydedilir.</p>
+</div>
+
+<div class="panel">
+    <h2 class="panel-title">Medya kütüphanesi</h2>
+    <?php if ($items === []): ?>
+        <p class="muted">Henüz görsel yok. Yukarıdan yükleyin.</p>
+    <?php else: ?>
+        <div class="media-grid">
+            <?php foreach ($items as $item): ?>
+                <article class="media-card">
+                    <img src="<?= e(url((string) $item['path'])) ?>" alt="" loading="lazy">
+                    <div class="media-meta">
+                        <code><?= e((string) $item['name']) ?></code>
+                        <small class="slug"><?= (int) $item['width'] ?>×<?= (int) $item['height'] ?> · <?= number_format((int) $item['size'] / 1024, 1) ?> KB</small>
+                    </div>
+                    <div class="media-usage">
+                        <?php if ($item['used']): ?>
+                            <span>Kullanılıyor: <?= e(implode(', ', array_map(static fn (array $u): string => $u['title'], $item['usedBy']))) ?></span>
+                        <?php else: ?>
+                            <span class="muted">Kullanılmıyor</span>
+                        <?php endif; ?>
+                    </div>
+                    <form method="post" action="<?= e(url('/admin/medya/yaziya-ekle')) ?>" class="media-add-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
+                        <?php if (!$hasContents): ?>
+                            <p class="muted">Eklenecek yazı/sayfa yok.</p>
+                        <?php else: ?>
+                        <select name="post_id" required>
+                            <option value="">— Yazı seçin —</option>
+                            <?php foreach ($contents as $content): ?>
+                                <option value="<?= (int) $content['id'] ?>"><?= e(($content['type'] === 'page' ? '[Sayfa] ' : '') . $content['title']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <select name="mode">
+                            <option value="featured">Öne çıkan</option>
+                            <option value="content">İçeriğe ekle</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-block">Yazıya ekle</button>
+                        <?php endif; ?>
+                    </form>
+                    <form method="post" action="<?= e(url('/admin/medya/sil')) ?>" data-confirm="“<?= e((string) $item['name']) ?>” silinsin mi?">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
+                        <button type="submit" class="table-action danger"<?= $item['used'] ? ' disabled' : '' ?>>Sil</button>
+                    </form>
+                </article>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>

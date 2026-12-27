@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Core\Database;
+
+final class Category
+{
+    /** @return list<array<string, mixed>> */
+    public static function all(): array
+    {
+        $sql = "SELECT c.*, (
+                    SELECT COUNT(*) FROM posts p
+                    WHERE p.category_id = c.id AND p.type = 'post' AND p.status = 'published'
+                ) AS post_count
+                FROM categories c
+                ORDER BY c.name COLLATE NOCASE ASC";
+        return Database::pdo()->query($sql)->fetchAll();
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function find(int $id): ?array
+    {
+        $stmt = Database::pdo()->prepare('SELECT * FROM categories WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function findBySlug(string $slug): ?array
+    {
+        $stmt = Database::pdo()->prepare('SELECT * FROM categories WHERE slug = :slug LIMIT 1');
+        $stmt->execute([':slug' => $slug]);
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
+    public static function uniqueSlug(string $slug, ?int $ignoreId = null): string
+    {
+        $base = $slug !== '' ? $slug : 'kategori';
+        $candidate = $base;
+        $i = 2;
+        $pdo = Database::pdo();
+        while (true) {
+            $sql = 'SELECT id FROM categories WHERE slug = :slug';
+            $params = [':slug' => $candidate];
+            if ($ignoreId !== null) {
+                $sql .= ' AND id != :id';
+                $params[':id'] = $ignoreId;
+            }
+            $stmt = $pdo->prepare($sql . ' LIMIT 1');
+            $stmt->execute($params);
+            if ($stmt->fetch() === false) {
+                return $candidate;
+            }
+            $candidate = $base . '-' . $i;
+            $i++;
+        }
+    }
+
+    public static function create(string $name, string $slug, string $description): int
+    {
+        $stmt = Database::pdo()->prepare(
+            'INSERT INTO categories (name, slug, description) VALUES (:name, :slug, :description)'
+        );
+        $stmt->execute([':name' => $name, ':slug' => $slug, ':description' => $description]);
+        return (int) Database::pdo()->lastInsertId();
+    }
+
+    public static function update(int $id, string $name, string $slug, string $description): void
+    {
+        $stmt = Database::pdo()->prepare(
+            'UPDATE categories SET name = :name, slug = :slug, description = :description WHERE id = :id'
+        );
+        $stmt->execute([':name' => $name, ':slug' => $slug, ':description' => $description, ':id' => $id]);
+    }
+
+    public static function delete(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('DELETE FROM categories WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+}

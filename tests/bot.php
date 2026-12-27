@@ -1,0 +1,133 @@
+<?php
+declare(strict_types=1);
+
+$tmpDb = sys_get_temp_dir() . '/tamio-bot-test-' . getmypid() . '.sqlite';
+@unlink($tmpDb);
+putenv('DB_PATH=' . $tmpDb);
+putenv('APP_URL=http://127.0.0.1:8099');
+putenv('APP_ENV=local');
+putenv('APP_DEBUG=1');
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+$failures = 0;
+function check(bool $condition, string $message): void
+{
+    global $failures;
+    if ($condition) {
+        echo "PASS: {$message}\n";
+    } else {
+        echo "FAIL: {$message}\n";
+        $failures++;
+    }
+}
+
+// RSS parse
+$rss = '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>'
+    . '<item><title>Ilk Haber</title><link>https://example.com/1</link><description>Ozet 1</description></item>'
+    . '<item><title>Ikinci Haber</title><link>https://example.com/2</link><description>Ozet 2</description></item>'
+    . '</channel></rss>';
+$items = \App\Services\RssFetcher::parse($rss);
+check(is_array($items) && count($items) === 2, 'RSS iki oge cikarir');
+check(($items[0]['title'] ?? '') === 'Ilk Haber', 'RSS baslik okunur');
+check(($items[0]['link'] ?? '') === 'https://example.com/1', 'RSS baglanti okunur');
+check(($items[0]['description'] ?? '') === 'Ozet 1', 'RSS aciklama okunur');
+
+// Atom parse
+$atom = '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>T</title>'
+    . '<entry><title>Atom Haber</title><link href="https://example.com/atom" rel="alternate"/><summary>Atom ozet</summary></entry></feed>';
+$atomItems = \App\Services\RssFetcher::parse($atom);
+check(is_array($atomItems) && count($atomItems) === 1, 'Atom bir oge cikarir');
+check(($atomItems[0]['link'] ?? '') === 'https://example.com/atom', 'Atom baglanti okunur');
+
+// Deduplication at model level
+$authorId = \App\Models\Author::create('Test Yazar', 'test-yazar', 'tema', 'ton');
+$postId = \App\Models\Post::create([
+    'type' => 'post',
+    'title' => 'Mevcut Yazi',
+    'slug' => \App\Models\Post::uniqueSlug('mevcut-yazi'),
+    'excerpt' => '',
+    'content' => 'icerik',
+    'category_id' => null,
+    'status' => 'draft',
+    'featured_image' => '',
+    'seo_title' => '',
+    'seo_description' => '',
+    'source_url' => 'https://example.com/1',
+    'published_at' => null,
+]);
+$found = \App\Models\Post::findBySourceUrl('https://example.com/1');
+check(is_array($found) && (int) $found['id'] === $postId, 'Kaynak URL ile yazi bulunur');
+$missing = \App\Models\Post::findBySourceUrl('https://example.com/none');
+check($missing === null, 'Bilinmeyen kaynak URL bulunmaz');
+
+// Bot run with unreachable source does not crash
+$sourceId = \App\Models\Source::create('Kotu Kaynak', 'rss', 'https://127.0.0.1:1/nope.xml', null, $authorId, true);
+$summary = \App\Services\BotRunner::run(['source_id' => $sourceId, 'per_source' => 1]);
+check(is_array($summary), 'Bot calismasi dizi doner');
+check(($summary['generated'] ?? -1) === 0, 'Ulasilamayan kaynak yazi uretmez');
+
+// Local feed server for BotRunner generation tests.
+$feedDir = sys_get_temp_dir() . '/tamio-feed-test-' . getmypid();
+@mkdir($feedDir, 0777, true);
+file_put_contents($feedDir . '/feed.xml', '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>'
+    . '<item><title>Uzun Haber</title><link>http://127.0.0.1:8097/article.md</link><description>Kisa ozet</description></item>'
+    . '<item><title>Kisa Haber</title><link>http://127.0.0.1:8097/missing.md</link><description>Kisa</description></item>'
+    . '</channel></rss>');
+file_put_contents($feedDir . '/article.md', str_repeat('Bu uzun bir icerik cumlesidir. ', 20));
+
+$descriptors = [
+    0 => ['pipe', 'r'],
+    1 => ['pipe', 'w'],
+    2 => ['pipe', 'w'],
+];
+$process = proc_open(PHP_BINARY . ' -S 127.0.0.1:8097 -t ' . escapeshellarg($feedDir), $descriptors, $pipes);
+$ready = false;
+for ($i = 0; $i < 30; $i++) {
+    $socket = @fsockopen('127.0.0.1', 8097, $errno, $errstr, 1);
+    if (is_resource($socket)) {
+        fclose($socket);
+        $ready = true;
+        break;
+    }
+    usleep(100000);
+}
+check($ready, 'Yerel besleme sunucusu basladi');
+
+if ($ready) {
+    // AI fallback: point to an invalid local endpoint so AI fails and template mode is used.
+    putenv('AI_API_KEY=dummy-key');
+    putenv('AI_PROVIDER=openai');
+    putenv('AI_BASE_URL=http://127.0.0.1:8097/nope');
+    putenv('AI_MODEL=test-model');
+
+    $feedSourceId = \App\Models\Source::create('Test Feed', 'rss', 'http://127.0.0.1:8097/feed.xml', null, $authorId, true);
+    $firstRun = \App\Services\BotRunner::run(['source_id' => $feedSourceId, 'per_source' => 5]);
+    check(is_array($firstRun), 'Bot calismasi dizi doner');
+    check(($firstRun['generated'] ?? -1) === 1, 'Uzun icerikli bir yazi uretir');
+    check(($firstRun['skipped'] ?? -1) >= 1, 'Kisa icerik atlanir');
+    check(isset($firstRun['articles'][0]) && ($firstRun['articles'][0]['mode'] ?? '') === 'template', 'AI basarisiz olunca sablon moda duser');
+
+    // Duplicate links are skipped on the second run.
+    $secondRun = \App\Services\BotRunner::run(['source_id' => $feedSourceId, 'per_source' => 5]);
+    check(is_array($secondRun), 'Ikinci bot calismasi dizi doner');
+    check(($secondRun['generated'] ?? -1) === 0, 'Yinelenen kaynak URL yazi uretmez');
+    check(($secondRun['skipped'] ?? -1) >= 2, 'Yinelenen ve kisa icerikler atlanir');
+
+    putenv('AI_API_KEY=');
+    putenv('AI_BASE_URL=');
+}
+
+if (is_resource($process)) {
+    foreach ($pipes as $pipe) {
+        fclose($pipe);
+    }
+    proc_terminate($process);
+    proc_close($process);
+}
+@unlink($feedDir . '/feed.xml');
+@unlink($feedDir . '/article.md');
+@rmdir($feedDir);
+
+@unlink($tmpDb);
+echo "\n";
+exit($failures === 0 ? 0 : 1);

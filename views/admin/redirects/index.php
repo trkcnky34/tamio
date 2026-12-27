@@ -1,0 +1,50 @@
+<?php
+declare(strict_types=1);
+/** @var list<array<string,mixed>> $redirects */
+$redirects = $redirects ?? [];
+?>
+<div class="panel">
+    <h1 class="page-title">Yönlendirmeler</h1>
+</div>
+<div class="panel">
+    <form method="post" action="<?= e(url('/admin/yonlendirmeler')) ?>">
+        <?= csrf_field() ?>
+        <div class="field-row">
+            <div class="field">
+                <label class="field-label" for="old_path">Eski adres</label>
+                <input id="old_path" type="text" name="old_path" placeholder="/eski-yazi" required>
+            </div>
+            <div class="field">
+                <label class="field-label" for="new_path">Yeni adres</label>
+                <input id="new_path" type="text" name="new_path" placeholder="/yeni-yazi veya https://..." required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Ekle</button>
+    </form>
+</div>
+<div class="panel">
+    <?php if ($redirects === []): ?>
+        <p class="muted">Henüz yönlendirme yok.</p>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Eski</th><th>Yeni</th><th>Kod</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($redirects as $redirect): ?>
+                    <tr>
+                        <td><?= e($redirect['old_path']) ?></td>
+                        <td><?= e($redirect['new_path']) ?></td>
+                        <td><?= (int) $redirect['status_code'] ?></td>
+                        <td>
+                            <form method="post" action="<?= e(url('/admin/yonlendirmeler/' . $redirect['id'] . '/sil')) ?>">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="table-action danger">Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>

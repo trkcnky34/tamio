@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+/** @var App\Core\Router $router */
+
+// ---- Ön yüz ----
+$router->get('/', [App\Controllers\SiteController::class, 'home']);
+$router->get('/sayfa/{page}', [App\Controllers\SiteController::class, 'home']);
+$router->get('/kategori/{slug}', [App\Controllers\SiteController::class, 'category']);
+$router->get('/etiket/{slug}', [App\Controllers\SiteController::class, 'tag']);
+$router->get('/kategori/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'category']);
+$router->get('/ara', [App\Controllers\SiteController::class, 'search']);
+$router->get('/feed.xml', [App\Controllers\SiteController::class, 'feed']);
+$router->get('/sitemap.xml', [App\Controllers\SiteController::class, 'sitemap']);
+$router->get('/robots.txt', [App\Controllers\SiteController::class, 'robots']);
+$router->get('/llms.txt', [App\Controllers\SiteController::class, 'llms']);
+$router->get('/llms-full.txt', [App\Controllers\SiteController::class, 'llmsFull']);
+$router->get('/ads.txt', [App\Controllers\SiteController::class, 'adsTxt']);
+
+// ---- Yönetim: oturum ----
+$router->get('/admin/sifre-sifirla', [App\Controllers\AuthController::class, 'showForgot']);
+$router->post('/admin/sifre-sifirla', [App\Controllers\AuthController::class, 'sendReset']);
+$router->get('/admin/sifre-yeni', [App\Controllers\AuthController::class, 'showReset']);
+$router->post('/admin/sifre-yeni', [App\Controllers\AuthController::class, 'resetPassword']);
+$router->get('/admin/login', [App\Controllers\AuthController::class, 'showLogin']);
+$router->post('/admin/login', [App\Controllers\AuthController::class, 'login']);
+$router->get('/admin/login/2fa', [App\Controllers\AuthController::class, 'show2fa']);
+$router->post('/admin/login/2fa', [App\Controllers\AuthController::class, 'verify2fa']);
+$router->post('/admin/logout', [App\Controllers\AuthController::class, 'logout']);
+
+// ---- Yönetim: panel ----
+$router->get('/admin', [App\Controllers\DashboardController::class, 'index']);
+
+// Yazılar
+$router->get('/admin/posts', [App\Controllers\PostAdminController::class, 'posts']);
+$router->get('/admin/posts/new', [App\Controllers\PostAdminController::class, 'createPost']);
+$router->post('/admin/posts', [App\Controllers\PostAdminController::class, 'storePost']);
+$router->get('/admin/posts/{id}/edit', [App\Controllers\PostAdminController::class, 'editPost']);
+$router->post('/admin/posts/{id}', [App\Controllers\PostAdminController::class, 'updatePost']);
+$router->post('/admin/posts/{id}/delete', [App\Controllers\PostAdminController::class, 'destroyPost']);
+$router->post('/admin/posts/{id}/restore', [App\Controllers\PostAdminController::class, 'restorePost']);
+$router->post('/admin/posts/{id}/purge', [App\Controllers\PostAdminController::class, 'purgePost']);
+$router->post('/admin/posts/{id}/revision/{rev}/geri-yukle', [App\Controllers\PostAdminController::class, 'restoreRevision']);
+$router->post('/admin/posts/bulk', [App\Controllers\PostAdminController::class, 'bulkPost']);
+
+// Sayfalar
+$router->get('/admin/pages', [App\Controllers\PostAdminController::class, 'pages']);
+$router->get('/admin/pages/new', [App\Controllers\PostAdminController::class, 'createPage']);
+$router->post('/admin/pages', [App\Controllers\PostAdminController::class, 'storePage']);
+$router->get('/admin/pages/{id}/edit', [App\Controllers\PostAdminController::class, 'editPage']);
+$router->post('/admin/pages/{id}', [App\Controllers\PostAdminController::class, 'updatePage']);
+$router->post('/admin/pages/{id}/delete', [App\Controllers\PostAdminController::class, 'destroyPage']);
+$router->post('/admin/pages/{id}/restore', [App\Controllers\PostAdminController::class, 'restorePage']);
+$router->post('/admin/pages/{id}/purge', [App\Controllers\PostAdminController::class, 'purgePage']);
+$router->post('/admin/pages/bulk', [App\Controllers\PostAdminController::class, 'bulkPage']);
+
+// Kategoriler
+$router->get('/admin/kategoriler', [App\Controllers\CategoryAdminController::class, 'index']);
+$router->post('/admin/kategoriler', [App\Controllers\CategoryAdminController::class, 'create']);
+$router->get('/admin/kategoriler/{id}/edit', [App\Controllers\CategoryAdminController::class, 'edit']);
+$router->post('/admin/kategoriler/{id}', [App\Controllers\CategoryAdminController::class, 'update']);
+$router->post('/admin/kategoriler/{id}/delete', [App\Controllers\CategoryAdminController::class, 'destroy']);
+
+// Yorumlar
+$router->post('/{slug}/yorum', [App\Controllers\CommentController::class, 'submit']);
+$router->get('/admin/yorumlar', [App\Controllers\CommentController::class, 'adminIndex']);
+$router->post('/admin/yorumlar', [App\Controllers\CommentController::class, 'adminUpdate']);
+
+// Medya kütüphanesi
+$router->get('/admin/medya', [App\Controllers\MediaAdminController::class, 'index']);
+$router->post('/admin/medya/yukle', [App\Controllers\MediaAdminController::class, 'upload']);
+$router->post('/admin/medya/sil', [App\Controllers\MediaAdminController::class, 'delete']);
+$router->post('/admin/medya/yaziya-ekle', [App\Controllers\MediaAdminController::class, 'addToPost']);
+$router->post('/admin/medya/alt', [App\Controllers\MediaAdminController::class, 'setAlt']);
+
+// Reklam alanları
+$router->get('/admin/reklamlar', [App\Controllers\AdAdminController::class, 'index']);
+$router->post('/admin/reklamlar', [App\Controllers\AdAdminController::class, 'update']);
+
+// Eklentiler
+$router->get('/admin/eklentiler', [App\Controllers\PluginAdminController::class, 'index']);
+$router->post('/admin/eklentiler/etkinlestir', [App\Controllers\PluginAdminController::class, 'activate']);
+$router->post('/admin/eklentiler/devre-disi', [App\Controllers\PluginAdminController::class, 'deactivate']);
+
+// Yönlendirmeler
+$router->get('/admin/yonlendirmeler', [App\Controllers\RedirectAdminController::class, 'index']);
+$router->post('/admin/yonlendirmeler', [App\Controllers\RedirectAdminController::class, 'store']);
+$router->post('/admin/yonlendirmeler/{id}/sil', [App\Controllers\RedirectAdminController::class, 'destroy']);
+
+// Temalar
+$router->get('/admin/temalar', [App\Controllers\ThemeAdminController::class, 'index']);
+$router->post('/admin/temalar/yeni', [App\Controllers\ThemeAdminController::class, 'create']);
+$router->get('/admin/temalar/duzenle', [App\Controllers\ThemeAdminController::class, 'edit']);
+$router->post('/admin/temalar/kaydet', [App\Controllers\ThemeAdminController::class, 'save']);
+$router->post('/admin/temalar/aktif', [App\Controllers\ThemeAdminController::class, 'activate']);
+$router->post('/admin/temalar/sil', [App\Controllers\ThemeAdminController::class, 'delete']);
+
+$router->post('/admin/temalar/kopyala', [App\Controllers\ThemeAdminController::class, 'duplicate']);
+$router->get('/admin/temalar/indir', [App\Controllers\ThemeAdminController::class, 'export']);
+$router->post('/admin/temalar/ice-aktar', [App\Controllers\ThemeAdminController::class, 'import']);
+$router->post('/admin/temalar/sifirla', [App\Controllers\ThemeAdminController::class, 'reset']);
+
+// Bot
+$router->get('/admin/bot', [App\Controllers\BotAdminController::class, 'index']);
+$router->post('/admin/bot/calistir', [App\Controllers\BotAdminController::class, 'run']);
+$router->get('/admin/bot/kaynaklar', [App\Controllers\SourceAdminController::class, 'index']);
+$router->post('/admin/bot/kaynaklar', [App\Controllers\SourceAdminController::class, 'create']);
+$router->get('/admin/bot/kaynaklar/{id}/duzenle', [App\Controllers\SourceAdminController::class, 'edit']);
+$router->post('/admin/bot/kaynaklar/{id}', [App\Controllers\SourceAdminController::class, 'update']);
+$router->post('/admin/bot/kaynaklar/{id}/sil', [App\Controllers\SourceAdminController::class, 'destroy']);
+$router->get('/admin/bot/yazarlar', [App\Controllers\AuthorAdminController::class, 'index']);
+$router->post('/admin/bot/yazarlar', [App\Controllers\AuthorAdminController::class, 'create']);
+$router->get('/admin/bot/yazarlar/{id}/duzenle', [App\Controllers\AuthorAdminController::class, 'edit']);
+$router->post('/admin/bot/yazarlar/{id}', [App\Controllers\AuthorAdminController::class, 'update']);
+$router->post('/admin/bot/yazarlar/{id}/sil', [App\Controllers\AuthorAdminController::class, 'destroy']);
+
+// SEO
+$router->get('/admin/seo', [App\Controllers\SeoAdminController::class, 'audit']);
+$router->get('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 'analyze']);
+$router->post('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 'analyze']);
+
+// Ayarlar
+$router->get('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'index']);
+$router->get('/admin/icerik', [App\Controllers\ContentAdminController::class, 'index']);
+$router->get('/admin/icerik/disari-aktar', [App\Controllers\ContentAdminController::class, 'export']);
+$router->post('/admin/icerik/ice-aktar', [App\Controllers\ContentAdminController::class, 'import']);
+$router->get('/admin/denetim', [App\Controllers\AuditAdminController::class, 'index']);
+$router->get('/admin/api-tokenler', [App\Controllers\ApiTokenAdminController::class, 'index']);
+$router->post('/admin/api-tokenler', [App\Controllers\ApiTokenAdminController::class, 'create']);
+$router->post('/admin/api-tokenler/iptal', [App\Controllers\ApiTokenAdminController::class, 'revoke']);
+$router->get('/admin/webhooks', [App\Controllers\WebhookAdminController::class, 'index']);
+$router->post('/admin/webhooks', [App\Controllers\WebhookAdminController::class, 'store']);
+$router->post('/admin/webhooks/sil', [App\Controllers\WebhookAdminController::class, 'delete']);
+$router->post('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'update']);
+$router->get('/admin/yedek', [App\Controllers\SettingsAdminController::class, 'backup']);
+
+// Hesap
+$router->get('/admin/hesap', [App\Controllers\AccountAdminController::class, 'index']);
+$router->post('/admin/hesap', [App\Controllers\AccountAdminController::class, 'update']);
+$router->post('/admin/hesap/2fa/baslat', [App\Controllers\AccountAdminController::class, 'start2fa']);
+$router->post('/admin/hesap/2fa/etkinlestir', [App\Controllers\AccountAdminController::class, 'enable2fa']);
+$router->post('/admin/hesap/2fa/devre-disi', [App\Controllers\AccountAdminController::class, 'disable2fa']);
+
+// Kullanıcılar ve roller
+$router->get('/admin/kullanicilar', [App\Controllers\UserAdminController::class, 'index']);
+$router->post('/admin/kullanicilar', [App\Controllers\UserAdminController::class, 'create']);
+$router->post('/admin/kullanicilar/rol', [App\Controllers\UserAdminController::class, 'updateRole']);
+
+// ---- API ----
+$router->get('/api/posts', [App\Controllers\ApiController::class, 'posts']);
+$router->get('/api/posts/{slug}', [App\Controllers\ApiController::class, 'show']);
+
+// ---- Genel içerik rotaları (en sonda olmalı; /admin gibi sabit yolları gölgelemesin) ----
+$router->get('/{key}.txt', [App\Controllers\SiteController::class, 'indexNowKey']);
+$router->get('/{slug}.md', [App\Controllers\SiteController::class, 'markdown']);
+$router->get('/{slug}', [App\Controllers\SiteController::class, 'show']);

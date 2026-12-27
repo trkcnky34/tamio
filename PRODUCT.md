@@ -1,0 +1,55 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Primary user is a content publisher or blog author who manages their own site. They write, edit, publish, and moderate content, often alone or in a small team.
+
+## Product Purpose
+
+Tamio is a lightweight, fast, and search-friendly blog/CMS built with PHP. It exists to provide a simpler alternative to WordPress for publishing content, with strong SEO and AI-search support.
+
+## Positioning
+
+A small, self-hosted PHP CMS with built-in SEO, LLM-friendly output, ad slots, media library, comments, tags, and themes, without a heavy framework.
+
+## Operating Context
+
+Content is managed through a web admin panel. The site runs on PHP with SQLite by default and can be deployed on shared hosting such as cPanel. Publishing workflows include drafts, categories, tags, featured images, comments, and theme editing.
+
+## Capabilities and Constraints
+
+- Content types: posts and pages.
+- Taxonomies: categories and tags.
+- Comments with moderation.
+- Media library with upload and reuse checks.
+- Ad slots with AdSense support.
+- SEO metadata, sitemap, robots.txt, llms.txt, Markdown output.
+- Theme CSS editing and activation.
+- Plugin system with action/filter hooks.
+- No heavy framework; PDO with prepared statements.
+
+## Brand Commitments
+
+No fixed brand assets or visual identity constraints are established yet.
+
+## Evidence on Hand
+
+- Existing codebase with seeded demo content, admin panel, and automated tests.
+- README with installation and cPanel deployment instructions.
+
+## Product Principles
+
+- Keep the codebase small and understandable.
+- Prefer security by default.
+- Support search engines and AI assistants.
+- Make common publishing tasks simple from the admin panel.
+
+## Accessibility & Inclusion
+
+No specific accessibility standard is established yet; basic semantic HTML and skip links are present.
