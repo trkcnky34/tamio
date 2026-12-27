@@ -35,21 +35,17 @@ final class AdAdminController extends AdminController
             flash('error', 'AdSense yayıncı kimliği ca-pub-1234567890123456 biçiminde olmalı.');
             redirect('/admin/reklamlar');
         }
-        Settings::set('adsense_publisher', $publisher);
-        Settings::set('ads_placeholder', isset($_POST['ads_placeholder']) ? '1' : '0');
-
         $extra = trim((string) ($_POST['ads_txt_extra'] ?? ''));
         if (strlen($extra) > 2000) {
             flash('error', 'ads.txt ek satırları çok uzun.');
             redirect('/admin/reklamlar');
         }
-        Settings::set('ads_txt_extra', $extra);
-
         $enabled = is_array($_POST['enabled'] ?? null) ? $_POST['enabled'] : [];
         $slotIds = is_array($_POST['slot'] ?? null) ? $_POST['slot'] : [];
         $heights = is_array($_POST['min_height'] ?? null) ? $_POST['min_height'] : [];
         $customs = is_array($_POST['custom_html'] ?? null) ? $_POST['custom_html'] : [];
 
+        $updates = [];
         foreach (AdSlot::DEFAULTS as $name => $meta) {
             $slotId = trim((string) ($slotIds[$name] ?? ''));
             if ($slotId !== '' && (ctype_digit($slotId) === false || strlen($slotId) > 20)) {
@@ -62,13 +58,19 @@ final class AdAdminController extends AdminController
                 redirect('/admin/reklamlar');
             }
             $minHeight = max(50, min(600, (int) ($heights[$name] ?? 120)));
-            AdSlot::update($name, [
+            $updates[$name] = [
                 'enabled' => isset($enabled[$name]) ? 1 : 0,
                 'adsense_slot' => $slotId,
                 'min_height' => $minHeight,
                 'custom_html' => $customHtml,
-            ]);
+            ];
         }
+        Settings::setMany([
+            'adsense_publisher' => $publisher,
+            'ads_placeholder' => isset($_POST['ads_placeholder']) ? '1' : '0',
+            'ads_txt_extra' => $extra,
+        ]);
+        AdSlot::updateMany($updates);
 
         flash('success', 'Reklam ayarları kaydedildi.');
         redirect('/admin/reklamlar');

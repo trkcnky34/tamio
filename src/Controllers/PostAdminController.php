@@ -12,7 +12,6 @@ use App\Models\Media;
 use App\Models\Post;
 use App\Models\Redirect;
 use App\Models\Tag;
-use App\Services\IndexNowService;
 
 final class PostAdminController extends AdminController
 {
@@ -321,14 +320,11 @@ final class PostAdminController extends AdminController
         if ($id === null) {
             $input['author_id'] = Auth::user() !== null ? (int) Auth::user()['id'] : null;
             $newId = Post::create($input);
-            if ($type === 'post') {
+                if ($type === 'post') {
                 Tag::syncPost($newId, $tagIds);
             }
             AuditLog::record('post.create', $type, $newId, $input['title']);
-            if ($input['status'] === 'published') {
-            IndexNowService::ping(url('/' . $input['slug']));
-            \App\Models\Webhook::dispatch('post.published', ['id' => $newId, 'title' => $input['title'], 'slug' => $input['slug']]);
-        }
+            \App\Services\PublicationService::processPost($newId);
         \App\Models\Webhook::dispatch('post.created', ['id' => $newId, 'title' => $input['title'], 'slug' => $input['slug']]);
         flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' oluşturuldu.');
             redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $newId . '/edit?saved=' . time());
@@ -342,10 +338,7 @@ final class PostAdminController extends AdminController
             Tag::syncPost($id, $tagIds);
         }
         AuditLog::record('post.update', $type, $id, $input['title']);
-        if ($input['status'] === 'published') {
-            IndexNowService::ping(url('/' . $input['slug']));
-            \App\Models\Webhook::dispatch('post.published', ['id' => $id, 'title' => $input['title'], 'slug' => $input['slug']]);
-        }
+        \App\Services\PublicationService::processPost($id);
         flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' güncellendi.');
         redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $id . '/edit?saved=' . time());
     }

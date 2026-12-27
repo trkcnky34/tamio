@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Core\Security;
 use App\Core\Settings;
+use App\Core\BackupManager;
 
 final class SettingsAdminController extends AdminController
 {
@@ -18,17 +19,13 @@ final class SettingsAdminController extends AdminController
     public function backup(): void
     {
         \App\Core\Auth::requireLogin();
-        $dir = ROOT_PATH . '/storage/backups';
-        if (!is_dir($dir)) {
-            mkdir($dir, 0775, true);
-        }
-        $file = $dir . '/tamio-' . date('Y-m-d-His') . '.sqlite';
-        $src = (string) config('db_path');
-        if (!copy($src, $file)) {
+        $backup = BackupManager::create('manual');
+        if ($backup === null) {
             flash('error', 'Yedek oluşturulamadı.');
             redirect('/admin/ayarlar');
             return;
         }
+        $file = ROOT_PATH . '/storage/backups/' . $backup['file'];
         header('Content-Type: application/octet-stream');
         header('Content-Disposition: attachment; filename="' . basename($file) . '"');
         header('Content-Length: ' . filesize($file));
@@ -124,9 +121,7 @@ final class SettingsAdminController extends AdminController
             redirect('/admin/ayarlar');
         }
 
-        foreach ($values as $key => $value) {
-            Settings::set($key, $value);
-        }
+        Settings::setMany($values);
         flash('success', 'Ayarlar kaydedildi.');
         redirect('/admin/ayarlar');
     }

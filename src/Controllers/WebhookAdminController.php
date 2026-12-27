@@ -19,7 +19,33 @@ final class WebhookAdminController extends AdminController
         $this->render('admin/webhooks/index', [
             'pageTitle' => 'Web Kancaları',
             'hooks' => Webhook::all(),
+            'queue' => Webhook::queue(),
         ]);
+    }
+
+    public function process(): void
+    {
+        verify_csrf();
+        $result = Webhook::processQueue();
+        flash('success', 'Kuyruk işlendi: ' . $result['processed'] . ' deneme, ' . $result['sent'] . ' başarılı, ' . $result['failed'] . ' başarısız.');
+        redirect('/admin/webhooks');
+    }
+
+    public function test(): void
+    {
+        verify_csrf();
+        \App\Models\Webhook::dispatch('test.ping', ['message' => 'Tamio test']);
+        $result = \App\Models\Webhook::processQueue();
+        flash('success', 'Test gönderildi: ' . $result['sent'] . ' başarılı, ' . $result['failed'] . ' başarısız.');
+        redirect('/admin/webhooks');
+    }
+
+    public function retry(): void
+    {
+        verify_csrf();
+        $ok = Webhook::retry((int) ($_POST['id'] ?? 0));
+        flash($ok ? 'success' : 'error', $ok ? 'Webhook yeniden denemek için kuyruğa alındı.' : 'Yeniden denenecek başarısız kayıt bulunamadı.');
+        redirect('/admin/webhooks');
     }
 
     public function store(): void

@@ -26,6 +26,7 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        self::$pdo->sqliteCreateFunction('tamio_now', static fn (): string => date('Y-m-d H:i:s'), 0);
         self::$pdo->exec('PRAGMA journal_mode = WAL');
         self::$pdo->exec('PRAGMA foreign_keys = ON');
 
@@ -65,6 +66,14 @@ final class Database
             if (!in_array('author_id', $names, true)) {
                 self::$pdo->exec('ALTER TABLE posts ADD COLUMN author_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
             }
+            if (!in_array('published_notified_at', $names, true)) {
+                self::$pdo->exec('ALTER TABLE posts ADD COLUMN published_notified_at TEXT');
+                self::$pdo->exec(
+                    "UPDATE posts SET published_notified_at = COALESCE(published_at, created_at)
+                     WHERE status = 'published' AND deleted_at IS NULL
+                        AND (published_at IS NULL OR published_at <= tamio_now())"
+                );
+            }
         } catch (\Throwable $e) {
             // posts tablosu henüz yok; şema oluşturacak.
         }
@@ -87,5 +96,10 @@ final class Database
             throw new \RuntimeException('Veritabanı başlatılmadı.');
         }
         return self::$pdo;
+    }
+
+    public static function close(): void
+    {
+        self::$pdo = null;
     }
 }

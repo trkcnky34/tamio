@@ -6,10 +6,10 @@
 </div>
 <div class="panel">
     <h2 class="panel-title">İçe aktar</h2>
-    <p class="muted">Markdown dosyasını taslak yazı olarak içe aktarır.</p>
+    <p class="muted">Markdown dosyası taslak yazı olarak; Tamio JSON dışa aktarımı ise en fazla 100 yazı ve sayfa olarak içe aktarılır.</p>
     <form method="post" action="<?= e(url('/admin/icerik/ice-aktar')) ?>" enctype="multipart/form-data">
         <?= csrf_field() ?>
-        <input type="file" name="file" accept=".md,.txt,.markdown" required>
+        <input type="file" name="file" accept=".md,.txt,.markdown,.json,application/json" required>
         <button type="submit" class="btn btn-primary">İçe aktar</button>
     </form>
 </div>

@@ -655,7 +655,7 @@
         });
     });
 
-    // ---- Yayın durumu özet satırı ----
+        // ---- Yayın durumu özet satırı ----
     function updatePublishSummary() {
         if (!publishSummary || !statusSelect) return;
         const status = statusSelect.value;
@@ -716,7 +716,21 @@
         const text = String(content.value).replace(/<[^>]*>/g, ' ').trim();
         const words = text === '' ? 0 : text.split(/\s+/).length;
         const minutes = words === 0 ? 0 : Math.max(1, Math.ceil(words / 200));
-        el.textContent = words === 0 ? '' : words + ' kelime · ~' + minutes + ' dk okuma';
+        el.textContent = words + ' kelime · ~' + minutes + ' dk okuma';
+
+        // SEO title counter (from SEO metabox)
+        const seoTitleInput = document.getElementById('seo_title');
+        const seoTitleCount = document.getElementById('seo_title_count');
+        if (seoTitleInput && seoTitleCount) {
+            seoTitleCount.textContent = seoTitleInput.value.length + '/120';
+        }
+
+        // SEO description counter (from SEO metabox)
+        const seoDescInput = document.getElementById('seo_description');
+        const seoDescCount = document.getElementById('seo_description_count');
+        if (seoDescInput && seoDescCount) {
+            seoDescCount.textContent = seoDescInput.value.length + '/320';
+        }
     }
 
     function updatePreviews() {

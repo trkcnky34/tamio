@@ -14,6 +14,10 @@ $basePath = $type === 'page' ? '/admin/pages' : '/admin/posts';
 $action = $editing ? url($basePath . '/' . $post['id']) : url($basePath);
 $featured = (string) ($post['featured_image'] ?? '');
 $publishLabel = $editing ? 'Değişiklikleri kaydet' : ($type === 'page' ? 'Sayfayı oluştur' : 'Yazıyı oluştur');
+$publishedAt = !empty($post['published_at']) ? strtotime((string) $post['published_at']) : null;
+$publishState = $post['status'] === 'published'
+    ? ($publishedAt === null || $publishedAt <= time() ? 'published' : 'scheduled')
+    : 'draft';
 
 $fieldAttrs = static function (string $id, string $errorKey, string $extraDescribedBy = '') use ($errors): string {
     if (!isset($errors[$errorKey])) {
@@ -37,7 +41,8 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
       data-saved-at="<?= (int) ($savedAt ?? 0) ?>">
     <?= csrf_field() ?>
 
-    <div class="publish-bar" role="region" aria-label="Yayın">
+    <div class="publish-sentinel" aria-hidden="true"></div>
+    <div class="publish-bar" role="region" aria-label="Yayın" data-state="<?= $publishState ?>">
         <div class="publish-fields">
             <label class="publish-field">
                 <span class="publish-field-label" id="status-label">Durum</span>
@@ -86,8 +91,10 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                 <div class="editor-toolbar" role="toolbar" aria-label="Biçimlendirme">
                     <button type="button" tabindex="0" data-wrap="strong" title="Kalın (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B"><strong>Kalın</strong></button>
                     <button type="button" tabindex="-1" data-wrap="em" title="İtalik (Ctrl+I)" aria-keyshortcuts="Control+I Meta+I"><em>İtalik</em></button>
+                    <span class="tb-sep" aria-hidden="true"></span>
                     <button type="button" tabindex="-1" data-insert="h2" title="Bölüm başlığı">H2</button>
                     <button type="button" tabindex="-1" data-insert="h3" title="Alt başlık">H3</button>
+                    <span class="tb-sep" aria-hidden="true"></span>
                     <button type="button" tabindex="-1" data-wrap="a" title="Bağlantı ekle (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">Bağlantı</button>
                     <button type="button" tabindex="-1" data-insert="ul" title="Madde işaretli liste">Liste</button>
                     <button type="button" tabindex="-1" data-insert="blockquote" title="Alıntı">Alıntı</button>
@@ -95,7 +102,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <button type="button" tabindex="-1" data-media-picker title="Medya kütüphanesinden görsel ekle">Görsel</button>
                     <span class="toolbar-hint">Görseli içerik alanına sürükleyin veya dosya seçin</span>
                 </div>
-                <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" placeholder="İçeriğinizi buraya yazın; görselleri buraya sürükleyebilir ya da araç çubuğundaki Görsel düğmesini kullanabilirsiniz." data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
                 <div id="upload-progress" class="upload-progress" hidden>
                     <div id="upload-progress-bar" class="upload-progress-bar" role="progressbar" aria-label="Görsel yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
                     <span id="upload-progress-text" class="sr-only"></span>
@@ -149,7 +156,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
             <div class="panel">
                 <h2 class="panel-title">Önizleme</h2>
                 <div id="search-preview" class="seo-preview" role="group" aria-label="Arama sonucu önizlemesi"></div>
-                <div id="social-preview" class="seo-preview" role="group" style="margin-top:12px;" aria-label="Sosyal paylaşım önizlemesi"></div>
+                <div id="social-preview" class="seo-preview" role="group" aria-label="Sosyal paylaşım önizlemesi"></div>
             </div>
 
             <?php if ($editing && !empty($revisions)): ?>
@@ -188,6 +195,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
             </div>
         </div>
 
+
         <div class="editor-side">
             <div class="panel">
                 <h2 class="panel-title">Sınıflandırma</h2>
@@ -212,8 +220,6 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                 <div class="featured-drop" data-featured-drop aria-label="Öne çıkan görsel için görsel bırakın">
                     <?php if ($featured !== ''): ?>
                         <img id="featured-preview" class="image-preview" src="<?= e(image_url($featured)) ?>" alt="Öne çıkan görsel önizlemesi">
-                    <?php else: ?>
-                        <p class="hint">Buraya bir görsel sürükleyin, dosya seçin ya da adres yapıştırın.</p>
                     <?php endif; ?>
                     <label class="field-label" for="featured_image">Görsel yükle (JPEG, PNG, WebP, GIF · en fazla 5 MB)</label>
                     <input id="featured_image" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif"<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
@@ -228,6 +234,10 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 
             <?php if ($editing && $post['status'] === 'published'): ?>
                 <a class="view-link" href="<?= e(url('/' . $post['slug'])) ?>" target="_blank" rel="noopener">Yayındaki hâlini gör ↗</a>
+            <?php endif; ?>
+            <?php if ($editing): ?>
+                <?php $previewToken = \App\Core\PreviewToken::create((int) $post['id']); ?>
+                <a class="view-link" href="<?= e(url('/onizleme/' . $post['id'] . '/' . $previewToken)) ?>" target="_blank" rel="noopener">Taslak önizleme ↗</a>
             <?php endif; ?>
         </div>
     </div>

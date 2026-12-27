@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\HtmlToMarkdown;
+use App\Core\PageCache;
 use App\Core\Seo;
 use App\Core\Settings;
 use App\Models\AdSlot;
@@ -33,7 +34,7 @@ final class SiteController
             return;
         }
 
-        view('site/home', [
+        $this->cachedView('site/home', [
             'posts' => $result['items'],
             'total' => $result['total'],
             'page' => $pageNumber,
@@ -62,7 +63,7 @@ final class SiteController
         $totalPages = max(1, (int) ceil($result['total'] / $perPage));
         $seo['next'] = $pageNumber < $totalPages ? url('/kategori/' . $category['slug'] . '/sayfa/' . ($pageNumber + 1)) : null;
 
-        view('site/category', [
+        $this->cachedView('site/category', [
             'category' => $category,
             'posts' => $result['items'],
             'total' => $result['total'],
@@ -83,7 +84,7 @@ final class SiteController
         $pageNumber = max(1, (int) $page);
         $perPage = max(1, min(30, (int) setting('posts_per_page', '9')));
         $items = Tag::postsByTag((int) $tag['id'], 100);
-        view('site/tag', [
+        $this->cachedView('site/tag', [
             'tag' => $tag,
             'posts' => $items,
             'seo' => Seo::tag($tag),
@@ -110,7 +111,7 @@ final class SiteController
         }
 
         if ($post['type'] === 'page') {
-            view('site/page', [
+            $this->cachedView('site/page', [
                 'page' => $post,
                 'seo' => Seo::page($post),
                 'showSidebar' => false,
@@ -124,7 +125,7 @@ final class SiteController
         $comments = Comment::approvedForPost((int) $post['id']);
         $tags = Tag::forPost((int) $post['id']);
 
-        view('site/post', [
+        $this->cachedView('site/post', [
             'post' => $post,
             'related' => $related,
             'comments' => $comments,
@@ -221,7 +222,7 @@ final class SiteController
 
     public function sitemap(): void
     {
-        $posts = Post::latest(1000);
+        $posts = Post::publishedForSitemap();
         $pages = Post::publishedPages();
         $categories = Category::all();
 
@@ -360,7 +361,7 @@ final class SiteController
             $out[] = '';
         }
 
-        foreach (Post::latest(100) as $post) {
+        foreach (Post::allPublished() as $post) {
             $out[] = '## ' . $post['title'];
             $out[] = '';
             $out[] = 'URL: ' . url('/' . $post['slug']);
@@ -407,6 +408,62 @@ final class SiteController
         }
         header('Content-Type: text/plain; charset=utf-8');
         echo $configured;
+    }
+
+    public function previewDraft(string $id, string $token): void
+    {
+        if (ctype_digit($id) === false || !\App\Core\PreviewToken::verify((int) $id, $token)) {
+            $this->notFound();
+            return;
+        }
+        $post = Post::find((int) $id);
+        if ($post === null) {
+            $this->notFound();
+            return;
+        }
+        header('X-Robots-Tag: noindex');
+        if ($post['type'] === 'page') {
+            view('site/page', [
+                'page' => $post,
+                'seo' => Seo::page($post),
+                'showSidebar' => false,
+            ]);
+            return;
+        }
+        $related = [];
+        $comments = [];
+        $tags = Tag::forPost((int) $post['id']);
+        view('site/post', [
+            'post' => $post,
+            'related' => $related,
+            'comments' => $comments,
+            'tags' => $tags,
+            'seo' => Seo::post($post),
+            'showSidebar' => false,
+        ]);
+    }
+
+    private function cachedView(string $template, array $data, string $layout = 'layouts/public'): void
+    {
+        // Post pages embed a session-bound CSRF token in the public comment form.
+        $canCache = $template !== 'site/post'
+            && \App\Core\Auth::user() === null
+            && empty($_SESSION['_flash'] ?? []);
+        $key = PageCache::key();
+        if ($canCache) {
+            $cached = PageCache::get($key);
+            if ($cached !== null) {
+                echo $cached;
+                return;
+            }
+        }
+        ob_start();
+        view($template, $data, $layout);
+        $output = (string) ob_get_clean();
+        if ($canCache) {
+            PageCache::set($key, $output);
+        }
+        echo $output;
     }
 
     public function notFound(): void

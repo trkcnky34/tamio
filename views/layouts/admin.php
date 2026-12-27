@@ -42,6 +42,7 @@ $isActive = static function (string $prefix) use ($current): string {
         <nav class="admin-nav" aria-label="Yönetim menüsü">
             <span class="nav-group-label">Genel</span>
             <a class="nav-item<?= $isActive('/admin') ?>" href="<?= e(url('/admin')) ?>">Panel</a>
+            <a class="nav-item<?= $isActive('/admin/ara') ?>" href="<?= e(url('/admin/ara')) ?>">Arama</a>
             <span class="nav-group-label">İçerik</span>
             <a class="nav-item<?= $isActive('/admin/posts') ?>" href="<?= e(url('/admin/posts')) ?>">Yazılar</a>
             <a class="nav-item<?= $isActive('/admin/pages') ?>" href="<?= e(url('/admin/pages')) ?>">Sayfalar</a>
@@ -54,12 +55,17 @@ $isActive = static function (string $prefix) use ($current): string {
             <?php endif; ?>
             <span class="nav-group-label">Site</span>
             <a class="nav-item<?= $isActive('/admin/temalar') ?>" href="<?= e(url('/admin/temalar')) ?>">Temalar</a>
+            <a class="nav-item<?= $isActive('/admin/tema-ozellestir') ?>" href="<?= e(url('/admin/tema-ozellestir')) ?>">Tema Özelleştir</a>
             <a class="nav-item<?= $isActive('/admin/reklamlar') ?>" href="<?= e(url('/admin/reklamlar')) ?>">Reklam Alanları</a>
             <a class="nav-item<?= $isActive('/admin/ayarlar') ?>" href="<?= e(url('/admin/ayarlar')) ?>">Ayarlar</a>
+      <a class="nav-item<?= $isActive('/admin/baglantilar') ?>" href="<?= e(url('/admin/baglantilar')) ?>">Bağlantı Denetimi</a>
+              <a class="nav-item<?= $isActive('/admin/saglik/icerik') ?>" href="<?= e(url('/admin/saglik/icerik')) ?>">İçerik Sağlığı</a>
+              <a class="nav-item<?= $isActive('/admin/saglik/medya') ?>" href="<?= e(url('/admin/saglik/medya')) ?>">Medya Erişilebilirliği</a>
             <span class="nav-group-label">Sistem</span>
             <?php if (Auth::hasRole('admin')): ?>
                 <a class="nav-item<?= $isActive('/admin/kullanicilar') ?>" href="<?= e(url('/admin/kullanicilar')) ?>">Kullanıcılar</a>
                 <a class="nav-item<?= $isActive('/admin/denetim') ?>" href="<?= e(url('/admin/denetim')) ?>">Denetim Günlüğü</a>
+                <a class="nav-item<?= $isActive('/admin/yedekler') ?>" href="<?= e(url('/admin/yedekler')) ?>">Yedekler</a>
             <?php endif; ?>
             <a class="nav-item<?= $isActive('/admin/eklentiler') ?>" href="<?= e(url('/admin/eklentiler')) ?>">Eklentiler</a>
             <a class="nav-item<?= $isActive('/admin/hesap') ?>" href="<?= e(url('/admin/hesap')) ?>">Hesabım</a>

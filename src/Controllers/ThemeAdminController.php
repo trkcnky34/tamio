@@ -297,6 +297,42 @@ final class ThemeAdminController extends AdminController
         redirect('/admin/temalar/duzenle?tema=' . urlencode($slug));
     }
 
+    public function customize(): void
+    {
+        $this->render('admin/themes/customize', [
+            'pageTitle' => 'Tema Özelleştir',
+        ]);
+    }
+
+    public function saveCustomize(): void
+    {
+        verify_csrf();
+        $colorKeys = ['theme_brand', 'theme_brand_dark', 'theme_bg', 'theme_surface', 'theme_ink', 'theme_muted'];
+        $values = [];
+        foreach ($colorKeys as $key) {
+            $value = trim((string) ($_POST[$key] ?? ''));
+            if ($value !== '' && !preg_match('/^#[0-9a-fA-F]{6}$/', $value)) {
+                flash('error', 'Renk değerleri #RRGGBB biçiminde olmalıdır.');
+                redirect('/admin/tema-ozellestir');
+                return;
+            }
+            $values[$key] = $value;
+        }
+        $font = trim((string) ($_POST['theme_font'] ?? 'serif'));
+        if (!in_array($font, ['serif', 'sans'], true)) {
+            $font = 'serif';
+        }
+        $values['theme_font'] = $font;
+        $radius = trim((string) ($_POST['theme_radius'] ?? '14'));
+        if (!preg_match('/^\d{1,2}$/', $radius)) {
+            $radius = '14';
+        }
+        $values['theme_radius'] = $radius;
+        Settings::setMany($values);
+        flash('success', 'Tema ayarları kaydedildi.');
+        redirect('/admin/tema-ozellestir');
+    }
+
     private function themeDir(): string
     {
         return ROOT_PATH . '/public/themes';

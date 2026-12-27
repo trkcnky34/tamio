@@ -107,3 +107,19 @@ $get = static fn (string $key, string $default = ''): string => (string) ($setti
         <button type="submit" class="btn btn-primary">Ayarları kaydet</button>
     </div>
 </form>
+
+<div class="panel">
+    <h2 class="panel-title">Kayıtlı tüm ayarlar</h2>
+    <p class="hint">Gelişmiş veya eklenti ayarları dahil tüm anahtar-değer kayıtları.</p>
+    <table class="data-table">
+        <thead><tr><th>Anahtar</th><th>Değer</th></tr></thead>
+        <tbody>
+        <?php foreach ($settings as $key => $value): ?>
+            <tr>
+                <td><?= e((string) $key) ?></td>
+                <td><?= e((string) $value) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</div>

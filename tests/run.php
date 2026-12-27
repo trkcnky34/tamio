@@ -12,6 +12,8 @@ if (!is_dir($uploads)) {
     mkdir($uploads, 0777, true);
 }
 $dbPath = $tmp . '/database.sqlite';
+$backupDir = $root . '/storage/backups';
+$backupsBefore = array_fill_keys(glob($backupDir . '/tamio-*.sqlite') ?: [], true);
 
 $env = array_merge(getenv() ?: [], [
     'DB_PATH' => $dbPath,
@@ -153,6 +155,67 @@ function csrf_token(string $html): string
     return '';
 }
 
+
+function http_multipart(string $url, array $fields, string $fileField, string $fileName, string $fileContent, string $cookie): array
+{
+    $parts = parse_url($url);
+    $host = $parts['host'] ?? '127.0.0.1';
+    $port = $parts['port'] ?? 80;
+    $path = ($parts['path'] ?? '/');
+    if (isset($parts['query'])) {
+        $path .= '?' . $parts['query'];
+    }
+    $fp = @fsockopen($host, $port, $errno, $errstr, 5);
+    if (!is_resource($fp)) {
+        return [0, '', '', ''];
+    }
+    $boundary = '----TamioTest' . bin2hex(random_bytes(8));
+    $body = '';
+    foreach ($fields as $name => $value) {
+        $body .= "--{$boundary}\r\n";
+        $body .= "Content-Disposition: form-data; name=\"" . $name . "\"\r\n\r\n";
+        $body .= (string) $value . "\r\n";
+    }
+    $body .= "--{$boundary}\r\n";
+    $body .= "Content-Disposition: form-data; name=\"" . $fileField . "\"; filename=\"" . $fileName . "\"\r\n";
+    $body .= "Content-Type: image/png\r\n\r\n";
+    $body .= $fileContent . "\r\n";
+    $body .= "--{$boundary}--\r\n";
+
+    $request = "POST {$path} HTTP/1.1\r\n";
+    $request .= "Host: {$host}\r\n";
+    if ($cookie !== '') {
+        $request .= "Cookie: {$cookie}\r\n";
+    }
+    $request .= "Content-Type: multipart/form-data; boundary={$boundary}\r\n";
+    $request .= "Content-Length: " . strlen($body) . "\r\n";
+    $request .= "Connection: close\r\n\r\n";
+    $request .= $body;
+    fwrite($fp, $request);
+    $response = '';
+    while (!feof($fp)) {
+        $response .= fgets($fp, 4096);
+    }
+    fclose($fp);
+
+    $chunks = explode("\r\n\r\n", $response, 2);
+    $head = $chunks[0] ?? '';
+    $body = $chunks[1] ?? '';
+    $status = 0;
+    if (preg_match('#^HTTP/\S+\s+(\d+)#', $head, $m)) {
+        $status = (int) $m[1];
+    }
+    $setCookie = '';
+    if (preg_match('/Set-Cookie:\s*tamio_session=([^;]+)/i', $head, $m)) {
+        $setCookie = $m[1];
+    }
+    $location = '';
+    if (preg_match('/Location:\s*(.+)/i', $head, $m)) {
+        $location = trim($m[1]);
+    }
+    return [$status, $body, $setCookie, $location];
+}
+
 function stop_process($proc): void
 {
     if (!is_resource($proc)) {
@@ -219,6 +282,10 @@ $base = "http://127.0.0.1:{$port}";
 
 [$status, $body] = http_request('GET', $base . '/');
 check($status === 200, 'Ana sayfa 200 döner');
+preg_match('/<script type="application\/ld\+json" nonce="([^"]+)"/', $body, $firstNonce);
+[$status, $cachedHome] = http_request('GET', $base . '/');
+preg_match('/<script type="application\/ld\+json" nonce="([^"]+)"/', $cachedHome, $secondNonce);
+check($status === 200 && isset($firstNonce[1], $secondNonce[1]) && $firstNonce[1] !== $secondNonce[1], 'Public cache refreshes CSP nonces per request');
 
 [$status, $body] = http_request('GET', $base . '/sitemap.xml');
 check($status === 200 && str_contains($body, '<loc>'), 'sitemap.xml geçerli ve adres içerir');
@@ -231,6 +298,14 @@ check($status === 200 && str_contains($body, '.md'), 'llms.txt Markdown bağlant
 
 [$status, $body] = http_request('GET', $base . '/php-ile-hafif-cms-nasil-kurulur.md');
 check($status === 200 && str_contains($body, 'PHP ile Hafif'), 'Yazı Markdown çıktısı döner');
+
+[$status, $body] = http_request('GET', $base . '/php-ile-hafif-cms-nasil-kurulur');
+check($status === 200 && substr_count($body, 'rel="canonical"') === 1 && str_contains($body, 'BlogPosting'), 'Yazı sayfası tek canonical ve BlogPosting JSON-LD üretir');
+[$status, $commentPageA, $commentCookieA] = http_request('GET', $base . '/php-ile-hafif-cms-nasil-kurulur');
+[$status, $commentPageB, $commentCookieB] = http_request('GET', $base . '/php-ile-hafif-cms-nasil-kurulur');
+check($status === 200 && $commentCookieA !== $commentCookieB && csrf_token($commentPageA) !== csrf_token($commentPageB), 'Public comment forms keep session-specific CSRF tokens');
+[$status, $body] = http_request('GET', $base . '/llms-full.txt');
+check($status === 200 && str_contains($body, 'PHP ile Hafif'), 'Tam LLM metni yayımlanmış yazı içeriğini içerir');
 
 [$status, $body, $cookie] = http_request('GET', $base . '/admin/login');
 $loginToken = csrf_token($body);
@@ -325,6 +400,15 @@ check($status === 200, 'Kullanıcılar sayfası açılır');
 [$status, $body] = http_request('GET', $base . '/admin/denetim', null, $sessionCookie);
 check($status === 200, 'Denetim günlüğü sayfası açılır');
 
+[$status, $body] = http_request('GET', $base . '/admin/saglik/icerik', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'İçerik Sağlığı'), 'İçerik sağlık raporu açılır');
+[$status, $body] = http_request('GET', $base . '/admin/saglik/medya', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Medya Erişilebilirliği'), 'Medya erişilebilirlik raporu açılır');
+[$status, $body] = http_request('GET', $base . '/admin/baglantilar', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'cron ile yapılır'), 'Bağlantı denetimi kuyruğu arayüzü açılır');
+[$status, $body] = http_request('GET', $base . '/admin/yedekler', null, $sessionCookie);
+check($status === 200, 'Yedek yönetimi ekranı açılır');
+
 [$status, $body] = http_request('GET', $base . '/admin/icerik/disari-aktar', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'posts'), 'İçerik dışa aktarımı JSON döner');
 
@@ -388,6 +472,34 @@ Bu bir test içeriğidir.";
 [$status, $body, $c, $loc] = http_upload($base . '/admin/icerik/ice-aktar', 'import.md', $md, $it, $sessionCookie);
 check($status === 302, 'İçerik içe aktarımı yönlendirme döner');
 
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$jsonImportToken = csrf_token($body);
+$jsonImport = json_encode(['posts' => [
+    [
+        'type' => 'post',
+        'title' => 'JSON İçe Aktarım Yazısı',
+        'slug' => 'json-ice-aktarim-yazisi',
+        'status' => 'draft',
+        'content' => '<p>JSON içeriği.</p><script>alert(1)</script>',
+    ],
+    [
+        'type' => 'page',
+        'title' => 'JSON İçe Aktarım Sayfası',
+        'slug' => 'json-ice-aktarim-sayfasi',
+        'status' => 'draft',
+        'content' => '<p>Sayfa içeriği.</p>',
+    ],
+]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+[$status, $body, $c, $loc] = http_upload($base . '/admin/icerik/ice-aktar', 'tamio-import.json', (string) $jsonImport, $jsonImportToken, $sessionCookie);
+check($status === 200 && str_contains($body, 'JSON İçe Aktarım Yazısı'), 'JSON import displays a preview before saving');
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/icerik/ice-aktar/onayla', http_build_query(['_token' => csrf_token($body)]), $sessionCookie);
+check($status === 302 && str_contains((string) $loc, '/admin/posts'), 'JSON import saves after confirmation');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/disari-aktar', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'JSON İçe Aktarım Yazısı') && str_contains($body, 'JSON İçe Aktarım Sayfası') && !str_contains($body, '<script>alert(1)'), 'JSON içe aktarımı yazı ve sayfaları temizleyerek kaydeder');
+
+[$status, $body] = http_request('GET', $base . '/admin/ara?q=' . rawurlencode('JSON İçe Aktarım Yazısı'), null, $sessionCookie);
+check($status === 200 && str_contains($body, 'JSON İçe Aktarım Yazısı'), 'Yönetici araması içe aktarılan yazıyı bulur');
+
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
 $catToken = csrf_token($body);
@@ -406,6 +518,16 @@ $adToken = csrf_token($body);
     'ads_txt_extra' => '',
 ]), $sessionCookie);
 check($status === 302 && str_contains($loc, '/admin/reklamlar'), 'Reklam ayarları doğru sayfaya yönlendirir');
+$invalidAdToken = csrf_token(http_request('GET', $base . '/admin/reklamlar', null, $sessionCookie)[1]);
+[$status] = http_request('POST', $base . '/admin/reklamlar', http_build_query([
+    '_token' => $invalidAdToken,
+    'adsense_publisher' => 'ca-pub-1234567890123456',
+    'slot' => ['header' => 'invalid'],
+]), $sessionCookie);
+$adProbe = new PDO('sqlite:' . $dbPath);
+$publisherAfterReject = $adProbe->query("SELECT value FROM settings WHERE key = 'adsense_publisher'")->fetchColumn();
+$adProbe = null;
+check($status === 302 && $publisherAfterReject === '', 'Invalid ad slot leaves publisher settings unchanged');
 
 [$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
 $it = csrf_token($body);
@@ -506,6 +628,12 @@ if (is_string($location) && preg_match('#/admin/posts/(\d+)/edit#', $location, $
         $status === 200 && preg_match('/data-saved-at="(\d{9,})"/', $body) === 1,
         'Düzenleme sayfası saved zaman damgasını editöre iletir'
     );
+    if (preg_match('#href="([^"]*/onizleme/\d+/[a-f0-9]{64})"#', $body, $previewMatch) === 1) {
+        [$previewStatus, $previewBody] = http_request('GET', $previewMatch[1]);
+        check($previewStatus === 200 && str_contains($previewBody, 'Zamanlanmış taslak'), 'Signed preview link renders a draft');
+    } else {
+        check(false, 'Draft preview link contains a signed token');
+    }
     check(
         !str_contains($body, 'style="display:inline;"'),
         'Sürüm panelinde gömülü <form> kullanılmaz (geçersiz HTML önlemi)'
@@ -550,6 +678,207 @@ check(
 [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json');
 check(in_array($status, [302, 401, 403], true), 'Medya kütüphane listesi oturum gerektirir');
 
+
+// ---- Medya değiştirme testi ----
+$pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$mediaToken = csrf_token($body);
+$outsideUpload = $tmp . '/media-replace-sentinel.txt';
+file_put_contents($outsideUpload, 'preserve');
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/degistir', [
+    '_token' => $mediaToken,
+    'path' => '/uploads/../../media-replace-sentinel.txt',
+], 'featured_image', 'untrusted.png', $pngBinary, $sessionCookie);
+check($status === 302 && is_file($outsideUpload) && file_get_contents($outsideUpload) === 'preserve', 'Medya değiştirme yükleme dışındaki dosya yolunu reddeder');
+@unlink($outsideUpload);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/yukle/json', ['_token' => $mediaToken], 'featured_image', 'media-old.png', $pngBinary, $sessionCookie);
+$upload1 = json_decode((string) $body, true);
+check($status === 200 && is_array($upload1) && ($upload1['ok'] ?? false) === true && isset($upload1['path']), 'Medya yükleme ilk görseli döner');
+$oldPath = is_array($upload1) ? (string) ($upload1['path'] ?? '') : '';
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/yukle/json', ['_token' => $mediaToken], 'featured_image', 'media-new.png', $pngBinary, $sessionCookie);
+$upload2 = json_decode((string) $body, true);
+check($status === 200 && is_array($upload2) && ($upload2['ok'] ?? false) === true && isset($upload2['path']), 'Medya yükleme ikinci görseli döner');
+$newPath = is_array($upload2) ? (string) ($upload2['path'] ?? '') : '';
+check($oldPath !== '' && $newPath !== '' && $oldPath !== $newPath, 'Yüklenen iki görselin yolu farklıdır');
+
+if ($oldPath !== '' && $newPath !== '') {
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/posts', http_build_query([
+        'title' => 'Medya Değiştirme Testi ' . time(),
+        'slug' => '',
+        'excerpt' => '',
+        'content' => '<p>Medya değiştirme testi.</p>',
+        'status' => 'draft',
+        'featured_image_url' => $oldPath,
+        '_token' => $mediaToken,
+    ]), $sessionCookie);
+    check($status === 302 && is_string($loc) && preg_match('#/admin/posts/(\d+)/edit#', $loc) === 1, 'Öne çıkan görselli taslak yazı oluşturulur');
+    $mediaPostId = 0;
+    if (is_string($loc) && preg_match('#/admin/posts/(\d+)/edit#', $loc, $mpm)) {
+        $mediaPostId = (int) $mpm[1];
+    }
+
+    [$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    $replaceToken = csrf_token($body);
+    [$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/degistir', ['_token' => $replaceToken, 'path' => $oldPath], 'featured_image', 'media-new.png', $pngBinary, $sessionCookie);
+    check($status === 302 && is_string($loc) && str_contains($loc, '/admin/medya'), 'Medya değiştirme isteği yönlendirir');
+    [$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    check($status === 200 && str_contains($body, basename($newPath)) && !str_contains($body, basename($oldPath)), 'Eski görsel kütüphaneden kalkar ve yenisi kalır');
+
+    if ($mediaPostId > 0) {
+        [$status, $body] = http_request('GET', $base . '/admin/posts/' . $mediaPostId . '/edit', null, $sessionCookie);
+        if (preg_match('/name="featured_image_url" value="([^"]*)"/', $body, $mm)) {
+            $featuredAfter = $mm[1];
+            check($status === 200 && $featuredAfter !== '' && $featuredAfter !== $oldPath && str_starts_with($featuredAfter, '/uploads/'), 'Yazıdaki öne çıkan görsel yeni yola güncellenir');
+        } else {
+            check(false, 'Yazıdaki öne çıkan görsel yeni yola güncellenir');
+        }
+        http_request('POST', $base . '/admin/posts/' . $mediaPostId . '/delete', http_build_query([
+            '_token' => csrf_token($body),
+        ]), $sessionCookie);
+    }
+}
+
+// ---- Tema özelleştirme kaydetme testi ----
+[$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);
+$themeToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/tema-ozellestir', http_build_query([
+    'theme_brand' => '#123456',
+    'theme_brand_dark' => '#102030',
+    'theme_bg' => '#fafafa',
+    'theme_surface' => '#ffffff',
+    'theme_ink' => '#222222',
+    'theme_muted' => '#777777',
+    'theme_font' => 'sans',
+    'theme_radius' => '12',
+    '_token' => $themeToken,
+]), $sessionCookie);
+check($status === 302 && is_string($loc) && str_contains($loc, '/admin/tema-ozellestir'), 'Tema özelleştirme kaydı yönlendirir');
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check($status === 200 && str_contains($body, '--brand: #123456') && str_contains($body, '--radius: 12px'), 'Tema CSS değişkenleri herkese açık sayfada görünür');
+
+// ---- Webhook kuyruğu ve yeniden deneme testi ----
+// Ayrı bir alıcı sunucu kullanılır; tek iş parçacıklı yerleşik sunucu kendine istek atarken kilitlenir.
+$hookDir = $tmp . '/hooks';
+if (!is_dir($hookDir)) {
+    mkdir($hookDir, 0777, true);
+}
+file_put_contents($hookDir . '/ok.php', "<?php http_response_code(200); echo 'ok';");
+file_put_contents($hookDir . '/fail.php', "<?php http_response_code(500); echo 'fail';");
+file_put_contents($hookDir . '/redirect.php', "<?php http_response_code(302); header('Location: /ok.php');");
+$hookPort = 8098;
+$hookCmd = escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $hookPort . ' -t ' . escapeshellarg($hookDir);
+$hookProc = proc_open($hookCmd, [
+    0 => ['pipe', 'r'],
+    1 => ['file', $tmp . '/hooks.log', 'w'],
+    2 => ['file', $tmp . '/hooks.err', 'w'],
+], $pipes, $root, $env);
+if (is_resource($hookProc)) {
+    fclose($pipes[0]);
+}
+$hookReady = false;
+for ($i = 0; $i < 50; $i++) {
+    [$hs] = http_request('GET', "http://127.0.0.1:{$hookPort}/ok.php");
+    if ($hs !== 0) {
+        $hookReady = true;
+        break;
+    }
+    usleep(100000);
+}
+check($hookReady, 'Webhook alıcı sunucusu başlar');
+$okUrl = "http://127.0.0.1:{$hookPort}/ok.php";
+$failUrl = "http://127.0.0.1:{$hookPort}/fail.php";
+$redirectUrl = "http://127.0.0.1:{$hookPort}/redirect.php";
+
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+$whToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/webhooks', http_build_query([
+    'url' => $okUrl,
+    'event' => 'test.ping',
+    'secret' => '',
+    '_token' => $whToken,
+]), $sessionCookie);
+check($status === 302 && is_string($loc) && str_contains($loc, '/admin/webhooks'), 'Başarılı webhook adresi eklenir');
+
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/webhooks', http_build_query([
+    'url' => $redirectUrl,
+    'event' => 'test.ping',
+    'secret' => '',
+    '_token' => $whToken,
+]), $sessionCookie);
+check($status === 302, 'Redirecting webhook endpoint is added');
+
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/webhooks/test', http_build_query([
+    '_token' => $whToken,
+]), $sessionCookie);
+check($status === 302 && is_string($loc) && str_contains($loc, '/admin/webhooks'), 'Webhook test ucu yönlendirir');
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'sent'), 'Başarılı webhook denemesi kuyrukta gönderildi durumundadır');
+
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+$whToken2 = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/webhooks', http_build_query([
+    'url' => $failUrl,
+    'event' => 'post.created',
+    'secret' => 'secret123',
+    '_token' => $whToken2,
+]), $sessionCookie);
+check($status === 302 && is_string($loc) && str_contains($loc, '/admin/webhooks'), 'Başarısız webhook adresi eklenir');
+
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$dispatchToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => 'Webhook Kuyruk Testi ' . time(),
+    'slug' => '',
+    'excerpt' => '',
+    'content' => '<p>Webhook kuyruk testi.</p>',
+    'status' => 'draft',
+    '_token' => $dispatchToken,
+]), $sessionCookie);
+check($status === 302, 'Taslak yazı oluşturulup post.created kuyruğa düşer');
+
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/webhooks/isle', http_build_query([
+    '_token' => $whToken2,
+]), $sessionCookie);
+check($status === 302 && is_string($loc) && str_contains($loc, '/admin/webhooks'), 'Webhook kuyruğu işleme ucu yönlendirir');
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'pending') && str_contains($body, 'post.created'), 'Başarısız webhook denemesi kuyrukta beklemede kalır');
+$testDb = new PDO('sqlite:' . $dbPath);
+$redirectQueue = $testDb->prepare('SELECT q.status FROM webhook_queue q JOIN webhooks w ON w.id = q.webhook_id WHERE w.url = :url AND q.event = :event ORDER BY q.id DESC LIMIT 1');
+$redirectQueue->execute([':url' => $redirectUrl, ':event' => 'test.ping']);
+check($redirectQueue->fetchColumn() === 'pending', 'Webhook redirect response remains queued for retry');
+$redirectQueue = null;
+$testDb->exec("INSERT INTO audit_log (username, action, target_type, detail) VALUES ('review', 'test', 'test', '=1+1')");
+$testDb = null;
+[$status, $body] = http_request('GET', $base . '/admin/denetim/disa-aktar', null, $sessionCookie);
+check($status === 200 && str_contains($body, "'=1+1"), 'Audit CSV neutralizes spreadsheet formulas');
+$testDb = new PDO('sqlite:' . $dbPath);
+$hookLookup = $testDb->prepare('SELECT id FROM webhooks WHERE url = :url');
+$hookLookup->execute([':url' => $failUrl]);
+$failedHookId = (int) $hookLookup->fetchColumn();
+$retryInsert = $testDb->prepare(
+    "INSERT INTO webhook_queue (webhook_id, event, payload, attempts, status, last_error)
+     VALUES (:webhook_id, 'post.created', '{}', 5, 'failed', 'delivery failed')"
+);
+$retryInsert->execute([':webhook_id' => $failedHookId]);
+$retryId = (int) $testDb->lastInsertId();
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+$retryToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/webhooks/yeniden-dene', http_build_query([
+    'id' => $retryId,
+    '_token' => $retryToken,
+]), $sessionCookie);
+check($status === 302 && str_contains((string) $loc, '/admin/webhooks'), 'Terminal webhook hatası yeniden kuyruğa alınır');
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'yeniden denemek için kuyruğa alındı') && str_contains($body, 'pending'), 'Webhook elle yeniden deneme sonucu panelde görünür');
+
+if (is_resource($hookProc)) {
+    stop_process($hookProc);
+}
+@unlink($hookDir . '/ok.php');
+@unlink($hookDir . '/fail.php');
+@unlink($hookDir . '/redirect.php');
+@rmdir($hookDir);
+
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);
 $rlt = csrf_token($body);
@@ -564,7 +893,40 @@ for ($i = 0; $i < 6; $i++) {
 }
 check($lastStatus === 302, 'Rate limit aşıldığında da yönlendirme döner');
 
+[$status, $body] = http_request('GET', $base . '/admin/yedekler', null, $sessionCookie);
+$retryInsert = null;
+$hookLookup = null;
+$testDb = null;
+$backupToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/yedekler/olustur', http_build_query(['_token' => $backupToken]), $sessionCookie);
+check($status === 302, 'Backup creation redirects after saving');
+[$status, $body] = http_request('GET', $base . '/admin/yedekler', null, $sessionCookie);
+$backupFile = '';
+if (preg_match('/(tamio-manual-[a-z0-9-]+\\.sqlite)/i', $body, $backupMatch) === 1) { $backupFile = $backupMatch[1]; }
+$restoreToken = csrf_token($body);
+check($status === 200 && $backupFile !== '' && str_contains($body, 'Geçerli'), 'Backup is created and verified');
+if ($backupFile !== '') {
+    [$status, $body] = http_request('GET', $base . '/admin/yedekler/indir?file=' . rawurlencode($backupFile), null, $sessionCookie);
+    check($status === 200 && str_starts_with($body, 'SQLite format 3'), 'Verified backup can be downloaded');
+    $restoreProbe = new PDO('sqlite:' . $dbPath);
+    $restoreProbe->exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('restore_probe', 'after-backup')");
+    $restoreProbe = null;
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/yedekler/geri-yukle', http_build_query([
+        'file' => $backupFile,
+        'confirm' => '1',
+        '_token' => $restoreToken,
+    ]), $sessionCookie);
+    check($status === 302 && str_contains((string) $loc, '/admin/login'), 'Restore logs out the current session');
+    $restoreProbe = new PDO('sqlite:' . $dbPath);
+    $probeCount = (int) $restoreProbe->query("SELECT COUNT(*) FROM settings WHERE key = 'restore_probe'")->fetchColumn();
+    $restoreProbe = null;
+    check($probeCount === 0, 'Restore reinstates the database snapshot');
+}
+
 stop_process($serverProc);
+foreach (glob($backupDir . '/tamio-*.sqlite') ?: [] as $backupPath) {
+    if (!isset($backupsBefore[$backupPath])) { @unlink($backupPath); }
+}
 
 @unlink($tmp . '/database.sqlite');
 @unlink($tmp . '/seed.log');

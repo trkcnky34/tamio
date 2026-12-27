@@ -57,6 +57,18 @@ declare(strict_types=1);
                         <button type="submit" class="btn btn-primary btn-block">Yazıya ekle</button>
                         <?php endif; ?>
                     </form>
+                    <form method="post" action="<?= e(url('/admin/medya/alt')) ?>" class="media-alt-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
+                        <input type="text" name="alt" value="<?= e((string) ($item['alt'] ?? '')) ?>" placeholder="Alt metin">
+                        <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+                    </form>
+                    <form method="post" action="<?= e(url('/admin/medya/degistir')) ?>" enctype="multipart/form-data" class="media-replace-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
+                        <input type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif" required>
+                        <button type="submit" class="btn btn-ghost btn-sm">Değiştir</button>
+                    </form>
                     <form method="post" action="<?= e(url('/admin/medya/sil')) ?>" data-confirm="“<?= e((string) $item['name']) ?>” silinsin mi?">
                         <?= csrf_field() ?>
                         <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">

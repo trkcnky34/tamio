@@ -82,6 +82,27 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <?php if ($activeTheme !== '' && is_file(ROOT_PATH . '/public/themes/' . $activeTheme . '.css')): ?>
         <link rel="stylesheet" href="<?= e(url('/themes/' . $activeTheme . '.css')) ?>">
     <?php endif; ?>
+    <?php
+    $overrides = [];
+    foreach (['theme_brand' => '--brand', 'theme_brand_dark' => '--brand-dark', 'theme_bg' => '--bg', 'theme_surface' => '--surface', 'theme_ink' => '--ink', 'theme_muted' => '--muted'] as $key => $var) {
+        $value = (string) setting($key, '');
+        if ($value !== '') {
+            $overrides[] = $var . ': ' . $value;
+        }
+    }
+    $radius = (string) setting('theme_radius', '');
+    if ($radius !== '') {
+        $overrides[] = '--radius: ' . (int) $radius . 'px';
+    }
+    $font = (string) setting('theme_font', '');
+    if ($font === 'sans') {
+        $overrides[] = '--font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        $overrides[] = '--font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    }
+    if ($overrides !== []) {
+        echo '<style>:root{' . implode(';', $overrides) . ';}</style>';
+    }
+    ?>
 </head>
 <a href="#icerik" class="skip-link">İçeriğe atla</a>
 <body>

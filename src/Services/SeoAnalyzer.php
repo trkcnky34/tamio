@@ -166,6 +166,20 @@ final class SeoAnalyzer
             }
         }
 
+        // Readability: average sentence length
+        $sentences = preg_split('/[.!?]+\s*/u', $plainText, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $sentenceCount = count($sentences);
+        if ($sentenceCount > 0 && $wordCount > 0) {
+            $avgWordsPerSentence = $wordCount / $sentenceCount;
+            if ($avgWordsPerSentence <= 15) {
+                $checks[] = ['status' => 'good', 'message' => 'Okunabilirlik iyi (cümle başına ~' . round($avgWordsPerSentence) . ' kelime).'];
+            } elseif ($avgWordsPerSentence <= 22) {
+                $checks[] = ['status' => 'ok', 'message' => 'Okunabilirlik orta (cümle başına ~' . round($avgWordsPerSentence) . ' kelime).'];
+            } else {
+                $checks[] = ['status' => 'poor', 'message' => 'Cümleler çok uzun (cümle başına ~' . round($avgWordsPerSentence) . ' kelime).'];
+            }
+        }
+
         // Featured image
         if ($featuredImage === '') {
             $checks[] = ['status' => 'ok', 'message' => 'Öne çıkan görsel yok.'];

@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS posts (
     published_at TEXT,
     source_url TEXT NOT NULL DEFAULT '',
     deleted_at TEXT,
-    author_id INTEGER REFERENCES users(id) ON DELETE SET NULL
+    author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    published_notified_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_posts_type_status ON posts (type, status, published_at);
@@ -184,6 +185,19 @@ CREATE TABLE IF NOT EXISTS webhooks (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS webhook_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    webhook_id INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+    event TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    next_retry_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_webhook_queue_status ON webhook_queue (status, next_retry_at);
+
 CREATE TABLE IF NOT EXISTS api_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -197,6 +211,16 @@ CREATE TABLE IF NOT EXISTS media_meta (
     path TEXT PRIMARY KEY,
     alt_text TEXT NOT NULL DEFAULT ''
 );
+
+CREATE TABLE IF NOT EXISTS link_checks (
+    url TEXT PRIMARY KEY,
+    source_title TEXT NOT NULL DEFAULT '',
+    status_code INTEGER NOT NULL DEFAULT 0,
+    checked_at TEXT,
+    last_error TEXT NOT NULL DEFAULT '',
+    queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_link_checks_checked ON link_checks (checked_at, queued_at);
 
 CREATE INDEX IF NOT EXISTS idx_posts_status_type ON posts(status, type);
 CREATE INDEX IF NOT EXISTS idx_posts_author ON posts(author_id);

@@ -134,4 +134,36 @@ final class MediaAdminController extends AdminController
         }
         redirect('/admin/medya');
     }
+
+    public function replace(): void
+    {
+        verify_csrf();
+        $oldPath = trim((string) ($_POST['path'] ?? ''));
+        if (!Media::isStoredPath($oldPath)) {
+            flash('error', 'Eski görsel bulunamadı veya yolu geçersiz.');
+            redirect('/admin/medya');
+            return;
+        }
+        [$newPath, $error] = \App\Models\Media::handleUpload();
+        if ($error !== null) {
+            flash('error', $error);
+            redirect('/admin/medya');
+            return;
+        }
+        if ($newPath === null || $oldPath === '') {
+            flash('error', 'Geçersiz istek.');
+            redirect('/admin/medya');
+            return;
+        }
+        [$ok, $replaceError] = Media::replace($oldPath, $newPath);
+        if (!$ok) {
+            Media::delete($newPath);
+            flash('error', $replaceError ?? 'Görsel değiştirilemedi.');
+            redirect('/admin/medya');
+            return;
+        }
+        flash('success', $replaceError ?? 'Görsel değiştirildi.');
+        redirect('/admin/medya');
+    }
+
 }

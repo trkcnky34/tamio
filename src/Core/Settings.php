@@ -36,15 +36,50 @@ final class Settings
 
     public static function set(string $key, string $value): void
     {
-        $stmt = Database::pdo()->prepare(
-            'INSERT INTO settings (key, value) VALUES (:key, :value)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-        );
-        $stmt->execute([':key' => $key, ':value' => $value]);
+        self::setMany([$key => $value]);
+    }
+
+    /** @param array<string, string> $values */
+    public static function setMany(array $values): void
+    {
+        if ($values === []) {
+            return;
+        }
         if (self::$cache === null) {
             self::load();
         }
-        self::$cache[$key] = $value;
+
+        $changed = false;
+        foreach ($values as $key => $value) {
+            if (!array_key_exists($key, self::$cache) || self::$cache[$key] !== $value) {
+                $changed = true;
+                break;
+            }
+        }
+
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare(
+            'INSERT INTO settings (key, value) VALUES (:key, :value)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+        );
+        $pdo->beginTransaction();
+        try {
+            foreach ($values as $key => $value) {
+                $stmt->execute([':key' => $key, ':value' => $value]);
+                self::$cache[$key] = $value;
+            }
+            $pdo->commit();
+        } catch (\Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            self::load();
+            throw $error;
+        }
+
+        if ($changed) {
+            PageCache::clearAll();
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ $entries = $entries ?? [];
 ?>
 <div class="panel">
     <h2 class="panel-title">Denetim Günlüğü</h2>
+    <p><a class="btn btn-ghost" href="<?= e(url('/admin/denetim/disa-aktar')) ?>">CSV olarak dışa aktar</a></p>
     <?php if ($entries === []): ?>
         <p class="muted">Kayıt yok.</p>
     <?php else: ?>

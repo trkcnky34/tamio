@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 
 final class Comment
 {
@@ -61,14 +62,26 @@ final class Comment
 
     public static function setStatus(int $id, string $status): void
     {
+        $current = Database::pdo()->prepare('SELECT status FROM comments WHERE id = :id');
+        $current->execute([':id' => $id]);
+        $previous = $current->fetchColumn();
         $stmt = Database::pdo()->prepare('UPDATE comments SET status = :status WHERE id = :id');
         $stmt->execute([':status' => $status, ':id' => $id]);
+        if ($previous !== false && $previous !== $status && ($previous === 'approved' || $status === 'approved')) {
+            PageCache::clearAll();
+        }
     }
 
     public static function delete(int $id): void
     {
+        $current = Database::pdo()->prepare('SELECT status FROM comments WHERE id = :id');
+        $current->execute([':id' => $id]);
+        $wasApproved = $current->fetchColumn() === 'approved';
         $stmt = Database::pdo()->prepare('DELETE FROM comments WHERE id = :id');
         $stmt->execute([':id' => $id]);
+        if ($wasApproved) {
+            PageCache::clearAll();
+        }
     }
 
     public static function countPending(): int

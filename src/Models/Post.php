@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 use PDO;
 
 final class Post
@@ -13,7 +14,7 @@ final class Post
         FROM posts p LEFT JOIN categories c ON c.id = p.category_id';
 
     /** SQL fragment: a published post that is already due (not scheduled for the future). */
-    private const DUE = "(p.published_at IS NULL OR p.published_at <= datetime('now'))";
+    private const DUE = '(p.published_at IS NULL OR p.published_at <= tamio_now())';
 
     /** @return array<string, mixed>|null */
     public static function find(int $id): ?array
@@ -125,6 +126,28 @@ final class Post
         return $stmt->fetchAll();
     }
 
+    /** @return list<array<string, mixed>> */
+    public static function publishedForSitemap(int $limit = 50000): array
+    {
+        $stmt = Database::pdo()->prepare(
+            self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
+            . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT :limit'
+        );
+        $stmt->bindValue(':limit', max(1, min(50000, $limit)), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public static function allPublished(): array
+    {
+        $stmt = Database::pdo()->query(
+            self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
+            . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC'
+        );
+        return $stmt->fetchAll();
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -185,7 +208,7 @@ final class Post
                 SUM(CASE WHEN type = 'post' THEN 1 ELSE 0 END) AS posts,
                 SUM(CASE WHEN type = 'page' THEN 1 ELSE 0 END) AS pages,
                 SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS drafts,
-                SUM(CASE WHEN status = 'published' AND (published_at IS NULL OR published_at <= datetime('now')) THEN 1 ELSE 0 END) AS published
+                SUM(CASE WHEN status = 'published' AND (published_at IS NULL OR published_at <= tamio_now()) THEN 1 ELSE 0 END) AS published
             FROM posts WHERE deleted_at IS NULL")->fetch();
         return [
             'posts' => (int) ($row['posts'] ?? 0),
@@ -262,7 +285,9 @@ final class Post
             ':published_at' => $data['published_at'],
             ':author_id' => $data['author_id'] ?? null,
         ]);
-        return (int) Database::pdo()->lastInsertId();
+        $id = (int) Database::pdo()->lastInsertId();
+        PageCache::clearAll();
+        return $id;
     }
     /**
      * @param array<string, mixed> $data
@@ -270,12 +295,15 @@ final class Post
     public static function update(int $id, array $data): void
     {
         $stmt = Database::pdo()->prepare(
-            'UPDATE posts SET type = :type, title = :title, slug = :slug, excerpt = :excerpt,
+            "UPDATE posts SET type = :type, title = :title, slug = :slug, excerpt = :excerpt,
                 content = :content, category_id = :category_id, status = :status,
                 featured_image = :featured_image, seo_title = :seo_title,
                 seo_description = :seo_description, focus_keyword = :focus_keyword,
-                robots = :robots, updated_at = :updated_at, published_at = :published_at
-             WHERE id = :id'
+                robots = :robots, updated_at = :updated_at, published_at = :published_at,
+                published_notified_at = CASE
+                    WHEN :status != 'published' OR (:published_at IS NOT NULL AND :published_at > :now) THEN NULL
+                    ELSE published_notified_at END
+             WHERE id = :id"
         );
         $stmt->execute([
             ':type' => $data['type'],
@@ -292,32 +320,61 @@ final class Post
             ':robots' => $data['robots'] ?? '',
             ':updated_at' => date('Y-m-d H:i:s'),
             ':published_at' => $data['published_at'],
+            ':now' => date('Y-m-d H:i:s'),
             ':id' => $id,
         ]);
+        PageCache::clearAll();
     }
 
     public static function delete(int $id): void
     {
         $stmt = Database::pdo()->prepare('DELETE FROM posts WHERE id = :id');
         $stmt->execute([':id' => $id]);
+        PageCache::clearAll();
     }
 
     public static function softDelete(int $id): void
     {
         $stmt = Database::pdo()->prepare('UPDATE posts SET deleted_at = :now, updated_at = :now WHERE id = :id AND deleted_at IS NULL');
         $stmt->execute([':now' => date('Y-m-d H:i:s'), ':id' => $id]);
+        PageCache::clearAll();
     }
 
     public static function restore(int $id): void
     {
         $stmt = Database::pdo()->prepare('UPDATE posts SET deleted_at = NULL, updated_at = :now WHERE id = :id');
         $stmt->execute([':now' => date('Y-m-d H:i:s'), ':id' => $id]);
+        PageCache::clearAll();
+    }
+
+    /** @return list<int> */
+    public static function duePublicationIds(int $limit = 100): array
+    {
+        $stmt = Database::pdo()->prepare(
+            "SELECT id FROM posts WHERE status = 'published' AND deleted_at IS NULL
+                AND published_notified_at IS NULL AND (published_at IS NULL OR published_at <= tamio_now())
+             ORDER BY COALESCE(published_at, created_at) ASC, id ASC LIMIT :limit"
+        );
+        $stmt->bindValue(':limit', max(1, min(500, $limit)), PDO::PARAM_INT);
+        $stmt->execute();
+        return array_map(static fn (array $row): int => (int) $row['id'], $stmt->fetchAll());
+    }
+
+    public static function markPublicationNotified(int $id): ?array
+    {
+        $stmt = Database::pdo()->prepare(
+            "UPDATE posts SET published_notified_at = :now
+             WHERE id = :id AND status = 'published' AND deleted_at IS NULL
+                AND published_notified_at IS NULL AND (published_at IS NULL OR published_at <= tamio_now())"
+        );
+        $stmt->execute([':now' => date('Y-m-d H:i:s'), ':id' => $id]);
+        return $stmt->rowCount() === 1 ? self::find($id) : null;
     }
 
     /** @return list<array<string, mixed>> */
     public static function scheduled(string $type = 'post', ?int $authorId = null): array
     {
-        $sql = self::SELECT . " WHERE p.type = :type AND p.status = 'published' AND p.deleted_at IS NULL AND p.published_at > datetime('now')";
+        $sql = self::SELECT . " WHERE p.type = :type AND p.status = 'published' AND p.deleted_at IS NULL AND p.published_at > tamio_now()";
         $params = [':type' => $type];
         if ($authorId !== null) {
             $sql .= ' AND p.author_id = :author_id';
@@ -332,8 +389,18 @@ final class Post
     /** @return list<array<string, mixed>> */
     public static function allForExport(): array
     {
-        $stmt = Database::pdo()->query('SELECT type, title, slug, excerpt, content, status, featured_image, seo_title, seo_description, published_at FROM posts WHERE deleted_at IS NULL ORDER BY id ASC');
-        return $stmt->fetchAll();
+        $rows = Database::pdo()->query('SELECT p.id, p.type, p.title, p.slug, p.excerpt, p.content, p.status, p.featured_image,
+            p.seo_title, p.seo_description, p.focus_keyword, p.robots, p.published_at, c.name AS category_name, u.username AS author_username
+            FROM posts p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN users u ON u.id = p.author_id
+            WHERE p.deleted_at IS NULL ORDER BY p.id ASC')->fetchAll();
+        $tags = Database::pdo()->prepare('SELECT t.name FROM tags t JOIN post_tags pt ON pt.tag_id = t.id WHERE pt.post_id = :id ORDER BY t.name');
+        foreach ($rows as &$row) {
+            $tags->execute([':id' => (int) $row['id']]);
+            $row['tags'] = array_map('strval', $tags->fetchAll(PDO::FETCH_COLUMN));
+            unset($row['id']);
+        }
+        unset($row);
+        return $rows;
     }
 
     /** @return list<array<string, mixed>> */

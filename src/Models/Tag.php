@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 
 final class Tag
 {
@@ -80,6 +81,7 @@ final class Tag
         foreach ($tagIds as $tagId) {
             $stmt->execute([':post_id' => $postId, ':tag_id' => (int) $tagId]);
         }
+        PageCache::clearAll();
     }
 
     /** @return list<array<string, mixed>> */
@@ -91,7 +93,7 @@ final class Tag
              JOIN post_tags pt ON pt.post_id = p.id
              LEFT JOIN categories c ON c.id = p.category_id
              WHERE pt.tag_id = :tag_id AND p.type = \'post\' AND p.status = \'published\'
-               AND p.deleted_at IS NULL AND (p.published_at IS NULL OR p.published_at <= datetime(\'now\'))
+               AND p.deleted_at IS NULL AND (p.published_at IS NULL OR p.published_at <= tamio_now())
              ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
              LIMIT :limit'
         );

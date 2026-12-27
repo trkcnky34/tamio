@@ -11,6 +11,7 @@ $router->get('/kategori/{slug}', [App\Controllers\SiteController::class, 'catego
 $router->get('/etiket/{slug}', [App\Controllers\SiteController::class, 'tag']);
 $router->get('/kategori/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'category']);
 $router->get('/ara', [App\Controllers\SiteController::class, 'search']);
+$router->get('/onizleme/{id}/{token}', [App\Controllers\SiteController::class, 'previewDraft']);
 $router->get('/feed.xml', [App\Controllers\SiteController::class, 'feed']);
 $router->get('/sitemap.xml', [App\Controllers\SiteController::class, 'sitemap']);
 $router->get('/robots.txt', [App\Controllers\SiteController::class, 'robots']);
@@ -31,6 +32,7 @@ $router->post('/admin/logout', [App\Controllers\AuthController::class, 'logout']
 
 // ---- Yönetim: panel ----
 $router->get('/admin', [App\Controllers\DashboardController::class, 'index']);
+$router->get('/admin/ara', [App\Controllers\AdminSearchController::class, 'index']);
 
 // Yazılar
 $router->get('/admin/posts', [App\Controllers\PostAdminController::class, 'posts']);
@@ -73,6 +75,7 @@ $router->post('/admin/medya/yukle', [App\Controllers\MediaAdminController::class
 $router->post('/admin/medya/yukle/json', [App\Controllers\MediaAdminController::class, 'uploadJson']);
 $router->get('/admin/medya/liste/json', [App\Controllers\MediaAdminController::class, 'listJson']);
 $router->post('/admin/medya/sil', [App\Controllers\MediaAdminController::class, 'delete']);
+$router->post('/admin/medya/degistir', [App\Controllers\MediaAdminController::class, 'replace']);
 $router->post('/admin/medya/yaziya-ekle', [App\Controllers\MediaAdminController::class, 'addToPost']);
 $router->post('/admin/medya/alt', [App\Controllers\MediaAdminController::class, 'setAlt']);
 
@@ -92,6 +95,8 @@ $router->post('/admin/yonlendirmeler/{id}/sil', [App\Controllers\RedirectAdminCo
 
 // Temalar
 $router->get('/admin/temalar', [App\Controllers\ThemeAdminController::class, 'index']);
+$router->get('/admin/tema-ozellestir', [App\Controllers\ThemeAdminController::class, 'customize']);
+$router->post('/admin/tema-ozellestir', [App\Controllers\ThemeAdminController::class, 'saveCustomize']);
 $router->post('/admin/temalar/yeni', [App\Controllers\ThemeAdminController::class, 'create']);
 $router->get('/admin/temalar/duzenle', [App\Controllers\ThemeAdminController::class, 'edit']);
 $router->post('/admin/temalar/kaydet', [App\Controllers\ThemeAdminController::class, 'save']);
@@ -126,15 +131,28 @@ $router->get('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 
 $router->get('/admin/icerik', [App\Controllers\ContentAdminController::class, 'index']);
 $router->get('/admin/icerik/disari-aktar', [App\Controllers\ContentAdminController::class, 'export']);
 $router->post('/admin/icerik/ice-aktar', [App\Controllers\ContentAdminController::class, 'import']);
+$router->post('/admin/icerik/ice-aktar/onayla', [App\Controllers\ContentAdminController::class, 'confirmImport']);
 $router->get('/admin/denetim', [App\Controllers\AuditAdminController::class, 'index']);
+$router->get('/admin/denetim/disa-aktar', [App\Controllers\AuditAdminController::class, 'export']);
+$router->get('/admin/baglantilar', [App\Controllers\LinkCheckAdminController::class, 'index']);
+$router->post('/admin/baglantilar/isle', [App\Controllers\LinkCheckAdminController::class, 'process']);
+$router->get('/admin/saglik/icerik', [App\Controllers\HealthAdminController::class, 'content']);
+$router->get('/admin/saglik/medya', [App\Controllers\HealthAdminController::class, 'media']);
 $router->get('/admin/api-tokenler', [App\Controllers\ApiTokenAdminController::class, 'index']);
 $router->post('/admin/api-tokenler', [App\Controllers\ApiTokenAdminController::class, 'create']);
 $router->post('/admin/api-tokenler/iptal', [App\Controllers\ApiTokenAdminController::class, 'revoke']);
 $router->get('/admin/webhooks', [App\Controllers\WebhookAdminController::class, 'index']);
 $router->post('/admin/webhooks', [App\Controllers\WebhookAdminController::class, 'store']);
 $router->post('/admin/webhooks/sil', [App\Controllers\WebhookAdminController::class, 'delete']);
+$router->post('/admin/webhooks/isle', [App\Controllers\WebhookAdminController::class, 'process']);
+$router->post('/admin/webhooks/test', [App\Controllers\WebhookAdminController::class, 'test']);
+$router->post('/admin/webhooks/yeniden-dene', [App\Controllers\WebhookAdminController::class, 'retry']);
 $router->post('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'update']);
 $router->get('/admin/yedek', [App\Controllers\SettingsAdminController::class, 'backup']);
+$router->get('/admin/yedekler', [App\Controllers\BackupAdminController::class, 'index']);
+$router->post('/admin/yedekler/olustur', [App\Controllers\BackupAdminController::class, 'create']);
+$router->post('/admin/yedekler/geri-yukle', [App\Controllers\BackupAdminController::class, 'restore']);
+$router->get('/admin/yedekler/indir', [App\Controllers\BackupAdminController::class, 'download']);
 
 // Hesap
 $router->get('/admin/hesap', [App\Controllers\AccountAdminController::class, 'index']);

@@ -77,7 +77,10 @@ final class HttpClient
                 $responseHeaders = $http_response_header ?? [];
                 if (is_string($result)) {
                     $status = self::statusCode($responseHeaders);
-                    if ($status >= 300 && $status < 400 && $hop < $maxRedirects) {
+                    if ($status >= 300 && $status < 400) {
+                        if ($hop >= $maxRedirects) {
+                            return null;
+                        }
                         $location = self::headerValue($responseHeaders, 'Location');
                         if ($location === null) {
                             return null;
@@ -85,7 +88,7 @@ final class HttpClient
                         $url = self::resolveUrl($url, $location);
                         continue 2;
                     }
-                    if ($status < 400) {
+                    if ($status >= 200 && $status < 300) {
                         return $result;
                     }
                 }

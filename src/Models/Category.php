@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 
 final class Category
 {
@@ -14,7 +15,7 @@ final class Category
         $sql = "SELECT c.*, (
                     SELECT COUNT(*) FROM posts p
                     WHERE p.category_id = c.id AND p.type = 'post' AND p.status = 'published'
-                      AND p.deleted_at IS NULL AND (p.published_at IS NULL OR p.published_at <= datetime('now'))
+                      AND p.deleted_at IS NULL AND (p.published_at IS NULL OR p.published_at <= tamio_now())
                 ) AS post_count
                 FROM categories c
                 ORDER BY c.name COLLATE NOCASE ASC";
@@ -68,6 +69,7 @@ final class Category
             'INSERT INTO categories (name, slug, description) VALUES (:name, :slug, :description)'
         );
         $stmt->execute([':name' => $name, ':slug' => $slug, ':description' => $description]);
+        PageCache::clearAll();
         return (int) Database::pdo()->lastInsertId();
     }
 
@@ -77,11 +79,13 @@ final class Category
             'UPDATE categories SET name = :name, slug = :slug, description = :description WHERE id = :id'
         );
         $stmt->execute([':name' => $name, ':slug' => $slug, ':description' => $description, ':id' => $id]);
+        PageCache::clearAll();
     }
 
     public static function delete(int $id): void
     {
         $stmt = Database::pdo()->prepare('DELETE FROM categories WHERE id = :id');
         $stmt->execute([':id' => $id]);
+        PageCache::clearAll();
     }
 }

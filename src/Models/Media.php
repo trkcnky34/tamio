@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 use App\Core\Security;
 use App\Core\Settings;
 use App\Models\Post;
@@ -166,6 +167,50 @@ final class Media
         return $items;
     }
 
+    /** @return list<array{path:string,name:string,alt:string,width:int,height:int}> */
+    public static function search(string $query, int $limit = 50): array
+    {
+        $query = trim($query);
+        if ($query === '') {
+            return [];
+        }
+        $dir = rtrim((string) config('upload_dir'), '/\\');
+        if (!is_dir($dir)) {
+            return [];
+        }
+
+        $results = [];
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::LEAVES_ONLY
+        );
+        foreach ($iterator as $file) {
+            if (!$file instanceof \SplFileInfo || !$file->isFile()
+                || mb_stripos($file->getFilename(), $query, 0, 'UTF-8') === false) {
+                continue;
+            }
+            $full = $file->getPathname();
+            $info = @getimagesize($full);
+            if (!is_array($info)) {
+                continue;
+            }
+            $path = '/uploads/' . str_replace('\\', '/', substr($full, strlen($dir) + 1));
+            $stmt = Database::pdo()->prepare('SELECT alt_text FROM media_meta WHERE path = :path');
+            $stmt->execute([':path' => $path]);
+            $results[] = [
+                'path' => $path,
+                'name' => basename($path),
+                'alt' => (string) ($stmt->fetchColumn() ?: ''),
+                'width' => (int) $info[0],
+                'height' => (int) $info[1],
+            ];
+            if (count($results) >= max(1, min(100, $limit))) {
+                break;
+            }
+        }
+        return $results;
+    }
+
     /**
      * @return list<array{type: string, title: string, id: int|null}>
      */
@@ -208,20 +253,12 @@ final class Media
     public static function delete(string $path): array
     {
         $path = trim($path);
-        if (!str_starts_with($path, '/uploads/')) {
+        $full = self::managedFilePath($path);
+        if ($full === null) {
             return [false, 'Geçersiz görsel yolu.'];
         }
-        if (str_contains($path, '..') || str_contains($path, '\\')) {
-            return [false, 'Geçersiz görsel yolu.'];
-        }
-
-        $full = realpath(ROOT_PATH . '/public' . $path);
-        $base = realpath((string) config('upload_dir'));
-        if ($full === false || $base === false || !is_file($full)) {
+        if (!is_file($full)) {
             return [false, 'Görsel bulunamadı.'];
-        }
-        if (!str_starts_with($full, $base . DIRECTORY_SEPARATOR)) {
-            return [false, 'Geçersiz görsel yolu.'];
         }
 
         $used = self::usedBy($path);
@@ -233,7 +270,99 @@ final class Media
         if (!@unlink($full)) {
             return [false, 'Görsel silinemedi.'];
         }
+        self::deleteResponsiveVariants($full);
         return [true, null];
+    }
+
+    /**
+     * Replace every post reference to an uploaded image and remove the old file.
+     *
+     * @return array{0: bool, 1: string|null}
+     */
+    public static function replace(string $oldPath, string $newPath): array
+    {
+        $oldPath = trim($oldPath);
+        $newPath = trim($newPath);
+        $oldFile = self::managedFilePath($oldPath);
+        $newFile = self::managedFilePath($newPath);
+        if ($oldFile === null || $newFile === null || $oldPath === $newPath) {
+            return [false, 'Geçersiz görsel yolu.'];
+        }
+        if (!is_file($oldFile) || !is_file($newFile)) {
+            return [false, 'Eski veya yeni görsel bulunamadı.'];
+        }
+
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+        try {
+            $updatedAt = date('Y-m-d H:i:s');
+            $stmt = $pdo->prepare('UPDATE posts SET featured_image = :new, updated_at = :updated WHERE featured_image = :old');
+            $stmt->execute([':new' => $newPath, ':updated' => $updatedAt, ':old' => $oldPath]);
+            $stmt = $pdo->prepare('UPDATE posts SET content = REPLACE(content, :old, :new), updated_at = :updated WHERE instr(content, :old) > 0');
+            $stmt->execute([':old' => $oldPath, ':new' => $newPath, ':updated' => $updatedAt]);
+
+            $altStmt = $pdo->prepare('SELECT alt_text FROM media_meta WHERE path = :path');
+            $altStmt->execute([':path' => $oldPath]);
+            $alt = $altStmt->fetchColumn();
+            if (is_string($alt) && $alt !== '') {
+                self::setAlt($newPath, $alt);
+            }
+            $pdo->prepare('DELETE FROM media_meta WHERE path = :path')->execute([':path' => $oldPath]);
+            $pdo->commit();
+        } catch (\Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Media replace database update failed: ' . $error->getMessage());
+            return [false, 'Görsel referansları güncellenemedi.'];
+        }
+
+        PageCache::clearAll();
+        self::deleteResponsiveVariants($oldFile);
+        if (!@unlink($oldFile)) {
+            error_log('Media replace: could not delete old managed image ' . $oldFile);
+            return [true, 'Görsel referansları güncellendi ancak eski dosya silinemedi.'];
+        }
+        return [true, null];
+    }
+
+    public static function isStoredPath(string $path): bool
+    {
+        return self::managedFilePath(trim($path)) !== null;
+    }
+
+    private static function managedFilePath(string $path): ?string
+    {
+        if (preg_match('#^/uploads/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:jpe?g|png|webp|gif)$#i', $path) !== 1) {
+            return null;
+        }
+        $base = realpath((string) config('upload_dir'));
+        $full = realpath(ROOT_PATH . '/public' . $path);
+        if ($base === false || $full === false || !is_file($full)) {
+            return null;
+        }
+        $prefix = rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        $inside = DIRECTORY_SEPARATOR === '\\'
+            ? str_starts_with(strtolower($full), strtolower($prefix))
+            : str_starts_with($full, $prefix);
+        return $inside ? $full : null;
+    }
+
+    /** @return list<string> */
+    private static function responsiveVariants(string $fullPath): array
+    {
+        $extension = pathinfo($fullPath, PATHINFO_EXTENSION);
+        $stem = substr($fullPath, 0, -(strlen($extension) + 1));
+        return array_map(static fn (int $width): string => $stem . '-' . $width . 'w.' . $extension, [320, 640, 960]);
+    }
+
+    private static function deleteResponsiveVariants(string $fullPath): void
+    {
+        foreach (self::responsiveVariants($fullPath) as $variant) {
+            if (is_file($variant) && !@unlink($variant)) {
+                error_log('Media cleanup failed for responsive image ' . $variant);
+            }
+        }
     }
 
     public static function setAlt(string $path, string $alt): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 
 final class AdSlot
 {
@@ -35,18 +36,40 @@ final class AdSlot
 
     public static function update(string $name, array $data): void
     {
-        $stmt = Database::pdo()->prepare(
+        self::updateMany([$name => $data]);
+    }
+
+    /** @param array<string, array<string, int|string>> $updates */
+    public static function updateMany(array $updates): void
+    {
+        if ($updates === []) {
+            return;
+        }
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare(
             'UPDATE ad_slots SET enabled = :enabled, adsense_slot = :adsense_slot,
                 min_height = :min_height, custom_html = :custom_html
              WHERE name = :name'
         );
-        $stmt->execute([
-            ':enabled' => $data['enabled'],
-            ':adsense_slot' => $data['adsense_slot'],
-            ':min_height' => $data['min_height'],
-            ':custom_html' => $data['custom_html'],
-            ':name' => $name,
-        ]);
+        $pdo->beginTransaction();
+        try {
+            foreach ($updates as $name => $data) {
+                $stmt->execute([
+                    ':enabled' => $data['enabled'],
+                    ':adsense_slot' => $data['adsense_slot'],
+                    ':min_height' => $data['min_height'],
+                    ':custom_html' => $data['custom_html'],
+                    ':name' => $name,
+                ]);
+            }
+            $pdo->commit();
+        } catch (\Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
+        }
+        PageCache::clearAll();
     }
 
     /** AdSense yayıncı kimliği geçerli mi? */
