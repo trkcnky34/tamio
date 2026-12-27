@@ -476,13 +476,16 @@ check(
 );
 check(
     str_contains($body, 'data-upload-url')
+    && str_contains($body, 'data-media-list-url')
     && str_contains($body, 'id="link-dialog"')
+    && str_contains($body, 'id="media-dialog"')
     && str_contains($body, 'class="publish-bar"')
     && str_contains($body, 'data-content-drop')
     && str_contains($body, 'data-featured-drop')
     && str_contains($body, 'id="publish-summary"')
-    && str_contains($body, 'id="upload-progress"'),
-    'Editör yeni arayüz elemanlarını basar (yükleme ucu, bağlantı diyalogu, yayın çubuğu, bırakma alanları)'
+    && str_contains($body, 'id="upload-progress"')
+    && str_contains($body, 'id="content-wordcount"'),
+    'Editör yeni arayüz elemanlarını basar (yükleme + kütüphane ucu, diyaloglar, yayın çubuğu, bırakma alanları, kelime sayacı)'
 );
 
 [$status, $body, $cookies, $location] = http_request('POST', $base . '/admin/posts', http_build_query([
@@ -503,6 +506,16 @@ if (is_string($location) && preg_match('#/admin/posts/(\d+)/edit#', $location, $
         $status === 200 && preg_match('/data-saved-at="(\d{9,})"/', $body) === 1,
         'Düzenleme sayfası saved zaman damgasını editöre iletir'
     );
+    check(
+        !str_contains($body, 'style="display:inline;"'),
+        'Sürüm panelinde gömülü <form> kullanılmaz (geçersiz HTML önlemi)'
+    );
+    if (str_contains($body, 'Sürüm geçmişi')) {
+        check(
+            str_contains($body, 'data-revision-restore'),
+            'Sürüm geri yükleme düğmesi bağımsız form niteliğiyle basılır'
+        );
+    }
     $savedPostId = (int) $savedMatch[1];
     http_request('POST', $base . '/admin/posts/' . $savedPostId . '/delete', http_build_query([
         '_token' => csrf_token($body),
@@ -525,6 +538,17 @@ check(
     '_token' => 'yanlis-belirteci',
 ]), $sessionCookie);
 check($status === 419, 'Medya JSON yükleme geçersiz CSRF belirtecini reddeder');
+
+// ---- Medya kütüphane listesi (editör görsel seçici) ----
+[$status, $body] = http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie);
+$listJson = json_decode((string) $body, true);
+check(
+    $status === 200 && is_array($listJson) && ($listJson['ok'] ?? false) === true
+        && isset($listJson['items']) && is_array($listJson['items']),
+    'Medya kütüphane listesi oturumla JSON döner'
+);
+[$status, $body] = http_request('GET', $base . '/admin/medya/liste/json');
+check(in_array($status, [302, 401, 403], true), 'Medya kütüphane listesi oturum gerektirir');
 
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);

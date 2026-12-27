@@ -224,6 +224,24 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .dialog-title { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 6px; }
 .dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.media-dialog { max-width: 680px; }
+.media-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;
+    max-height: 320px; overflow: auto; padding: 4px; margin-top: 10px;
+}
+.media-list:empty { display: none; }
+.media-item {
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+    display: flex; flex-direction: column; gap: 6px; background: var(--surface);
+}
+.media-item img { width: 100%; height: 90px; object-fit: cover; border-radius: 6px; background: #f3f4f6; display: block; }
+.media-item-name {
+    font-size: .72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.media-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.media-item-actions .table-action { flex: 1 1 auto; min-height: 24px; padding: 4px 6px; }
+.media-item-actions .table-action { display: inline-flex; align-items: center; justify-content: center; }
+.revision-list .table-action { min-height: 24px; padding: 4px 6px; }
 .editor-status {
     min-height: 1.3em; margin-top: 6px; font-size: .82rem; color: var(--muted);
     font-variant-numeric: tabular-nums;

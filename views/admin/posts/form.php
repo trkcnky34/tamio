@@ -32,6 +32,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 <form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" class="editor-form"
       data-analyze-url="<?= e(url('/admin/seo/analyze')) ?>"
       data-upload-url="<?= e(url('/admin/medya/yukle/json')) ?>"
+      data-media-list-url="<?= e(url('/admin/medya/liste/json')) ?>"
       data-editor-key="<?= e($type) ?>-<?= $editing ? (int) $post['id'] : 'new' ?>"
       data-saved-at="<?= (int) ($savedAt ?? 0) ?>">
     <?= csrf_field() ?>
@@ -91,6 +92,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <button type="button" tabindex="-1" data-insert="ul" title="Madde işaretli liste">Liste</button>
                     <button type="button" tabindex="-1" data-insert="blockquote" title="Alıntı">Alıntı</button>
                     <button type="button" tabindex="-1" data-insert="code" title="Satır içi kod">Kod</button>
+                    <button type="button" tabindex="-1" data-media-picker title="Medya kütüphanesinden görsel ekle">Görsel</button>
                     <span class="toolbar-hint">Görseli içerik alanına sürükleyin veya dosya seçin</span>
                 </div>
                 <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
@@ -99,7 +101,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <span id="upload-progress-text" class="sr-only"></span>
                 </div>
                 <?= $errorHtml('content', 'content') ?>
-                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet.</p>
+                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet. <span id="content-wordcount" class="char-count" aria-hidden="true"></span></p>
                 <div id="editor-status" class="editor-status" role="status" aria-live="polite"></div>
                 <div id="autosave-banner" class="autosave-banner" role="status" aria-live="polite" tabindex="-1" hidden>
                     <span id="autosave-message"></span>
@@ -158,10 +160,8 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                         <li>
                             <time><?= e(format_date((string) $rev['created_at'], true)) ?></time>
                             <span><?= e(mb_substr((string) $rev['title'], 0, 60, 'UTF-8')) ?></span>
-                            <form method="post" action="<?= e(url($basePath . '/' . $post['id'] . '/revision/' . $rev['id'] . '/geri-yukle')) ?>" style="display:inline;">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="table-action" data-confirm="Bu sürüm geri yüklensin mi?">Geri yükle</button>
-                            </form>
+                            <button type="button" class="table-action" data-confirm="Bu sürüm geri yüklensin mi?"
+                                    data-revision-restore="<?= e(url($basePath . '/' . $post['id'] . '/revision/' . $rev['id'] . '/geri-yukle')) ?>" aria-label="Sürümü geri yükle: <?= e(format_date((string) $rev['created_at'], true)) ?> - <?= e(mb_substr((string) $rev['title'], 0, 40, 'UTF-8')) ?>">Geri yükle</button>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -247,6 +247,15 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
             <button type="submit" id="link-confirm" class="btn btn-primary">Ekle</button>
         </div>
     </form>
+</dialog>
+
+<dialog id="media-dialog" class="dialog media-dialog" aria-labelledby="media-dialog-title">
+    <h2 id="media-dialog-title" class="dialog-title">Medya kütüphanesinden görsel ekle</h2>
+    <p id="media-state" class="hint" role="status" aria-live="polite"></p>
+    <div id="media-list" class="media-list" role="group" aria-label="Yüklenmiş görseller"></div>
+    <div class="dialog-actions">
+        <button type="button" id="media-close" class="btn btn-ghost">Kapat</button>
+    </div>
 </dialog>
 
 <script src="<?= e(asset('assets/js/editor.js')) ?>" defer></script>

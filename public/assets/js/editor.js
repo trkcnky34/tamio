@@ -40,6 +40,12 @@
     const statusSelect = document.getElementById('status');
     const scheduleInput = document.getElementById('published_at');
 
+    const mediaListUrl = form.dataset.mediaListUrl || '';
+    const mediaDialog = document.getElementById('media-dialog');
+    const mediaList = document.getElementById('media-list');
+    const mediaState = document.getElementById('media-state');
+    const mediaClose = document.getElementById('media-close');
+
     function val(name) {
         const el = form.querySelector('[name="' + name + '"]');
         return el ? el.value : '';
@@ -232,6 +238,7 @@
             e.preventDefault();
             if (btn.dataset.wrap) applyFormat({ wrap: btn.dataset.wrap });
             else if (btn.dataset.insert) applyFormat({ insert: btn.dataset.insert });
+            else if (btn.hasAttribute('data-media-picker')) openMediaDialog();
         });
 
         // ARIA toolbar desen: ok tuşları arasında dolaşan tek odak (roving tabindex).
@@ -265,14 +272,17 @@
     document.addEventListener('keydown', function (e) {
         if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
         const key = e.key.toLowerCase();
+        const dialogOpen = (linkDialog && linkDialog.open) || (mediaDialog && mediaDialog.open);
         if (key === 's') {
             e.preventDefault();
+            // Diyalog açıkken ana formu tetikleme.
+            if (dialogOpen) return;
             triggerSubmit();
             return;
         }
         if (key === 'enter' && form.contains(document.activeElement)) {
-            // Bağlantı diyaloğu açıkken ana formu tetikleme.
-            if (linkDialog && linkDialog.open) return;
+            // Diyalog açıkken ana formu tetikleme.
+            if (dialogOpen) return;
             e.preventDefault();
             triggerSubmit();
             return;
@@ -282,6 +292,141 @@
         else if (key === 'i') { e.preventDefault(); applyFormat({ wrap: 'em' }); }
         else if (key === 'k') { e.preventDefault(); applyFormat({ wrap: 'a' }); }
     });
+
+    // ---- Sürüm geri yükleme ----
+    // Gömülü <form> geçerli HTML olmadığından düğme ana formla bağlantılı kalırdı;
+    // bunun yerine düz buton + body seviyesinde oluşturulan bağımsız form ile POST edilir.
+    document.querySelectorAll('button[data-revision-restore]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (btn.dataset.confirm && !window.confirm(btn.dataset.confirm)) return;
+            const target = btn.dataset.revisionRestore;
+            if (!target) return;
+            const standalone = document.createElement('form');
+            standalone.method = 'POST';
+            standalone.action = target;
+            const token = form.querySelector('input[name="_token"]');
+            if (token) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = '_token';
+                hidden.value = token.value;
+                standalone.appendChild(hidden);
+            }
+            document.body.appendChild(standalone);
+            standalone.submit();
+            standalone.remove();
+        });
+    });
+
+    // ---- Medya kütüphanesi seçim diyalogu ----
+    let mediaLastFocus = null;
+    let mediaHandled = false;
+
+    function openMediaDialog() {
+        if (!mediaDialog) return;
+        mediaHandled = false;
+        mediaLastFocus = document.activeElement;
+        if (typeof mediaDialog.showModal === 'function') mediaDialog.showModal();
+        else mediaDialog.setAttribute('open', '');
+        if (mediaClose) mediaClose.focus();
+        loadMediaList();
+    }
+
+    async function loadMediaList() {
+        if (!mediaList || mediaList.childElementCount > 0) return;
+        if (!mediaListUrl) {
+            if (mediaState) mediaState.textContent = 'Kütüphane ucu tanımlı değil.';
+            return;
+        }
+        if (mediaState) mediaState.textContent = 'Görseller yükleniyor…';
+        try {
+            const r = await fetch(mediaListUrl, { credentials: 'same-origin' });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            const data = await r.json();
+            const items = Array.isArray(data.items) ? data.items : [];
+            mediaList.textContent = '';
+            if (items.length === 0) {
+                if (mediaState) mediaState.textContent = 'Kütüphanede görsel yok. Sürükle-bırak ile yükleyin.';
+                return;
+            }
+            if (mediaState) mediaState.textContent = '';
+            items.forEach(function (item) {
+                const card = document.createElement('div');
+                card.className = 'media-item';
+                const img = document.createElement('img');
+                img.src = item.thumb || item.url;
+                img.alt = 'Önizleme: ' + (item.name || '');
+                img.loading = 'lazy';
+                img.addEventListener('error', function () {
+                    if (item.url && img.src !== item.url) img.src = item.url;
+                });
+                const caption = document.createElement('span');
+                caption.className = 'media-item-name';
+                caption.textContent = String(item.name || '').slice(0, 24);
+                const actions = document.createElement('div');
+                actions.className = 'media-item-actions';
+                const insertBtn = document.createElement('button');
+                insertBtn.type = 'button';
+                insertBtn.className = 'table-action';
+                insertBtn.textContent = 'İçeriğe ekle';
+                insertBtn.addEventListener('click', function () { insertMediaItem(item); });
+                insertBtn.setAttribute('aria-label', 'İçeriğe ekle: ' + (item.name || item.path));
+                const featBtn = document.createElement('button');
+                featBtn.type = 'button';
+                featBtn.className = 'table-action';
+                featBtn.textContent = 'Öne çıkan yap';
+                featBtn.addEventListener('click', function () { setFeaturedMedia(item); });
+                featBtn.setAttribute('aria-label', 'Öne çıkan yap: ' + (item.name || item.path));
+                actions.appendChild(insertBtn);
+                actions.appendChild(featBtn);
+                card.appendChild(img);
+                card.appendChild(caption);
+                card.appendChild(actions);
+                mediaList.appendChild(card);
+            });
+        } catch (err) {
+            if (mediaState) mediaState.textContent = 'Kütüphane listelenemedi: ' + err.message;
+        }
+    }
+
+    function insertMediaItem(item) {
+        if (!content) return;
+        const snippet = '\n<p><img src="' + esc(item.path) + '" alt="' + esc(item.alt || '') + '"></p>\n';
+        const pos = content.selectionEnd ?? content.value.length;
+        content.focus();
+        content.setRangeText(snippet, pos, pos, 'end');
+        content.dispatchEvent(new Event('input', { bubbles: true }));
+        setStatus('Görsel içeriğe eklendi: ' + item.path);
+        closeMediaDialog();
+    }
+
+    function setFeaturedMedia(item) {
+        fillFeatured(item.path, item.url);
+        setStatus('Öne çıkan görsel seçildi: ' + item.path);
+        closeMediaDialog();
+    }
+
+    function closeMediaDialog() {
+        if (!mediaDialog) return;
+        if (typeof mediaDialog.close === 'function') mediaDialog.close();
+        else mediaDialog.removeAttribute('open');
+    }
+
+    function closeMediaDialog() {
+        if (!mediaDialog) return;
+        if (typeof mediaDialog.close === 'function') mediaDialog.close();
+        else mediaDialog.removeAttribute('open');
+    }
+
+    if (mediaDialog) {
+        if (mediaClose) mediaClose.addEventListener('click', function () { mediaHandled = true; closeMediaDialog(); });
+        mediaDialog.addEventListener('close', function () {
+            if (!mediaHandled && mediaLastFocus && typeof mediaLastFocus.focus === 'function') {
+                mediaLastFocus.focus();
+            }
+            mediaHandled = false;
+        });
+    }
 
     // ---- Başlıktan otomatik slug üretimi (kullanıcı elle değiştirmedikçe) ----
     const titleInput = document.querySelector('[data-slug-source]');
@@ -482,24 +627,29 @@
         });
     });
 
+    // Öne çıkan görsel alanına değer + önizleme yazar (sürükleme ve kütüphane seçim ortak kullanır).
+    function fillFeatured(path, url) {
+        const urlInput = document.getElementById('featured_image_url');
+        if (urlInput) urlInput.value = path;
+        let preview = document.getElementById('featured-preview');
+        if (!preview && featuredDrop) {
+            preview = document.createElement('img');
+            preview.id = 'featured-preview';
+            preview.className = 'image-preview';
+            preview.alt = 'Öne çıkan görsel önizlemesi';
+            featuredDrop.insertBefore(preview, featuredDrop.firstChild);
+        }
+        if (preview) preview.src = url || (window.location.origin + path);
+        form.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     // Öne çıkan görsel paneline bırakılan görsel: yükle ve URL alanına yaz.
     attachDrop(featuredDrop, function (file) {
         if (!isAllowedImage(file)) { setStatus('Desteklenmeyen görsel türü ya da 5 MB sınırı aşıldı.'); return; }
         setStatus('Öne çıkan görsel yükleniyor…');
         uploadImage(file).then(function (data) {
-            const urlInput = document.getElementById('featured_image_url');
-            if (urlInput) urlInput.value = data.path;
-            let preview = document.getElementById('featured-preview');
-            if (!preview) {
-                preview = document.createElement('img');
-                preview.id = 'featured-preview';
-                preview.className = 'image-preview';
-                preview.alt = 'Öne çıkan görsel önizlemesi';
-                featuredDrop.insertBefore(preview, featuredDrop.firstChild);
-            }
-            preview.src = data.url || (window.location.origin + data.path);
+            fillFeatured(data.path, data.url);
             setStatus('Öne çıkan görsel yüklendi: ' + data.path);
-            form.dispatchEvent(new Event('input', { bubbles: true }));
         }).catch(function (err) {
             setStatus('Öne çıkan görsel yüklenemedi: ' + err);
         });
@@ -557,6 +707,16 @@
                     : inRange ? 'ideal aralıkta' : 'önerilen aralığın dışında';
             }
         });
+        updateWordCount();
+    }
+
+    function updateWordCount() {
+        const el = document.getElementById('content-wordcount');
+        if (!el || !content) return;
+        const text = String(content.value).replace(/<[^>]*>/g, ' ').trim();
+        const words = text === '' ? 0 : text.split(/\s+/).length;
+        const minutes = words === 0 ? 0 : Math.max(1, Math.ceil(words / 200));
+        el.textContent = words === 0 ? '' : words + ' kelime · ~' + minutes + ' dk okuma';
     }
 
     function updatePreviews() {

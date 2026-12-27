@@ -63,6 +63,33 @@ final class MediaAdminController extends AdminController
         ], JSON_UNESCAPED_UNICODE);
     }
 
+    public function listJson(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $items = array_values(array_filter(
+            Media::all(),
+            // Sorumlu varyantlar (-320w. gibi) seçiciye gösterilmez; yalnızca ana dosyalar listelenir.
+            static fn (array $item): bool => preg_match('/-\d+w\./', basename((string) $item['path'])) === 0
+        ));
+        foreach ($items as &$item) {
+            $url = image_url((string) $item['path']);
+            $item['url'] = $url;
+            if ((int) $item['width'] > 320) {
+                $thumbPath = (string) preg_replace(
+                    '/\.[^.]+$/',
+                    '-320w.' . pathinfo((string) $item['path'], PATHINFO_EXTENSION),
+                    (string) $item['path']
+                );
+                $item['thumb'] = image_url($thumbPath);
+            } else {
+                $item['thumb'] = $url;
+            }
+            unset($item['fullPath'], $item['size'], $item['modified'], $item['used'], $item['usedBy']);
+        }
+        unset($item);
+        echo json_encode(['ok' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
+    }
+
     public function delete(): void
     {
         verify_csrf();

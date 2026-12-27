@@ -71,6 +71,7 @@ $router->post('/admin/yorumlar', [App\Controllers\CommentController::class, 'adm
 $router->get('/admin/medya', [App\Controllers\MediaAdminController::class, 'index']);
 $router->post('/admin/medya/yukle', [App\Controllers\MediaAdminController::class, 'upload']);
 $router->post('/admin/medya/yukle/json', [App\Controllers\MediaAdminController::class, 'uploadJson']);
+$router->get('/admin/medya/liste/json', [App\Controllers\MediaAdminController::class, 'listJson']);
 $router->post('/admin/medya/sil', [App\Controllers\MediaAdminController::class, 'delete']);
 $router->post('/admin/medya/yaziya-ekle', [App\Controllers\MediaAdminController::class, 'addToPost']);
 $router->post('/admin/medya/alt', [App\Controllers\MediaAdminController::class, 'setAlt']);
