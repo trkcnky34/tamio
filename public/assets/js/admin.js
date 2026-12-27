@@ -9,6 +9,13 @@
             }
         });
     });
+    document.querySelectorAll('button[data-confirm]').forEach(function (button) {
+        button.addEventListener('click', function (event) {
+            if (!window.confirm(button.dataset.confirm || 'Emin misiniz?')) {
+                event.preventDefault();
+            }
+        });
+    });
 
     // Başlıktan otomatik slug üretimi (kullanıcı slug alanını elle değiştirmediyse).
     var titleInput = document.querySelector('[data-slug-source]');

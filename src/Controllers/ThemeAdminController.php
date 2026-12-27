@@ -72,7 +72,7 @@ final class ThemeAdminController extends AdminController
             flash('error', 'Bu tema zaten var.');
             redirect('/admin/temalar');
         }
-        $starter = sprintf(self::STARTER_CSS, $name);
+        $starter = sprintf(self::STARTER_CSS, self::safeMeta($name));
         if (file_put_contents($path, $starter) === false) {
             flash('error', 'Tema dosyası oluşturulamadı.');
             redirect('/admin/temalar');
@@ -364,20 +364,27 @@ final class ThemeAdminController extends AdminController
 
         $lines = ['/*'];
         if (trim((string) ($meta['name'] ?? '')) !== '') {
-            $lines[] = 'Theme Name: ' . trim((string) $meta['name']);
+            $lines[] = 'Theme Name: ' . self::safeMeta((string) $meta['name']);
         }
         if (trim((string) ($meta['description'] ?? '')) !== '') {
-            $lines[] = 'Description: ' . trim((string) $meta['description']);
+            $lines[] = 'Description: ' . self::safeMeta((string) $meta['description']);
         }
         if (trim((string) ($meta['version'] ?? '')) !== '') {
-            $lines[] = 'Version: ' . trim((string) $meta['version']);
+            $lines[] = 'Version: ' . self::safeMeta((string) $meta['version']);
         }
         if (trim((string) ($meta['author'] ?? '')) !== '') {
-            $lines[] = 'Author: ' . trim((string) $meta['author']);
+            $lines[] = 'Author: ' . self::safeMeta((string) $meta['author']);
         }
         $lines[] = '*/';
         $header = implode("\n", $lines) . "\n\n";
 
         return $header . $css;
+    }
+
+    /** CSS yorum bloğundan çıkışı engeller. */
+    private static function safeMeta(string $value): string
+    {
+        $value = str_replace(['*/', '/*', "\r", "\n"], ' ', $value);
+        return trim(preg_replace('/[\x00-\x1F\x7F]/', '', $value) ?? $value);
     }
 }

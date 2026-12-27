@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Security;
 use App\Models\Post;
 
 final class ContentAdminController extends AdminController
@@ -32,11 +33,18 @@ final class ContentAdminController extends AdminController
             redirect('/admin/icerik');
         }
         $tmp = (string) $_FILES['file']['tmp_name'];
-        $content = (string) file_get_contents($tmp);
+        $maxBytes = 2 * 1024 * 1024;
+        $size = (int) ($_FILES['file']['size'] ?? 0);
+        if ($size > $maxBytes || ($size === 0 && filesize($tmp) > $maxBytes)) {
+            flash('error', 'İçe aktarılan dosya en fazla 2 MB olabilir.');
+            redirect('/admin/icerik');
+        }
+        $content = Security::sanitizeHtml((string) file_get_contents($tmp));
         $title = 'İçe aktarılan içerik';
         if (preg_match('/^#\\s+(.+)$/m', $content, $m)) {
-            $title = trim($m[1]);
+            $title = trim(strip_tags($m[1]));
         }
+        $title = mb_substr($title, 0, 200, 'UTF-8');
         $slug = Post::uniqueSlug(slugify($title), null);
         Post::create([
             'type' => 'post',

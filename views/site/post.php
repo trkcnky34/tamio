@@ -10,6 +10,9 @@ $inlineAd = ad_slot('article_inline');
 $body = (string) $post['content'];
 if (strip_tags($body) === $body) {
     $body = nl2br(e($body), false);
+} else {
+    // İçe aktarım/bot/eski kayıtlar gibi denetimden geçmemiş içeriklere karşı son savunma.
+    $body = App\Core\Security::sanitizeHtml($body);
 }
 if ($inlineAd !== '') {
     $body = inject_after_paragraph($body, $inlineAd, 2);

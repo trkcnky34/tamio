@@ -26,7 +26,7 @@ if (is_file($src)) {
 
 // Optional cloud push
 $remote = setting('backup_webhook_url', '');
-if ($remote !== '' && is_file($file)) {
+if ($remote !== '' && is_file($file) && \App\Core\Security::isSafeExternalUrl($remote, ['https'])) {
     $data = file_get_contents($file);
     $context = stream_context_create([
         'http' => [
@@ -34,6 +34,7 @@ if ($remote !== '' && is_file($file)) {
             'header' => "Content-Type: application/octet-stream\r\n",
             'content' => $data,
             'timeout' => 30,
+            'follow_location' => 0,
         ],
     ]);
     @file_get_contents($remote, false, $context);

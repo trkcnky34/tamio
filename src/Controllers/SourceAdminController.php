@@ -35,7 +35,7 @@ final class SourceAdminController extends AdminController
         $categoryId = ($_POST['category_id'] ?? '') !== '' ? (int) $_POST['category_id'] : null;
         $authorId = ($_POST['author_id'] ?? '') !== '' ? (int) $_POST['author_id'] : null;
         $enabled = isset($_POST['enabled']);
-        if ($name === '' || $url === '' || !filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
+        if ($name === '' || $url === '' || !\App\Core\Security::isSafeExternalUrl($url)) {
             flash('error', 'Kaynak adı ve geçerli bir HTTP/HTTPS adres zorunludur.');
             redirect('/admin/bot/kaynaklar');
         }
@@ -74,7 +74,7 @@ final class SourceAdminController extends AdminController
         $categoryId = ($_POST['category_id'] ?? '') !== '' ? (int) $_POST['category_id'] : null;
         $authorId = ($_POST['author_id'] ?? '') !== '' ? (int) $_POST['author_id'] : null;
         $enabled = isset($_POST['enabled']);
-        if ($name === '' || $url === '' || !filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
+        if ($name === '' || $url === '' || !\App\Core\Security::isSafeExternalUrl($url)) {
             flash('error', 'Kaynak adı ve geçerli bir HTTP/HTTPS adres zorunludur.');
             redirect('/admin/bot/kaynaklar/' . $sourceId . '/duzenle');
         }

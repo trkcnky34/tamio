@@ -52,6 +52,7 @@ final class AccountAdminController extends AdminController
             User::updateEmail((int) $user['id'], $email);
         }
         User::updatePassword((int) $user['id'], password_hash($new, PASSWORD_DEFAULT));
+        User::clearResetToken((int) $user['id']);
         session_regenerate_id(true);
         flash('success', 'Hesap bilgileriniz güncellendi.');
         redirect('/admin/hesap');

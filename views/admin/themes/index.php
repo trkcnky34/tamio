@@ -93,7 +93,7 @@ declare(strict_types=1);
                                 <button type="submit" class="table-action">Etkinleştir</button>
                             </form>
                             <?php if ($theme['slug'] !== 'default'): ?>
-                                <form method="post" action="<?= e(url('/admin/temalar/sil')) ?>" class="inline-form" onsubmit="return confirm('Temayı silmek istiyor musunuz?');">
+                                <form method="post" action="<?= e(url('/admin/temalar/sil')) ?>" class="inline-form" data-confirm="Temayı silmek istiyor musunuz?">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="slug" value="<?= e($theme['slug']) ?>">
                                     <button type="submit" class="table-action danger">Sil</button>

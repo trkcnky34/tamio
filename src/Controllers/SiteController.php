@@ -86,7 +86,7 @@ final class SiteController
         view('site/tag', [
             'tag' => $tag,
             'posts' => $items,
-            'seo' => Seo::notFound(),
+            'seo' => Seo::tag($tag),
             'showSidebar' => true,
         ]);
     }
@@ -97,9 +97,13 @@ final class SiteController
         if ($post === null) {
             $redirect = \App\Models\Redirect::findByOldPath('/' . $slug);
             if ($redirect !== null) {
-                http_response_code((int) $redirect['status_code']);
-                header('Location: ' . (str_starts_with((string) $redirect['new_path'], 'http') ? $redirect['new_path'] : url((string) $redirect['new_path'])));
-                return;
+                $target = (string) $redirect['new_path'];
+                $isInternal = str_starts_with($target, '/') && !str_starts_with($target, '//') && !str_contains($target, '\\');
+                if ($isInternal || \App\Core\Security::isSafeUrl($target, ['https'])) {
+                    http_response_code((int) $redirect['status_code']);
+                    header('Location: ' . ($isInternal ? url($target) : $target));
+                    return;
+                }
             }
             $this->notFound();
             return;

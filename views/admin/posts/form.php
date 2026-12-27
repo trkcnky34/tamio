@@ -135,6 +135,7 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
                 <label class="field-label" for="published_at">Yayın tarihi (zamanlama)</label>
                 <input id="published_at" type="datetime-local" name="published_at" value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>">
                 <p class="hint">Gelecek bir tarih girerseniz yazı o tarihte otomatik yayımlanır.</p>
+                <?php if (isset($errors['published_at'])): ?><p class="field-error"><?= e($errors['published_at']) ?></p><?php endif; ?>
                 <?php if (isset($errors['status'])): ?><p class="field-error"><?= e($errors['status']) ?></p><?php endif; ?>
 
                 <?php if ($type === 'post'): ?>
@@ -175,7 +176,7 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
     </div>
 </form>
 
-<script>
+<script nonce="<?= e(App\Core\Security::nonce()) ?>">
 (function () {
     const form = document.querySelector('.editor-form');
     if (!form) return;
@@ -257,19 +258,25 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
 
     function val(name) { const el = form.querySelector('[name="' + name + '"]'); return el ? el.value : ''; }
 
+    function esc(value) {
+        return String(value).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
     function updatePreviews() {
-        const title = val('seo_title') || val('title');
-        const desc = val('seo_description') || val('excerpt');
-        const slug = val('slug') || val('title');
+        const title = esc(val('seo_title') || val('title') || 'Başlık');
+        const desc = esc(val('seo_description') || val('excerpt'));
+        const slug = esc(val('slug') || val('title'));
         if (searchPreview) {
-            searchPreview.innerHTML = '<div style="font-size:18px;color:#1a0dab;">' + (title || 'Başlık') + '</div>' +
-                '<div style="color:#006621;">' + window.location.origin + '/' + (slug || '') + '</div>' +
-                '<div style="color:#545454;">' + (desc || '') + '</div>';
+            searchPreview.innerHTML = '<div style="font-size:18px;color:#1a0dab;">' + title + '</div>' +
+                '<div style="color:#006621;">' + esc(window.location.origin) + '/' + slug + '</div>' +
+                '<div style="color:#545454;">' + desc + '</div>';
         }
         if (socialPreview) {
             socialPreview.innerHTML = '<div style="border:1px solid #ddd;padding:8px;max-width:400px;">' +
-                '<strong>' + (title || 'Başlık') + '</strong><br>' +
-                '<span style="color:#606770;font-size:13px;">' + (desc || '') + '</span></div>';
+                '<strong>' + title + '</strong><br>' +
+                '<span style="color:#606770;font-size:13px;">' + desc + '</span></div>';
         }
     }
 
@@ -278,7 +285,7 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
         ['title','slug','content','seo_title','seo_description','focus_keyword','featured_image_url'].forEach(function (name) {
             params.set(name, val(name));
         });
-        fetch('/admin/seo/analyze', { method: 'POST', body: params, credentials: 'same-origin' })
+        fetch(<?= json_encode(url('/admin/seo/analyze'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, { method: 'POST', body: params, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (scoreEl) scoreEl.textContent = data.score;

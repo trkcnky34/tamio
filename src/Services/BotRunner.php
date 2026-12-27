@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\HttpClient;
+use App\Core\Security;
 use App\Models\Author;
 use App\Models\BotRun;
 use App\Models\Category;
@@ -108,13 +109,14 @@ final class BotRunner
             try {
                 $mode = 'template';
                 $title = trim(strip_tags((string) $item['title']));
-                $excerptSource = trim((string) $item['description']) !== '' ? (string) $item['description'] : $content;
-                $excerpt = excerpt_text($excerptSource, 220);
                 $content = trim((string) ($item['content'] ?? ''));
                 if ($content === '' && $link !== '') {
                     $content = ArticleExtractor::fetch($link);
                 }
-                $body = $content !== '' ? $content : strip_tags((string) $item['description']);
+                $description = trim((string) ($item['description'] ?? ''));
+                $excerptSource = $description !== '' ? $description : $content;
+                $excerpt = excerpt_text($excerptSource, 220);
+                $body = $content !== '' ? $content : strip_tags($description);
                 $tags = [];
                 if ($config !== null) {
                     try {
@@ -155,8 +157,11 @@ final class BotRunner
                 $status = $autoPublish ? 'published' : 'draft';
                 $publishedAt = $autoPublish ? date('Y-m-d H:i:s') : null;
 
-                // Append source note.
-                $body .= "\n\n---\n\n*Kaynak: [" . (string) $source['name'] . "](" . $link . ") bağından " . $author['name'] . " ajansından üretilmiştir.*";
+                // Harici içerik ve AI çıktısı kaydedilmeden önce beyaz listeye göre temizlenir.
+                $body = Security::sanitizeHtml($body);
+                $sourceName = str_replace(['[', ']', "\n"], '', (string) $source['name']);
+                $authorName = str_replace(['[', ']', "\n"], '', (string) $author['name']);
+                $body .= "\n\n---\n\n*Kaynak: [" . $sourceName . "](" . $link . ") bağından " . $authorName . " ajansından üretilmiştir.*";
 
                 $postId = Post::create([
                     'type' => 'post',

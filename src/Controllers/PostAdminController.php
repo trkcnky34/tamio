@@ -197,11 +197,22 @@ final class PostAdminController extends AdminController
             'seo_description' => trim((string) ($_POST['seo_description'] ?? '')),
             'focus_keyword' => trim((string) ($_POST['focus_keyword'] ?? '')),
             'robots' => trim((string) ($_POST['robots'] ?? '')),
-            'published_at' => !empty($_POST['published_at']) ? date('Y-m-d H:i:s', strtotime((string) $_POST['published_at'])) : ($existing['published_at'] ?? null),
+            'published_at' => ($existing['published_at'] ?? null),
             'type' => $type,
         ];
 
         $errors = [];
+        $publishedInput = trim((string) ($_POST['published_at'] ?? ''));
+        if ($publishedInput !== '') {
+            $timestamp = strtotime($publishedInput);
+            if ($timestamp === false) {
+                $errors['published_at'] = 'Geçersiz yayın tarihi.';
+            } else {
+                $input['published_at'] = date('Y-m-d H:i:s', $timestamp);
+            }
+        } elseif (isset($_POST['published_at_clear'])) {
+            $input['published_at'] = null;
+        }
         if ($input['title'] === '') {
             $errors['title'] = 'Başlık zorunludur.';
         } elseif (mb_strlen($input['title'], 'UTF-8') > 200) {
@@ -410,7 +421,7 @@ final class PostAdminController extends AdminController
             $uid = $user !== null ? (int) $user['id'] : 0;
             foreach ($ids as $id) {
                 $p = Post::find($id);
-                if ($p !== null && (int) ($p['author_id'] ?? 0) === $uid) {
+                if ($p !== null && $p['type'] === $type && (int) ($p['author_id'] ?? 0) === $uid) {
                     $allowed[] = $id;
                 }
             }
@@ -421,7 +432,10 @@ final class PostAdminController extends AdminController
             }
         }
         foreach ($ids as $id) {
-            Post::softDelete($id);
+            $p = Post::find($id);
+            if ($p !== null && $p['type'] === $type) {
+                Post::softDelete($id);
+            }
         }
         flash('success', count($ids) . ' kayıt çöpe taşındı.');
         redirect($type === 'page' ? '/admin/pages' : '/admin/posts');
@@ -444,7 +458,7 @@ final class PostAdminController extends AdminController
         }
         Post::update($postId, array_merge($post, [
             'title' => $revision['title'],
-            'content' => $revision['content'],
+            'content' => Security::sanitizeHtml((string) $revision['content']),
             'excerpt' => $revision['excerpt'],
             'type' => $post['type'],
             'slug' => $post['slug'],

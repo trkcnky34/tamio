@@ -225,6 +225,40 @@ final class Seo
         ];
     }
 
+    public static function tag(array $tag): array
+    {
+        $site = setting('site_title', 'Tamio');
+        $canonical = url('/etiket/' . $tag['slug']);
+        $description = $tag['name'] . ' etiketli tüm yazılar.';
+        $collection = [
+            '@context' => 'https://schema.org',
+            '@type' => 'CollectionPage',
+            '@id' => $canonical . '#collection',
+            'url' => $canonical,
+            'name' => $tag['name'] . ' Etiketi',
+            'description' => $description,
+            'inLanguage' => setting('language', 'tr'),
+            'isPartOf' => ['@id' => url('/') . '#website'],
+        ];
+        $breadcrumbs = self::breadcrumb([
+            ['name' => 'Ana Sayfa', 'url' => url('/')],
+            ['name' => (string) $tag['name'], 'url' => $canonical],
+        ]);
+
+        return [
+            'title' => $tag['name'] . ' Etiketi | ' . $site,
+            'description' => $description,
+            'canonical' => $canonical,
+            'robots' => 'index,follow,max-image-preview:large',
+            'type' => 'website',
+            'image' => image_url(setting('default_og_image', '')),
+            'jsonld' => [$collection, $breadcrumbs],
+            'prev' => null,
+            'next' => null,
+            'markdown' => null,
+        ];
+    }
+
     public static function search(string $query): array
     {
         return [

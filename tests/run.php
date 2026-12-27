@@ -153,6 +153,21 @@ function csrf_token(string $html): string
     return '';
 }
 
+function stop_process($proc): void
+{
+    if (!is_resource($proc)) {
+        return;
+    }
+    $pid = (int) (proc_get_status($proc)['pid'] ?? 0);
+    if (DIRECTORY_SEPARATOR === '\\' && $pid > 0) {
+        // Windows'ta proc_terminate yerleşik PHP sunucusunu her zaman kapatmaz.
+        @exec('taskkill /F /T /PID ' . $pid . ' > NUL 2>&1');
+    } else {
+        @proc_terminate($proc);
+    }
+    @proc_close($proc);
+}
+
 $seedCmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/database/seed.php');
 $seedProc = proc_open($seedCmd, [
     0 => ['pipe', 'r'],
@@ -196,9 +211,7 @@ for ($i = 0; $i < 50; $i++) {
 }
 if (!$ready) {
     fwrite(STDERR, "Sunucu yanıt vermedi. Detay: " . $tmp . "/server.err\n");
-    
-proc_terminate($serverProc);
-    proc_close($serverProc);
+    stop_process($serverProc);
     exit(1);
 }
 
@@ -265,6 +278,39 @@ if (preg_match('#/admin/posts/(\d+)/edit#', $location, $m)) {
 
     [$status, $body] = http_request('GET', $base . '/admin/posts', null, $sessionCookie);
     check(!str_contains($body, $title), 'Silinen yazı listeden kalkar');
+
+    // Çöpe taşınan bir yazının slug'ı yeni yazıda tekrar kullanılmamalı (UNIQUE kısıtı).
+    [$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+    $newToken = csrf_token($body);
+    $dupSlug = 'cop-slug-testi';
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/posts', http_build_query([
+        'title' => 'Çöp Slug Testi',
+        'slug' => $dupSlug,
+        'content' => '<p>Çöp testi.</p>',
+        'status' => 'draft',
+        '_token' => $newToken,
+    ]), $sessionCookie);
+    check($status === 302, 'Slug çakışma testi için yazı oluşturulur');
+    if (preg_match('#/admin/posts/(\d+)/edit#', $loc, $m)) {
+        $trashId = (int) $m[1];
+        [$status, $body] = http_request('GET', $base . '/admin/posts/' . $trashId . '/edit', null, $sessionCookie);
+        $trashToken = csrf_token($body);
+        http_request('POST', $base . '/admin/posts/' . $trashId . '/delete', http_build_query([
+            '_token' => $trashToken,
+        ]), $sessionCookie);
+        [$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+        $newToken = csrf_token($body);
+        [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/posts', http_build_query([
+            'title' => 'Çöp Slug Testi',
+            'slug' => $dupSlug,
+            'content' => '<p>Yeni yazı.</p>',
+            'status' => 'draft',
+            '_token' => $newToken,
+        ]), $sessionCookie);
+        check($status === 302, 'Çöpteki slug ile yeni yazı oluşturulabilir');
+    } else {
+        check(false, 'Slug çakışma testi yazısının kimliği alınamadı');
+    }
 } else {
     check(false, 'Oluşturulan yazının kimliği alınamadı');
 }
@@ -342,6 +388,55 @@ Bu bir test içeriğidir.";
 [$status, $body, $c, $loc] = http_upload($base . '/admin/icerik/ice-aktar', 'import.md', $md, $it, $sessionCookie);
 check($status === 302, 'İçerik içe aktarımı yönlendirme döner');
 
+// ---- Yönlendirme ve güvenlik regresyonları ----
+[$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
+$catToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/kategoriler', http_build_query([
+    'name' => 'Regresyon Kategori',
+    'description' => '',
+    '_token' => $catToken,
+]), $sessionCookie);
+check($status === 302 && str_contains($loc, '/admin/kategoriler'), 'Kategori oluşturma doğru sayfaya yönlendirir');
+
+[$status, $body] = http_request('GET', $base . '/admin/reklamlar', null, $sessionCookie);
+$adToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/reklamlar', http_build_query([
+    '_token' => $adToken,
+    'adsense_publisher' => '',
+    'ads_txt_extra' => '',
+]), $sessionCookie);
+check($status === 302 && str_contains($loc, '/admin/reklamlar'), 'Reklam ayarları doğru sayfaya yönlendirir');
+
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$it = csrf_token($body);
+$evilMd = "# XSS Test\n\n<p>Guvenli</p><script>alert(1)</script><a href=\"javascript:alert(1)\">tikla</a>";
+[$status, $body, $c, $loc] = http_upload($base . '/admin/icerik/ice-aktar', 'xss.md', $evilMd, $it, $sessionCookie);
+check($status === 302, 'Zararlı HTML içeren dosya içe aktarılır');
+[$status, $body] = http_request('GET', $base . '/admin/posts?durum=draft', null, $sessionCookie);
+check(!str_contains($body, '<script>alert(1)') && !str_contains($body, 'javascript:alert'), 'İçe aktarımdaki betik ve javascript: bağlantısı temizlenir');
+
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$pt = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query([
+    'slug' => '../config',
+    '_token' => $pt,
+]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+check(!str_contains($body, '../config'), 'Eklenti slug path traversal reddedilir');
+
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+$wt = csrf_token($body);
+http_request('POST', $base . '/admin/webhooks', http_build_query([
+    'url' => 'file:///etc/passwd',
+    'event' => 'post.created',
+    '_token' => $wt,
+]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
+check(!str_contains($body, 'file:///etc/passwd'), 'file:// webhook adresi reddedilir');
+
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+check($status === 200 && preg_match('/<script nonce="[A-Za-z0-9+\/=]+">/', $body) === 1, 'Yönetici satır içi betikleri CSP nonce taşır');
+
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);
 $rlt = csrf_token($body);
@@ -356,8 +451,7 @@ for ($i = 0; $i < 6; $i++) {
 }
 check($lastStatus === 302, 'Rate limit aşıldığında da yönlendirme döner');
 
-proc_terminate($serverProc);
-@proc_close($serverProc);
+stop_process($serverProc);
 
 @unlink($tmp . '/database.sqlite');
 @unlink($tmp . '/seed.log');

@@ -28,7 +28,7 @@ final class WebhookAdminController extends AdminController
         $url = trim((string) ($_POST['url'] ?? ''));
         $event = trim((string) ($_POST['event'] ?? ''));
         $secret = trim((string) ($_POST['secret'] ?? ''));
-        if ($url !== '' && filter_var($url, FILTER_VALIDATE_URL)) {
+        if (\App\Core\Security::isSafeExternalUrl($url) && $event !== '') {
             Webhook::create($url, $event, $secret);
             flash('success', 'Webhook eklendi.');
         } else {

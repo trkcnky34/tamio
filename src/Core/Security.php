@@ -205,4 +205,51 @@ final class Security
         }
         return in_array(strtolower($parts['scheme']), $schemes, true);
     }
+
+    /**
+     * Sunucu tarafından yapılacak HTTP istekleri için SSRF koruması.
+     * Yerel geliştirme ortamı (APP_ENV=local) dışında özel/ağ içi IP'leri reddeder.
+     *
+     * @param list<string> $schemes
+     */
+    public static function isSafeExternalUrl(string $url, array $schemes = ['http', 'https']): bool
+    {
+        if (!self::isSafeUrl($url, $schemes)) {
+            return false;
+        }
+        if (config('env') === 'local' || getenv('TAMIO_ALLOW_PRIVATE_URLS') === '1') {
+            return true;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || empty($parts['host'])) {
+            return false;
+        }
+        $host = strtolower((string) $parts['host']);
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $host = substr($host, 1, -1);
+        }
+        $flag = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($host, FILTER_VALIDATE_IP, $flag) !== false;
+        }
+        $ips = gethostbynamel($host);
+        if ($ips === false || $ips === []) {
+            return false;
+        }
+        foreach ($ips as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP, $flag) === false) {
+                return false;
+            }
+        }
+        $aaaa = @dns_get_record($host, DNS_AAAA);
+        if (is_array($aaaa)) {
+            foreach ($aaaa as $record) {
+                $ip = (string) ($record['ipv6'] ?? '');
+                if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP, $flag) === false) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }

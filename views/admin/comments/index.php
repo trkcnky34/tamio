@@ -51,7 +51,7 @@ declare(strict_types=1);
                             <input type="hidden" name="id" value="<?= (int) $comment['id'] ?>">
                             <?php if ($status === 'trash'): ?>
                                 <button type="submit" name="action" value="restore" class="table-action">Geri yükle</button>
-                                <button type="submit" name="action" value="purge" class="table-action danger" onclick="return confirm('Yorum kalıcı olarak silinsin mi?');">Kalıcı sil</button>
+                                <button type="submit" name="action" value="purge" class="table-action danger" data-confirm="Yorum kalıcı olarak silinsin mi?">Kalıcı sil</button>
                             <?php else: ?>
                                 <?php if ($comment['status'] !== 'approved'): ?>
                                     <button type="submit" name="action" value="approve" class="table-action">Onayla</button>

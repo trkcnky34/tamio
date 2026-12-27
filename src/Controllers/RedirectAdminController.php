@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Security;
 use App\Models\Redirect;
 
 final class RedirectAdminController extends AdminController
@@ -33,6 +34,15 @@ final class RedirectAdminController extends AdminController
         }
         if (!str_starts_with($old, '/')) {
             $old = '/' . $old;
+        }
+        if (str_starts_with($old, '//')) {
+            flash('error', 'Eski adres site içi bir yol olmalı.');
+            redirect('/admin/yonlendirmeler');
+        }
+        $isInternal = str_starts_with($new, '/') && !str_starts_with($new, '//') && !str_contains($new, '\\');
+        if (!$isInternal && !Security::isSafeUrl($new, ['https'])) {
+            flash('error', 'Yeni adres site içi bir yol (/yeni-yazi) veya https:// adresi olmalı.');
+            redirect('/admin/yonlendirmeler');
         }
         Redirect::create($old, $new);
         flash('success', 'Yönlendirme kaydedildi.');

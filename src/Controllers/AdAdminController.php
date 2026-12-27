@@ -33,7 +33,7 @@ final class AdAdminController extends AdminController
         $publisher = trim((string) ($_POST['adsense_publisher'] ?? ''));
         if ($publisher !== '' && preg_match('/^ca-pub-\d{6,20}$/', $publisher) !== 1) {
             flash('error', 'AdSense yayıncı kimliği ca-pub-1234567890123456 biçiminde olmalı.');
-            redirect('/admin/ads');
+            redirect('/admin/reklamlar');
         }
         Settings::set('adsense_publisher', $publisher);
         Settings::set('ads_placeholder', isset($_POST['ads_placeholder']) ? '1' : '0');
@@ -41,7 +41,7 @@ final class AdAdminController extends AdminController
         $extra = trim((string) ($_POST['ads_txt_extra'] ?? ''));
         if (strlen($extra) > 2000) {
             flash('error', 'ads.txt ek satırları çok uzun.');
-            redirect('/admin/ads');
+            redirect('/admin/reklamlar');
         }
         Settings::set('ads_txt_extra', $extra);
 
@@ -54,12 +54,12 @@ final class AdAdminController extends AdminController
             $slotId = trim((string) ($slotIds[$name] ?? ''));
             if ($slotId !== '' && (ctype_digit($slotId) === false || strlen($slotId) > 20)) {
                 flash('error', $meta[0] . ' için AdSense reklam birimi kimliği yalnızca rakamlardan oluşmalı.');
-                redirect('/admin/ads');
+                redirect('/admin/reklamlar');
             }
             $customHtml = trim((string) ($customs[$name] ?? ''));
             if (strlen($customHtml) > 6000) {
                 flash('error', $meta[0] . ' için özel reklam kodu çok uzun.');
-                redirect('/admin/ads');
+                redirect('/admin/reklamlar');
             }
             $minHeight = max(50, min(600, (int) ($heights[$name] ?? 120)));
             AdSlot::update($name, [
@@ -71,6 +71,6 @@ final class AdAdminController extends AdminController
         }
 
         flash('success', 'Reklam ayarları kaydedildi.');
-        redirect('/admin/ads');
+        redirect('/admin/reklamlar');
     }
 }

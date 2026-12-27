@@ -14,6 +14,7 @@ final class Category
         $sql = "SELECT c.*, (
                     SELECT COUNT(*) FROM posts p
                     WHERE p.category_id = c.id AND p.type = 'post' AND p.status = 'published'
+                      AND p.deleted_at IS NULL AND (p.published_at IS NULL OR p.published_at <= datetime('now'))
                 ) AS post_count
                 FROM categories c
                 ORDER BY c.name COLLATE NOCASE ASC";

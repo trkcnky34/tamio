@@ -112,7 +112,7 @@ $labelSingular = $type === 'page' ? 'Sayfa' : 'Yazı';
     <?php endif; ?>
 </div>
 
-<script>
+<script nonce="<?= e(App\Core\Security::nonce()) ?>">
 (function () {
     const all = document.getElementById('bulk-all');
     const boxes = document.querySelectorAll('.bulk-cb');

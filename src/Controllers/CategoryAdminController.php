@@ -29,16 +29,16 @@ final class CategoryAdminController extends AdminController
         $description = trim((string) ($_POST['description'] ?? ''));
         if ($name === '' || mb_strlen($name, 'UTF-8') > 100) {
             flash('error', 'Kategori adı zorunludur ve en fazla 100 karakter olabilir.');
-            redirect('/admin/categories');
+            redirect('/admin/kategoriler');
         }
         if (mb_strlen($description, 'UTF-8') > 300) {
             flash('error', 'Açıklama en fazla 300 karakter olabilir.');
-            redirect('/admin/categories');
+            redirect('/admin/kategoriler');
         }
         $slug = Category::uniqueSlug(slugify($name));
         Category::create($name, $slug, $description);
         flash('success', 'Kategori oluşturuldu.');
-        redirect('/admin/categories');
+        redirect('/admin/kategoriler');
     }
 
     public function edit(string $id): void
@@ -46,7 +46,7 @@ final class CategoryAdminController extends AdminController
         $category = Category::find((int) $id);
         if ($category === null) {
             flash('error', 'Kategori bulunamadı.');
-            redirect('/admin/categories');
+            redirect('/admin/kategoriler');
         }
         $this->render('admin/categories/edit', [
             'pageTitle' => 'Kategori Düzenle',
@@ -61,7 +61,7 @@ final class CategoryAdminController extends AdminController
         $category = Category::find($categoryId);
         if ($category === null) {
             flash('error', 'Kategori bulunamadı.');
-            redirect('/admin/categories');
+            redirect('/admin/kategoriler');
         }
         $name = trim((string) ($_POST['name'] ?? ''));
         $slugInput = trim((string) ($_POST['slug'] ?? ''));
@@ -69,16 +69,16 @@ final class CategoryAdminController extends AdminController
 
         if ($name === '' || mb_strlen($name, 'UTF-8') > 100) {
             flash('error', 'Kategori adı zorunludur ve en fazla 100 karakter olabilir.');
-            redirect('/admin/categories/' . $categoryId . '/edit');
+            redirect('/admin/kategoriler/' . $categoryId . '/edit');
         }
         if (mb_strlen($description, 'UTF-8') > 300) {
             flash('error', 'Açıklama en fazla 300 karakter olabilir.');
-            redirect('/admin/categories/' . $categoryId . '/edit');
+            redirect('/admin/kategoriler/' . $categoryId . '/edit');
         }
         $slug = Category::uniqueSlug(slugify($slugInput !== '' ? $slugInput : $name), $categoryId);
         Category::update($categoryId, $name, $slug, $description);
         flash('success', 'Kategori güncellendi.');
-        redirect('/admin/categories');
+        redirect('/admin/kategoriler');
     }
 
     public function destroy(string $id): void
@@ -87,10 +87,10 @@ final class CategoryAdminController extends AdminController
         $category = Category::find((int) $id);
         if ($category === null) {
             flash('error', 'Kategori bulunamadı.');
-            redirect('/admin/categories');
+            redirect('/admin/kategoriler');
         }
         Category::delete((int) $id);
         flash('success', 'Kategori silindi. Yazılar kategorisiz kaldı.');
-        redirect('/admin/categories');
+        redirect('/admin/kategoriler');
     }
 }

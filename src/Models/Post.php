@@ -214,7 +214,8 @@ final class Post
         $i = 2;
         $pdo = Database::pdo();
         while (true) {
-            $sql = 'SELECT id FROM posts WHERE slug = :slug AND deleted_at IS NULL';
+            // slug sütunu tüm satırlarda (çöpe taşınanlar dahil) UNIQUE; çakışmayı önlemek için hepsini kontrol et.
+            $sql = 'SELECT id FROM posts WHERE slug = :slug';
             $params = [':slug' => $candidate];
             if ($ignoreId !== null) {
                 $sql .= ' AND id != :id';

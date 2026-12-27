@@ -87,7 +87,17 @@ final class AuthController
     public function sendReset(): void
     {
         verify_csrf();
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        if (!RateLimiter::attempt('password_reset', $ip, 3, 600)) {
+            flash('error', 'Çok fazla sıfırlama isteği. Lütfen birkaç dakika sonra tekrar deneyin.');
+            redirect('/admin/sifre-sifirla');
+        }
+
         $email = trim((string) ($_POST['email'] ?? ''));
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            flash('success', 'Eğer e-posta kayıtlıysa, sıfırlama bağlantısı gönderildi.');
+            redirect('/admin/sifre-sifirla');
+        }
         $user = null;
         // find by email
         $users = \App\Models\User::all();
@@ -102,7 +112,11 @@ final class AuthController
             $token = bin2hex(random_bytes(32));
             \App\Models\User::setResetToken((int) $user['id'], $token, date('Y-m-d H:i:s', time() + 3600));
             $link = url('/admin/sifre-yeni?token=' . $token);
-            @mail($email, 'Şifre sıfırlama', "Şifrenizi sıfırlamak için: {$link}", 'From: ' . setting('contact_email', 'noreply@example.com'));
+            $from = trim(setting('contact_email', 'noreply@example.com'));
+            if (filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
+                $from = 'noreply@example.com';
+            }
+            @mail($email, 'Şifre sıfırlama', "Şifrenizi sıfırlamak için: {$link}", 'From: ' . $from);
         }
         flash('success', 'Eğer e-posta kayıtlıysa, sıfırlama bağlantısı gönderildi.');
         redirect('/admin/sifre-sifirla');

@@ -27,6 +27,8 @@ declare(strict_types=1);
         $pageBody = (string) $page['content'];
         if (strip_tags($pageBody) === $pageBody) {
             $pageBody = nl2br(e($pageBody), false);
+        } else {
+            $pageBody = App\Core\Security::sanitizeHtml($pageBody);
         }
         echo $pageBody;
         ?>

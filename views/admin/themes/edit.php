@@ -51,13 +51,13 @@ declare(strict_types=1);
 <div class="panel">
     <h2 class="panel-title">Tema işlemlerİ</h2>
     <div class="quick-actions">
-        <form method="post" action="<?= e(url('/admin/temalar/sifirla')) ?>" class="inline-form" onsubmit="return confirm('Tema başlangıç CSS içeriğine sıfırlansın mı?');">
+        <form method="post" action="<?= e(url('/admin/temalar/sifirla')) ?>" class="inline-form" data-confirm="Tema başlangıç CSS içeriğine sıfırlansın mı?">
             <?= csrf_field() ?>
             <input type="hidden" name="slug" value="<?= e($slug) ?>">
             <button type="submit" class="btn">Başlangıç CSS içeriğine sıfırla</button>
         </form>
         <?php if (!$active && $slug !== 'default'): ?>
-            <form method="post" action="<?= e(url('/admin/temalar/sil')) ?>" class="inline-form" onsubmit="return confirm('Temayı silmek istiyor musunuz?');">
+            <form method="post" action="<?= e(url('/admin/temalar/sil')) ?>" class="inline-form" data-confirm="Temayı silmek istiyor musunuz?">
                 <?= csrf_field() ?>
                 <input type="hidden" name="slug" value="<?= e($slug) ?>">
                 <button type="submit" class="btn danger">Temayı sil</button>

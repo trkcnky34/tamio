@@ -121,7 +121,14 @@ if (is_resource($process)) {
     foreach ($pipes as $pipe) {
         fclose($pipe);
     }
-    proc_terminate($process);
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $pid = (int) (proc_get_status($process)['pid'] ?? 0);
+        if ($pid > 0) {
+            @exec('taskkill /F /T /PID ' . $pid . ' > NUL 2>&1');
+        }
+    } else {
+        proc_terminate($process);
+    }
     proc_close($process);
 }
 @unlink($feedDir . '/feed.xml');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\HttpClient;
 
 final class Webhook
 {
@@ -31,21 +32,13 @@ final class Webhook
         $hooks = Database::pdo()->prepare('SELECT * FROM webhooks WHERE active = 1 AND event = :event');
         $hooks->execute([':event' => $event]);
         foreach ($hooks->fetchAll() as $hook) {
-            $body = json_encode(['event' => $event, 'data' => $payload], JSON_UNESCAPED_UNICODE);
-            $headers = "Content-Type: application/json\r\n";
+            $json = (string) json_encode(['event' => $event, 'data' => $payload], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $headers = [];
             if (!empty($hook['secret'])) {
-                $headers .= 'X-Tamio-Signature: ' . hash_hmac('sha256', (string) $body, (string) $hook['secret']) . "\r\n";
+                // İmza, gönderilen gövdenin birebir baytları üzerinden hesaplanır.
+                $headers['X-Tamio-Signature'] = hash_hmac('sha256', $json, (string) $hook['secret']);
             }
-            $context = stream_context_create([
-                'http' => [
-                    'method' => 'POST',
-                    'header' => $headers,
-                    'content' => $body,
-                    'timeout' => 5,
-                    'ignore_errors' => true,
-                ],
-            ]);
-            @file_get_contents((string) $hook['url'], false, $context);
+            HttpClient::post((string) $hook['url'], $headers, $json, 5, 0);
         }
     }
 }

@@ -18,7 +18,7 @@ $env = static function (string $key, ?string $default = null): ?string {
 };
 
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    || ($env('TRUST_PROXY', '0') === '1' && (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
 
 $rawHost = $env('HTTP_HOST');
 $host = is_string($rawHost) && preg_match('/^[A-Za-z0-9.\-:]+$/', $rawHost) === 1 ? $rawHost : null;

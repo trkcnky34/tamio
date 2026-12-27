@@ -1,6 +1,7 @@
 storage/database.sqlite
 storage/backups/
 storage/cache/
+storage/php-error.log
 public/uploads/
 tests/run.*.log
 .env

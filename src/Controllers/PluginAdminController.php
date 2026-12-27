@@ -26,7 +26,7 @@ final class PluginAdminController extends AdminController
     {
         verify_csrf();
         $slug = trim((string) ($_POST['slug'] ?? ''));
-        if ($slug === '' || !is_dir(PluginManager::baseDir() . '/' . $slug)) {
+        if (preg_match('/^[a-z0-9][a-z0-9-]*$/', $slug) !== 1 || !is_dir(PluginManager::baseDir() . '/' . $slug)) {
             flash('error', 'Eklenti bulunamadı.');
             redirect('/admin/eklentiler');
         }
@@ -39,6 +39,9 @@ final class PluginAdminController extends AdminController
     {
         verify_csrf();
         $slug = trim((string) ($_POST['slug'] ?? ''));
+        if (preg_match('/^[a-z0-9][a-z0-9-]*$/', $slug) !== 1) {
+            redirect('/admin/eklentiler');
+        }
         PluginManager::deactivate($slug);
         flash('success', 'Eklenti devre dışı bırakıldı.');
         redirect('/admin/eklentiler');

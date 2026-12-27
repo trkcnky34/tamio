@@ -21,11 +21,12 @@ final class Auth
         $user = User::findByUsername($username);
         if ($user !== null && password_verify($password, (string) $user['password_hash'])) {
             unset($_SESSION['_login_attempts']);
+            session_regenerate_id(true);
             if (!empty($user['totp_enabled'])) {
+                unset($_SESSION['user_id']);
                 $_SESSION['_2fa_pending'] = (int) $user['id'];
                 return true;
             }
-            session_regenerate_id(true);
             $_SESSION['user_id'] = (int) $user['id'];
             return true;
         }

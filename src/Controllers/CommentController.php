@@ -52,7 +52,7 @@ final class CommentController
             flash('error', 'E-posta adresi geçersiz.');
             redirect('/' . $slug);
         }
-        if ($url !== '' && !preg_match('#^https?://#i', $url)) {
+        if ($url !== '' && !\App\Core\Security::isSafeUrl($url, ['http', 'https'])) {
             $_SESSION['_old_comment'] = ['author_name' => $name, 'author_email' => $email, 'author_url' => $url, 'content' => $content];
             flash('error', 'Web adresi http:// veya https:// ile başlamalı.');
             redirect('/' . $slug);
