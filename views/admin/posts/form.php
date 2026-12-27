@@ -13,6 +13,7 @@ declare(strict_types=1);
 $basePath = $type === 'page' ? '/admin/pages' : '/admin/posts';
 $action = $editing ? url($basePath . '/' . $post['id']) : url($basePath);
 $featured = (string) ($post['featured_image'] ?? '');
+$publishLabel = $editing ? 'Değişiklikleri kaydet' : ($type === 'page' ? 'Sayfayı oluştur' : 'Yazıyı oluştur');
 
 $fieldAttrs = static function (string $id, string $errorKey, string $extraDescribedBy = '') use ($errors): string {
     if (!isset($errors[$errorKey])) {
@@ -30,9 +31,35 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 ?>
 <form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" class="editor-form"
       data-analyze-url="<?= e(url('/admin/seo/analyze')) ?>"
+      data-upload-url="<?= e(url('/admin/medya/yukle/json')) ?>"
       data-editor-key="<?= e($type) ?>-<?= $editing ? (int) $post['id'] : 'new' ?>"
       data-saved-at="<?= (int) ($savedAt ?? 0) ?>">
     <?= csrf_field() ?>
+
+    <div class="publish-bar" role="region" aria-label="Yayın">
+        <div class="publish-fields">
+            <label class="publish-field">
+                <span class="publish-field-label" id="status-label">Durum</span>
+                <select id="status" name="status" aria-labelledby="status-label"<?= $fieldAttrs('status', 'status') ?>>
+                    <option value="draft"<?= $post['status'] === 'draft' ? ' selected' : '' ?>>Taslak</option>
+                    <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>>Yayında</option>
+                </select>
+                <?= $errorHtml('status', 'status') ?>
+            </label>
+            <label class="publish-field">
+                <span class="publish-field-label" id="published-label">Yayın tarihi</span>
+                <input id="published_at" type="datetime-local" name="published_at" aria-labelledby="published-label"
+                       value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>"<?= $fieldAttrs('published_at', 'published_at', 'published_at_hint') ?>>
+                <p id="published_at_hint" class="hint">Gelecek bir tarih girerseniz o gün otomatik yayımlanır.</p>
+                <?= $errorHtml('published_at', 'published_at') ?>
+            </label>
+        </div>
+        <p id="publish-summary" class="publish-summary" role="status" aria-live="polite"></p>
+        <div class="publish-actions">
+            <button type="submit" class="btn btn-primary" data-editor-submit><?= $publishLabel ?></button>
+            <a class="btn btn-ghost" href="<?= e(url($basePath)) ?>">Vazgeç</a>
+        </div>
+    </div>
 
     <div class="editor-grid">
         <div class="editor-main">
@@ -64,10 +91,15 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <button type="button" tabindex="-1" data-insert="ul" title="Madde işaretli liste">Liste</button>
                     <button type="button" tabindex="-1" data-insert="blockquote" title="Alıntı">Alıntı</button>
                     <button type="button" tabindex="-1" data-insert="code" title="Satır içi kod">Kod</button>
+                    <span class="toolbar-hint">Görseli içerik alanına sürükleyin veya dosya seçin</span>
                 </div>
-                <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area"<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                <div id="upload-progress" class="upload-progress" hidden>
+                    <div id="upload-progress-bar" class="upload-progress-bar" role="progressbar" aria-label="Görsel yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                    <span id="upload-progress-text" class="sr-only"></span>
+                </div>
                 <?= $errorHtml('content', 'content') ?>
-                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S. Araç çubuğunda ok tuşlarıyla gezinin.</p>
+                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet.</p>
                 <div id="editor-status" class="editor-status" role="status" aria-live="polite"></div>
                 <div id="autosave-banner" class="autosave-banner" role="status" aria-live="polite" tabindex="-1" hidden>
                     <span id="autosave-message"></span>
@@ -158,19 +190,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 
         <div class="editor-side">
             <div class="panel">
-                <h2 class="panel-title">Yayın</h2>
-                <label class="field-label" for="status">Durum</label>
-                <select id="status" name="status"<?= $fieldAttrs('status', 'status') ?>>
-                    <option value="draft"<?= $post['status'] === 'draft' ? ' selected' : '' ?>>Taslak</option>
-                    <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>>Yayında</option>
-                </select>
-                <?= $errorHtml('status', 'status') ?>
-
-                <label class="field-label" for="published_at">Yayın tarihi (zamanlama)</label>
-                <input id="published_at" type="datetime-local" name="published_at" value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>"<?= $fieldAttrs('published_at', 'published_at', 'published_at_hint') ?>>
-                <p id="published_at_hint" class="hint">Gelecek bir tarih girerseniz yazı o tarihte otomatik yayımlanır.</p>
-                <?= $errorHtml('published_at', 'published_at') ?>
-
+                <h2 class="panel-title">Sınıflandırma</h2>
                 <?php if ($type === 'post'): ?>
                     <label class="field-label" for="tags">Etiketler (virgülle ayırın)</label>
                     <input id="tags" type="text" name="tags" value="<?= e($tagsValue ?? '') ?>" maxlength="300" placeholder="php, seo, rehber">
@@ -182,31 +202,51 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                             <option value="<?= (int) $category['id'] ?>"<?= (int) ($post['category_id'] ?? 0) === (int) $category['id'] ? ' selected' : '' ?>><?= e($category['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
-                <?php endif; ?>
-
-                <div class="form-buttons">
-                    <button type="submit" class="btn btn-primary btn-block"><?= $editing ? 'Değişiklikleri kaydet' : ($type === 'page' ? 'Sayfayı oluştur' : 'Yazıyı oluştur') ?></button>
-                    <a class="btn btn-ghost btn-block" href="<?= e(url($basePath)) ?>">Vazgeç</a>
-                </div>
-                <?php if ($editing && $post['status'] === 'published'): ?>
-                    <a class="view-link" href="<?= e(url('/' . $post['slug'])) ?>" target="_blank" rel="noopener">Yayındaki hâlini gör ↗</a>
+                <?php else: ?>
+                    <p class="muted">Sayfalarda etiket ve kategori kullanılmaz.</p>
                 <?php endif; ?>
             </div>
 
             <div class="panel">
                 <h2 class="panel-title">Öne çıkan görsel</h2>
+                <div class="featured-drop" data-featured-drop aria-label="Öne çıkan görsel için görsel bırakın">
+                    <?php if ($featured !== ''): ?>
+                        <img id="featured-preview" class="image-preview" src="<?= e(image_url($featured)) ?>" alt="Öne çıkan görsel önizlemesi">
+                    <?php else: ?>
+                        <p class="hint">Buraya bir görsel sürükleyin, dosya seçin ya da adres yapıştırın.</p>
+                    <?php endif; ?>
+                    <label class="field-label" for="featured_image">Görsel yükle (JPEG, PNG, WebP, GIF · en fazla 5 MB)</label>
+                    <input id="featured_image" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif"<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
+                    <label class="field-label" for="featured_image_url">veya görsel adresi</label>
+                    <input id="featured_image_url" type="text" name="featured_image_url" value="<?= e($featured) ?>" maxlength="500" placeholder="https://... veya /uploads/..."<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
+                </div>
                 <?php if ($featured !== ''): ?>
-                    <img class="image-preview" src="<?= e(image_url($featured)) ?>" alt="Öne çıkan görsel önizlemesi">
                     <label class="check-row"><input type="checkbox" name="remove_image" value="1"> Görseli kaldır</label>
                 <?php endif; ?>
-                <label class="field-label" for="featured_image">Görsel yükle (JPEG, PNG, WebP, GIF · en fazla 5 MB)</label>
-                <input id="featured_image" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif"<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
-                <label class="field-label" for="featured_image_url">veya görsel adresi</label>
-                <input id="featured_image_url" type="text" name="featured_image_url" value="<?= e($featured) ?>" maxlength="500" placeholder="https://... veya /uploads/..."<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
                 <?= $errorHtml('featured_image_url', 'featured_image') ?>
             </div>
+
+            <?php if ($editing && $post['status'] === 'published'): ?>
+                <a class="view-link" href="<?= e(url('/' . $post['slug'])) ?>" target="_blank" rel="noopener">Yayındaki hâlini gör ↗</a>
+            <?php endif; ?>
         </div>
     </div>
 </form>
+
+<dialog id="link-dialog" class="dialog" aria-labelledby="link-dialog-title" aria-describedby="link-dialog-desc">
+    <form id="link-dialog-form" method="dialog">
+        <h2 id="link-dialog-title" class="dialog-title">Bağlantı ekle</h2>
+        <p id="link-dialog-desc" class="hint">Seçili metni bir bağlantıya dönüştürür. Boş metin seçilirse yazılan metin kullanılır.</p>
+        <label class="field-label" for="link-text">Bağlantı metni</label>
+        <input id="link-text" type="text" maxlength="300" placeholder="Bağlantı olarak görünen metin">
+        <label class="field-label" for="link-url">Adres</label>
+        <input id="link-url" type="text" inputmode="url" required aria-required="true" maxlength="500" placeholder="https://ornek.com veya /yazi-baglanti">
+        <p id="link-error" class="field-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" id="link-cancel" class="btn btn-ghost">Vazgeç</button>
+            <button type="submit" id="link-confirm" class="btn btn-primary">Ekle</button>
+        </div>
+    </form>
+</dialog>
 
 <script src="<?= e(asset('assets/js/editor.js')) ?>" defer></script>

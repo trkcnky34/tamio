@@ -41,6 +41,28 @@ final class MediaAdminController extends AdminController
         redirect('/admin/medya');
     }
 
+    public function uploadJson(): void
+    {
+        verify_csrf();
+        header('Content-Type: application/json; charset=utf-8');
+        [$path, $error] = Media::handleUpload();
+        if ($error !== null) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'error' => $error], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        if ($path === null) {
+            http_response_code(422);
+            echo json_encode(['ok' => false, 'error' => 'Görsel seçilmedi.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo json_encode([
+            'ok' => true,
+            'path' => (string) $path,
+            'url' => image_url((string) $path),
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
     public function delete(): void
     {
         verify_csrf();

@@ -17,11 +17,28 @@
     const searchPreview = document.getElementById('search-preview');
     const socialPreview = document.getElementById('social-preview');
     const analyzeUrl = form.dataset.analyzeUrl || '';
+    const uploadUrl = form.dataset.uploadUrl || '';
     const editorKey = form.dataset.editorKey || 'new';
     const savedAt = Number(form.dataset.savedAt || 0) * 1000;
     const stableKey = 'tamio_autosave_' + editorKey;
     const submittedKey = 'tamio_autosave_submitted';
     const draftFields = ['title', 'content', 'excerpt', 'slug'];
+
+    const progress = document.getElementById('upload-progress');
+    const progressbar = document.getElementById('upload-progress-bar');
+    const progressText = document.getElementById('upload-progress-text');
+
+    const linkDialog = document.getElementById('link-dialog');
+    const linkForm = document.getElementById('link-dialog-form');
+    const linkTextInput = document.getElementById('link-text');
+    const linkUrlInput = document.getElementById('link-url');
+    const linkError = document.getElementById('link-error');
+    const linkCancel = document.getElementById('link-cancel');
+
+    const featuredDrop = document.querySelector('[data-featured-drop]');
+    const publishSummary = document.getElementById('publish-summary');
+    const statusSelect = document.getElementById('status');
+    const scheduleInput = document.getElementById('published_at');
 
     function val(name) {
         const el = form.querySelector('[name="' + name + '"]');
@@ -78,6 +95,12 @@
 
     function applyFormat(action) {
         if (!content) return;
+        // Bağlantı ekleme için erişilebilir bir diyalog kullan (window.prompt yerine).
+        if (action.wrap === 'a') {
+            openLinkDialog();
+            return;
+        }
+
         const start = content.selectionStart;
         const end = content.selectionEnd;
         const selected = content.value.slice(start, end);
@@ -87,32 +110,12 @@
 
         if (action.wrap) {
             const tag = action.wrap;
-            if (tag === 'a') {
-                const question = selected
-                    ? '“' + selected.slice(0, 40) + '” metnine eklenecek bağlantı adresi (https://...):'
-                    : 'Bağlantı adresi (https://...) ve bağlantı metni:';
-                const raw = window.prompt(question, 'https://');
-                if (raw === null) return;
-                const url = safeLinkUrl(raw);
-                if (!url) {
-                    setStatus('Geçersiz bağlantı adresi. Yalnızca http(s), mailto, tel veya site içi yollar kullanılabilir.');
-                    return;
-                }
-                const label = selected || 'bağlantı metni';
-                const open = '<a href="' + esc(url) + '">';
-                replacement = open + label + '</a>';
-                if (!selected) {
-                    selectFrom = start + open.length;
-                    selectTo = selectFrom + label.length;
-                }
-            } else {
-                const placeholder = tag === 'strong' ? 'kalın metin' : 'italik metin';
-                const open = '<' + tag + '>';
-                replacement = open + (selected || placeholder) + '</' + tag + '>';
-                if (!selected) {
-                    selectFrom = start + open.length;
-                    selectTo = selectFrom + placeholder.length;
-                }
+            const placeholder = tag === 'strong' ? 'kalın metin' : 'italik metin';
+            const open = '<' + tag + '>';
+            replacement = open + (selected || placeholder) + '</' + tag + '>';
+            if (!selected) {
+                selectFrom = start + open.length;
+                selectTo = selectFrom + placeholder.length;
             }
         } else if (action.insert) {
             const tag = action.insert;
@@ -143,15 +146,81 @@
                 replacement = open + (selected || placeholder) + '</' + tag + '>\n';
                 if (!selected) {
                     selectFrom = start + open.length;
-                    selectTo = selectFrom + placeholder.length;
+                    selectTo = start + open.length + placeholder.length;
                 }
             }
         }
 
+        content.focus();
         content.setRangeText(replacement, start, end, 'end');
         if (selectFrom !== null) content.setSelectionRange(selectFrom, selectTo);
-        content.focus();
         content.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // ---- Erişilebilir bağlantı diyalogu ----
+    let linkContext = { start: 0, end: 0, selected: '' };
+    let linkConfirmed = false;
+    let lastFocus = null;
+
+    function openLinkDialog() {
+        if (!content || !linkDialog) return;
+        lastFocus = document.activeElement;
+        const start = content.selectionStart;
+        const end = content.selectionEnd;
+        linkContext = { start: start, end: end, selected: content.value.slice(start, end) };
+        linkTextInput.value = linkContext.selected || '';
+        linkUrlInput.value = '';
+        linkError.hidden = true;
+        linkUrlInput.removeAttribute('aria-invalid');
+        linkConfirmed = false;
+        if (typeof linkDialog.showModal === 'function') linkDialog.showModal();
+        else linkDialog.setAttribute('open', '');
+        linkTextInput.focus();
+    }
+
+    function insertLink(url, text) {
+        const openTag = '<a href="' + esc(url) + '">';
+        const snippet = openTag + esc(text) + '</a>';
+        content.focus();
+        content.setSelectionRange(linkContext.start, linkContext.end);
+        content.setRangeText(snippet, linkContext.start, linkContext.end, 'end');
+        const caret = linkContext.start + snippet.length;
+        content.setSelectionRange(caret, caret);
+        content.dispatchEvent(new Event('input', { bubbles: true }));
+        setStatus('Bağlantı eklendi.');
+    }
+
+    function closeDialog(result) {
+        if (typeof linkDialog.close === 'function') linkDialog.close(result);
+        else linkDialog.removeAttribute('open');
+    }
+
+    if (linkDialog && linkForm) {
+        linkForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const url = safeLinkUrl(linkUrlInput.value);
+            if (!url) {
+                linkError.textContent = 'Geçersiz bağlantı. http(s), mailto, tel veya site içi yol girin.';
+                linkError.hidden = false;
+                linkUrlInput.setAttribute('aria-invalid', 'true');
+                linkUrlInput.setAttribute('aria-describedby', 'link-error');
+                linkUrlInput.focus();
+                return;
+            }
+            const text = linkTextInput.value.trim() || linkContext.selected || 'bağlantı metni';
+            insertLink(url, text);
+            linkError.hidden = true;
+            linkUrlInput.removeAttribute('aria-invalid');
+            linkConfirmed = true;
+            closeDialog('confirm');
+        });
+        if (linkCancel) linkCancel.addEventListener('click', function () { closeDialog('cancel'); });
+        linkDialog.addEventListener('close', function () {
+            if (!linkConfirmed && lastFocus && typeof lastFocus.focus === 'function') {
+                lastFocus.focus();
+            }
+            linkConfirmed = false;
+        });
     }
 
     if (content && toolbar) {
@@ -187,14 +256,25 @@
         });
     }
 
-    // Klavye kısayolları: B/I/K yalnızca içerik alanı odaktayken.
+    // Klavye kısayolları: B/I/K içerik alanında; S ve Enter form genelinde.
+    function triggerSubmit() {
+        const submit = form.querySelector('button[type="submit"]');
+        if (submit) submit.click();
+    }
+
     document.addEventListener('keydown', function (e) {
         if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat) return;
         const key = e.key.toLowerCase();
         if (key === 's') {
             e.preventDefault();
-            const submit = form.querySelector('button[type="submit"]');
-            if (submit) submit.click();
+            triggerSubmit();
+            return;
+        }
+        if (key === 'enter' && form.contains(document.activeElement)) {
+            // Bağlantı diyaloğu açıkken ana formu tetikleme.
+            if (linkDialog && linkDialog.open) return;
+            e.preventDefault();
+            triggerSubmit();
             return;
         }
         if (document.activeElement !== content) return;
@@ -202,6 +282,20 @@
         else if (key === 'i') { e.preventDefault(); applyFormat({ wrap: 'em' }); }
         else if (key === 'k') { e.preventDefault(); applyFormat({ wrap: 'a' }); }
     });
+
+    // ---- Başlıktan otomatik slug üretimi (kullanıcı elle değiştirmedikçe) ----
+    const titleInput = document.querySelector('[data-slug-source]');
+    const slugInput = document.querySelector('[data-slug-target]');
+    if (titleInput && slugInput) {
+        let manuallyEdited = slugInput.value.trim() !== '';
+        slugInput.addEventListener('input', function () {
+            manuallyEdited = slugInput.value.trim() !== '';
+        });
+        titleInput.addEventListener('input', function () {
+            if (manuallyEdited) return;
+            slugInput.placeholder = slugify(titleInput.value);
+        });
+    }
 
     // ---- Yerel taslak (autosave) ----
     let autosaveTimer = null;
@@ -299,6 +393,145 @@
         clearTimeout(autosaveTimer);
         autosaveTimer = setTimeout(saveDraft, 1500);
     });
+
+    // ---- Sürükle-bırak görsel yükleme (ilerleme durumu ile) ----
+    const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+    function isAllowedImage(file) {
+        return allowedImageTypes.indexOf(file.type) !== -1 && file.size <= 5 * 1024 * 1024;
+    }
+
+    function showProgress(pct) {
+        if (!progress || !progressbar) return;
+        progress.hidden = false;
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        progressbar.style.width = p + '%';
+        progressbar.setAttribute('aria-valuenow', String(p));
+        if (progressText) progressText.textContent = 'Görsel yükleniyor, yüzde ' + p;
+    }
+
+    function hideProgress() {
+        if (!progress) return;
+        progress.hidden = true;
+    }
+
+    function uploadImage(file) {
+        return new Promise(function (resolve, reject) {
+            if (!uploadUrl) { reject('Yükleme ucu tanımlı değil.'); return; }
+            const fd = new FormData();
+            fd.append('featured_image', file);
+            fd.append('_token', val('_token'));
+            const xhr = new XMLHttpRequest();
+            showProgress(0);
+            xhr.open('POST', uploadUrl, true);
+            xhr.upload.addEventListener('progress', function (ev) {
+                if (ev.lengthComputable) showProgress((ev.loaded / ev.total) * 100);
+            });
+            xhr.addEventListener('load', function () {
+                hideProgress();
+                let data = { ok: false };
+                try { data = JSON.parse(xhr.responseText); } catch (err) {}
+                if (xhr.status >= 200 && xhr.status < 300 && data.ok) resolve(data);
+                else reject(data.error || 'Yükleme başarısız (' + xhr.status + ').');
+            });
+            xhr.addEventListener('error', function () { hideProgress(); reject('Yükleme sırasında ağ hatası.'); });
+            xhr.addEventListener('abort', function () { hideProgress(); reject('Yükleme iptal edildi.'); });
+            xhr.send(fd);
+        });
+    }
+
+    function hasFiles(e) {
+        return Array.prototype.some.call(e.dataTransfer ? e.dataTransfer.types : [], function (t) { return t === 'Files'; });
+    }
+
+    function attachDrop(zone, onFile) {
+        if (!zone) return;
+        ['dragenter', 'dragover'].forEach(function (ev) {
+            zone.addEventListener(ev, function (e) {
+                if (!hasFiles(e)) return;
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+            zone.addEventListener(ev, function (e) {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+            });
+        });
+        zone.addEventListener('drop', function (e) {
+            const files = e.dataTransfer ? e.dataTransfer.files : null;
+            const file = files && files.length ? files[0] : null;
+            if (file) onFile(file);
+        });
+    }
+
+    // İçerik alanına bırakılan görsel: yükle ve <img> olarak metne ekle.
+    attachDrop(content, function (file) {
+        if (!isAllowedImage(file)) { setStatus('Desteklenmeyen görsel türü ya da 5 MB sınırı aşıldı.'); return; }
+        setStatus('Görsel yükleniyor…');
+        uploadImage(file).then(function (data) {
+            const snippet = '\n<p><img src="' + esc(data.path) + '" alt=""></p>\n';
+            const pos = content.selectionEnd ?? content.value.length;
+            content.focus();
+            content.setRangeText(snippet, pos, pos, 'end');
+            content.dispatchEvent(new Event('input', { bubbles: true }));
+            setStatus('Görsel yüklendi ve içeriğe eklendi: ' + data.path);
+        }).catch(function (err) {
+            setStatus('Görsel yüklenemedi: ' + err);
+        });
+    });
+
+    // Öne çıkan görsel paneline bırakılan görsel: yükle ve URL alanına yaz.
+    attachDrop(featuredDrop, function (file) {
+        if (!isAllowedImage(file)) { setStatus('Desteklenmeyen görsel türü ya da 5 MB sınırı aşıldı.'); return; }
+        setStatus('Öne çıkan görsel yükleniyor…');
+        uploadImage(file).then(function (data) {
+            const urlInput = document.getElementById('featured_image_url');
+            if (urlInput) urlInput.value = data.path;
+            let preview = document.getElementById('featured-preview');
+            if (!preview) {
+                preview = document.createElement('img');
+                preview.id = 'featured-preview';
+                preview.className = 'image-preview';
+                preview.alt = 'Öne çıkan görsel önizlemesi';
+                featuredDrop.insertBefore(preview, featuredDrop.firstChild);
+            }
+            preview.src = data.url || (window.location.origin + data.path);
+            setStatus('Öne çıkan görsel yüklendi: ' + data.path);
+            form.dispatchEvent(new Event('input', { bubbles: true }));
+        }).catch(function (err) {
+            setStatus('Öne çıkan görsel yüklenemedi: ' + err);
+        });
+    });
+
+    // ---- Yayın durumu özet satırı ----
+    function updatePublishSummary() {
+        if (!publishSummary || !statusSelect) return;
+        const status = statusSelect.value;
+        const scheduled = scheduleInput ? scheduleInput.value : '';
+        if (status === 'published') {
+            if (scheduled) {
+                const t = new Date(scheduled);
+                if (isNaN(t.getTime())) {
+                    publishSummary.textContent = 'Yayında (geçersiz tarih; derhal yayına girer).';
+                } else {
+                    publishSummary.textContent = t.getTime() > Date.now()
+                        ? t.toLocaleString() + ' tarihinde otomatik yayına girecek.'
+                        : 'Yayında (geçmiş tarih; derhal yayında).';
+                }
+            } else {
+                publishSummary.textContent = 'Kaydedildiğinde hemen yayına girecek.';
+            }
+        } else {
+            publishSummary.textContent = 'Taslak olarak kaydedilecek, yayına girmeyecek.';
+        }
+    }
+    if (statusSelect) {
+        statusSelect.addEventListener('change', updatePublishSummary);
+        if (scheduleInput) scheduleInput.addEventListener('change', updatePublishSummary);
+    }
+    updatePublishSummary();
 
     // ---- SEO sayaçları, önizleme ve canlı analiz ----
     const counterSpecs = [

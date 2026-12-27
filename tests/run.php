@@ -474,6 +474,16 @@ check(
     $status === 200 && str_contains($body, 'data-editor-key="post-new"') && str_contains($body, 'data-analyze-url'),
     'Editör veri nitelikleri (taslak anahtarı ve analiz ucu) doğru basılır'
 );
+check(
+    str_contains($body, 'data-upload-url')
+    && str_contains($body, 'id="link-dialog"')
+    && str_contains($body, 'class="publish-bar"')
+    && str_contains($body, 'data-content-drop')
+    && str_contains($body, 'data-featured-drop')
+    && str_contains($body, 'id="publish-summary"')
+    && str_contains($body, 'id="upload-progress"'),
+    'Editör yeni arayüz elemanlarını basar (yükleme ucu, bağlantı diyalogu, yayın çubuğu, bırakma alanları)'
+);
 
 [$status, $body, $cookies, $location] = http_request('POST', $base . '/admin/posts', http_build_query([
     'title' => 'Zamanlanmış taslak',
@@ -498,6 +508,23 @@ if (is_string($location) && preg_match('#/admin/posts/(\d+)/edit#', $location, $
         '_token' => csrf_token($body),
     ]), $sessionCookie);
 }
+
+// ---- Medya JSON yükleme ucu ----
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$mediaToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/medya/yukle/json', http_build_query([
+    '_token' => $mediaToken,
+]), $sessionCookie);
+$mediaJson = json_decode((string) $body, true);
+check(
+    $status === 422 && is_array($mediaJson) && ($mediaJson['ok'] ?? false) === false,
+    'Medya JSON yükleme boş istekte 422 döner'
+);
+
+[$status, $body] = http_request('POST', $base . '/admin/medya/yukle/json', http_build_query([
+    '_token' => 'yanlis-belirteci',
+]), $sessionCookie);
+check($status === 419, 'Medya JSON yükleme geçersiz CSRF belirtecini reddeder');
 
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);

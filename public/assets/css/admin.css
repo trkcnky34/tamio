@@ -189,6 +189,41 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 }
 .editor-toolbar button:hover { background: #fff; border-color: var(--line); }
 .editor-toolbar button:active { transform: scale(.97); }
+.toolbar-hint {
+    margin-left: auto; font-size: .76rem; color: var(--muted); padding: 4px 8px;
+    background: #fff; border: 1px dashed var(--line); border-radius: 6px;
+}
+.publish-bar {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 18px; margin-bottom: 20px;
+}
+.publish-fields { display: flex; gap: 16px; flex-wrap: wrap; }
+.publish-field { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 1 1 200px; }
+.publish-field select, .publish-field input { padding: 8px 10px; font-size: .88rem; }
+.publish-field-label { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.publish-summary {
+    flex: 1 1 220px; min-width: 180px; margin: 0; font-size: .88rem; font-weight: 500;
+    color: var(--brand-dark); background: var(--brand-soft); padding: 8px 12px; border-radius: 8px;
+}
+.publish-actions { display: flex; gap: 10px; align-items: center; }
+.content-drop.drag-over, .featured-drop.drag-over {
+    outline: 2px dashed var(--brand); outline-offset: 3px; border-radius: 8px;
+}
+.featured-drop { padding: 4px; border-radius: 8px; }
+.upload-progress {
+    position: relative; height: 10px; background: #e5e7eb; border-radius: 999px;
+    overflow: hidden; margin: 8px 0 4px;
+}
+.upload-progress[hidden] { display: none; }
+.upload-progress-bar { height: 100%; width: 0; background: var(--brand); transition: width .15s ease; }
+.dialog {
+    border: 1px solid var(--line); border-radius: 14px; padding: 22px;
+    max-width: 460px; width: calc(100vw - 48px); box-shadow: 0 24px 60px -32px rgba(28, 25, 23, .45);
+}
+.dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.dialog-title { font-family: var(--font-display); font-size: 1.15rem; margin: 0 0 6px; }
+.dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
 .editor-status {
     min-height: 1.3em; margin-top: 6px; font-size: .82rem; color: var(--muted);
     font-variant-numeric: tabular-nums;
@@ -221,6 +256,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 @media (prefers-reduced-motion: reduce) {
     .editor-toolbar button { transition: none; }
     .editor-toolbar button:active, .stat-card:hover { transform: none; }
+    .upload-progress-bar { transition: none; }
 }
 .image-preview { border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px; width: 100%; }
 .view-link { display: block; margin-top: 12px; font-size: .86rem; }
