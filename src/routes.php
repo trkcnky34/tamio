@@ -117,7 +117,6 @@ $router->post('/admin/bot/yazarlar/{id}/sil', [App\Controllers\AuthorAdminContro
 
 // SEO
 $router->get('/admin/seo', [App\Controllers\SeoAdminController::class, 'audit']);
-$router->get('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 'analyze']);
 $router->post('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 'analyze']);
 
 // Ayarlar

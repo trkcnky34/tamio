@@ -434,8 +434,70 @@ http_request('POST', $base . '/admin/webhooks', http_build_query([
 [$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
 check(!str_contains($body, 'file:///etc/passwd'), 'file:// webhook adresi reddedilir');
 
-[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/posts', null, $sessionCookie);
 check($status === 200 && preg_match('/<script nonce="[A-Za-z0-9+\/=]+">/', $body) === 1, 'Yönetici satır içi betikleri CSP nonce taşır');
+
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+check(
+    $status === 200
+    && str_contains($body, 'assets/js/editor.js')
+    && preg_match('/<script(?![^>]*\bsrc=)[^>]*>/i', $body) !== 1,
+    'Editör harici JS kullanır ve satır içi betik içermez'
+);
+
+// ---- SEO analiz ucunda yöntem ve CSRF zorunluluğu ----
+[$status, $body] = http_request('GET', $base . '/admin/seo/analyze?title=Test', null, $sessionCookie);
+check(in_array($status, [404, 405], true), 'SEO analiz GET isteğini kabul etmez');
+
+[$status, $body] = http_request('POST', $base . '/admin/seo/analyze', http_build_query([
+    'title' => 'CSRF testi',
+    'content' => '<p>CSRF testi içeriği</p>',
+]), $sessionCookie);
+check($status === 419, 'SEO analiz CSRF belirteci olmayan isteği reddeder (419)');
+
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$analyzet = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/seo/analyze', http_build_query([
+    'title' => 'Tamio CMS rehberi',
+    'content' => '<p>Tamio CMS hakkında ayrıntılı bir rehber.</p>',
+    'focus_keyword' => 'tamio',
+    '_token' => $analyzet,
+]), $sessionCookie);
+$analysis = json_decode((string) $body, true);
+check(
+    $status === 200 && is_array($analysis) && isset($analysis['score']) && is_array($analysis['checks']),
+    'SEO analiz geçerli CSRF ile JSON döner'
+);
+
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+check(
+    $status === 200 && str_contains($body, 'data-editor-key="post-new"') && str_contains($body, 'data-analyze-url'),
+    'Editör veri nitelikleri (taslak anahtarı ve analiz ucu) doğru basılır'
+);
+
+[$status, $body, $cookies, $location] = http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => 'Zamanlanmış taslak',
+    'slug' => 'zamanlanmis-taslak',
+    'excerpt' => 'Yerel taslak testi',
+    'content' => '<p>Yerel taslak için içerik.</p>',
+    'status' => 'draft',
+    '_token' => $analyzet,
+]), $sessionCookie);
+check(
+    $status === 302 && is_string($location) && str_contains($location, '/edit?saved='),
+    'Başarılı kayıt yönlendirmesi saved zaman damgası taşır'
+);
+if (is_string($location) && preg_match('#/admin/posts/(\d+)/edit#', $location, $savedMatch)) {
+    [$status, $body] = http_request('GET', $base . $location, null, $sessionCookie);
+    check(
+        $status === 200 && preg_match('/data-saved-at="(\d{9,})"/', $body) === 1,
+        'Düzenleme sayfası saved zaman damgasını editöre iletir'
+    );
+    $savedPostId = (int) $savedMatch[1];
+    http_request('POST', $base . '/admin/posts/' . $savedPostId . '/delete', http_build_query([
+        '_token' => csrf_token($body),
+    ]), $sessionCookie);
+}
 
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);

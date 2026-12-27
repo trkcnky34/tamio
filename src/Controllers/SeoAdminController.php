@@ -18,7 +18,19 @@ final class SeoAdminController extends AdminController
 
     public function analyze(): void
     {
-        $source = $_SERVER['REQUEST_METHOD'] === 'POST' ? $_POST : $_GET;
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Yalnızca POST istekleri desteklenir.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        if (!\App\Core\Csrf::verify(is_string($_POST['_token'] ?? null) ? $_POST['_token'] : null)) {
+            http_response_code(419);
+            echo json_encode(['error' => 'Oturum doğrulaması başarısız.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $source = $_POST;
         $data = [
             'title' => trim((string) ($source['title'] ?? '')),
             'slug' => trim((string) ($source['slug'] ?? '')),

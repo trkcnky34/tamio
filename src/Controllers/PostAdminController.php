@@ -109,7 +109,8 @@ final class PostAdminController extends AdminController
         }
         $tagNames = $type === 'post' ? implode(', ', array_column(Tag::forPost($id), 'name')) : '';
         $revisions = $type === 'post' ? \App\Models\Revision::forPost($id) : [];
-        $this->showForm($post, $type, [], [], $tagNames, $revisions);
+        $savedAt = isset($_GET['saved']) && ctype_digit((string) $_GET['saved']) ? (int) $_GET['saved'] : 0;
+        $this->showForm($post, $type, [], [], $tagNames, $revisions, $savedAt);
     }
 
     /**
@@ -117,8 +118,9 @@ final class PostAdminController extends AdminController
      * @param array<string, string> $errors
      * @param array<string, mixed> $old
      * @param list<array<string, mixed>> $revisions
+     * @param int $savedAt Başarılı kayıttan sonra yerel taslağı temizlemek için unix zaman damgası
      */
-    private function showForm(?array $post, string $type, array $errors, array $old, string $tagNames = '', array $revisions = []): void
+    private function showForm(?array $post, string $type, array $errors, array $old, string $tagNames = '', array $revisions = [], int $savedAt = 0): void
     {
         if ($old === []) {
             $old = $post ?? [
@@ -146,6 +148,7 @@ final class PostAdminController extends AdminController
             'seoAnalysis' => $seoAnalysis,
             'internalLinks' => $internalLinks,
             'revisions' => $revisions,
+            'savedAt' => $savedAt,
         ]);
     }
 
@@ -328,7 +331,7 @@ final class PostAdminController extends AdminController
         }
         \App\Models\Webhook::dispatch('post.created', ['id' => $newId, 'title' => $input['title'], 'slug' => $input['slug']]);
         flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' oluşturuldu.');
-            redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $newId . '/edit');
+            redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $newId . '/edit?saved=' . time());
         }
 
         if ($existing !== null) {
@@ -344,7 +347,7 @@ final class PostAdminController extends AdminController
             \App\Models\Webhook::dispatch('post.published', ['id' => $id, 'title' => $input['title'], 'slug' => $input['slug']]);
         }
         flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' güncellendi.');
-        redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $id . '/edit');
+        redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $id . '/edit?saved=' . time());
     }
 
     public function destroyPost(string $id): void
@@ -472,7 +475,7 @@ final class PostAdminController extends AdminController
             'published_at' => $post['published_at'],
         ]));
         flash('success', 'Sürüm geri yüklendi.');
-        redirect('/admin/posts/' . $postId . '/edit');
+        redirect('/admin/posts/' . $postId . '/edit?saved=' . time());
     }
 
     private function purge(int $id, string $type): void

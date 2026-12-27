@@ -177,6 +177,51 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 /* Editor */
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; align-items: start; }
 .editor-side .panel { margin-bottom: 20px; }
+.editor-toolbar {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 6px; margin-bottom: 8px; background: #f5f7f6;
+    border: 1px solid var(--line); border-radius: 9px;
+}
+.editor-toolbar button {
+    min-height: 36px; padding: 6px 12px; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--ink); font: inherit; font-size: .86rem;
+    cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
+}
+.editor-toolbar button:hover { background: #fff; border-color: var(--line); }
+.editor-toolbar button:active { transform: scale(.97); }
+.editor-status {
+    min-height: 1.3em; margin-top: 6px; font-size: .82rem; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+.autosave-banner {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-top: 10px; padding: 10px 14px; border-radius: 9px;
+    background: #fef9c3; border: 1px solid #fde68a; color: #854d0e; font-size: .86rem;
+}
+.autosave-banner[hidden] { display: none; }
+.autosave-banner .table-action {
+    min-height: 40px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 6px;
+    color: #854d0e; text-decoration: none;
+}
+.autosave-banner .table-action:hover { background: rgba(133, 77, 14, .08); }
+.autosave-banner .table-action.danger { color: var(--danger); }
+.autosave-banner .table-action.danger:hover { background: rgba(185, 28, 28, .08); }
+.sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.char-count {
+    display: inline-block; margin-left: 6px; font-weight: 600;
+    font-variant-numeric: tabular-nums; color: var(--muted);
+}
+.char-count-good { color: #166534; }
+.char-count-warn { color: #b45309; }
+.seo-analysis-state { font-size: .82rem; font-weight: 400; color: var(--muted); }
+[data-confirm] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+    .editor-toolbar button { transition: none; }
+    .editor-toolbar button:active, .stat-card:hover { transform: none; }
+}
 .image-preview { border-radius: 10px; border: 1px solid var(--line); margin-bottom: 10px; width: 100%; }
 .view-link { display: block; margin-top: 12px; font-size: .86rem; }
 .ads-table td { min-width: 130px; }

@@ -1,39 +1,57 @@
-# Tamio CMS — Agent Hierarchy
+# Tamio CMS — Geliştirme Ekibi (Agent & Skill Sözleşmesi)
 
-Bu dosya, Tamio PHP CMS projesinde kullanılacak ajan hiyerarşisini tanımlar. ECC ajan listesinden bu projeye uygun olanlar seçildi.
+ECC paketi (`.claude/agents` 68 ajan, `.claude/skills` 80+ skill, `.claude/commands` 94 komut, `.claude/.agents/skills` eski akışlar) içinden **Tamio'nun gerçek yığınına** (PHP 8.x, SQLite/PDO, framework yok, vanilla HTML/CSS/JS, SEO + içerik botu) uyan roller seçildi. Amaç: her iş için doğru rolü, doğru skill'i ve doğru kapıyı eşleştirmek; yığın dışı ajanlarla gürültüyü azaltmak.
 
-## 1. Temel geliştirme ajanları (öncelikli)
-1. planner — yeni özellik veya büyük değişiklik öncesi plan
-2. architect — veri modeli ve mimari kararlar
-3. php-reviewer — PHP/PSR-12, güvenlik ve kalite incelemesi
-4. tdd-guide — test odaklı geliştirme
-5. code-reviewer — kod kalitesi ve sürdürülebilirlik
-6. security-reviewer — güvenlik açığı taraması
+## 1. Ekip kadrosu
 
-## 2. Kalite ve dayanıklılık ajanları
-7. silent-failure-hunter — sessiz hatalar ve eksik hata yayılımı
-8. performance-optimizer — performans darboğazları
-9. a11y-architect — erişilebilirlik (WCAG 2.2)
-10. seo-specialist — teknik SEO ve yapılandırılmış veri
-11. doc-updater — dokümantasyon ve kod haritası
+| # | Rol | Ajan (`.claude/agents`) | Eşleşen skiller (`.claude/skills`) | Sorumluluk | Tetikleyici |
+|---|-----|------------------------|-----------------------------------|------------|-------------|
+| 1 | Planlamacı | `planner` | `coding-standards`, `backend-patterns` | Adımlı uygulama planı, bağımlılık ve risk çıkarımı | Yeni özellik, büyük refactor |
+| 2 | Mimari / Keşif | `architect`, `code-explorer` | `backend-patterns`, `api-design`, `hexagonal-architecture` | Veri modeli, rota/etki analizi, yürütme yolu haritası | Şema, rota veya katman kararı |
+| 3 | Test Rehberi | `tdd-guide` | `coding-standards`, (`tdd-workflow`*) | Önce test (RED→GREEN), `tests/run.php` / `tests/bot.php` genişletme | Her hata düzeltmesi ve yeni özellik |
+| 4 | PHP Geliştirici / İnceleyici | `php-reviewer` | `coding-standards`, `backend-patterns`, `api-design` | PSR-12, PHP 8 tip güvenliği, PDO kullanımı | Her PHP değişikliği (zorunlu) |
+| 5 | Kod İnceleyici | `code-reviewer`, `code-simplifier`, `comment-analyzer` | `coding-standards` | Kalite, sürdürülebilirlik, davranışı bozmadan sadeleştirme, yorum doğruluğu | Her kod değişikliğinden sonra |
+| 6 | Güvenlik Denetçisi | `security-reviewer`, `silent-failure-hunter` | — (`security-review`*) | CSRF, çıktı kaçışı, HTML temizleme, path doğrulama, SSRF, gizli bilgi, sessiz hatalar | **Her commit öncesi (zorunlu kapı)** |
+| 7 | Arayüz & Erişilebilirlik | `a11y-architect`, `impeccable-*` | `accessibility`, `frontend-a11y`, `impeccable`, `make-interfaces-feel-better`, `design-system` | WCAG 2.2 AA, klavye/focus, görsel tutarlılık, editör/panel UX | View, CSS, JS veya form değişikliği |
+| 8 | SEO & Bot Uzmanı | `seo-specialist` | `seo` | JSON-LD, canonical, sitemap/robots/llms.txt, meta ve anahtar kelime analizi, RSS/AI içerik kalitesi | SEO, `SiteController`, `Seo`, `BotRunner` |
+| 9 | Veri / Şema Danışmanı | `database-reviewer` | — | SQLite şema, indeks, FTS ve sorgu optimizasyonu (ajan PostgreSQL odaklıdır; **SQLite/PDO'ya uyarlanır**) | `database/schema.sql`, model sorguları |
+| 10 | Test & Performans | `pr-test-analyzer`, `performance-optimizer`, `e2e-runner` | `frontend-patterns` | Test kapsamı kalitesi, darboğaz, kritik akış doğrulaması | PR öncesi, yavaş sorgu/sayfa |
+| 11 | Dokümantasyon | `doc-updater` | — | `README.md`, `PRODUCT.md`, `SECURITY.md`, kod haritası ve agent sözleşmesi | Özellik veya mimari değişikliği |
 
-## 3. Uzmanlaşma ajanları
-12. database-reviewer — SQLite şema ve sorgu optimizasyonu
-13. code-simplifier — davranış değiştirmeden sadeleştirme
-14. comment-analyzer — yorum doğruluğu ve güncellemesi
-15. pr-test-analyzer — PR test kapsamı kalitesi
+`*` İşaretli akışlar `.claude/.agents/skills/` altındaki eski (legacy) tanımlardır; birincil workflow yüzeyi `.claude/skills/`'tır (bkz. `.claude/AGENTS.md`).
 
-## Çalışma sırası
-1. Planla (planner)
-2. Tasarla (architect)
-3. Uygula (php-reviewer + tdd-guide)
-4. İncele (code-reviewer)
-5. Güvenlik kontrolü (security-reviewer)
-6. Dokümante et (doc-updater)
+## 2. Çalışma akışı ve kapılar
 
-## Proje bağlamı
-- Dil: PHP 8.x
-- Veritabanı: SQLite (PDO)
-- Çerçeve: yok
-- Önemli alanlar: tema yönetimi, içerik botu, okuma listesi, yazı boyutu
-- Güvenlik: CSRF, çıktı kaçışı, path doğrulama zorunlu
+1. **Keşif** → `code-explorer`: ilgili rota, model, view ve testleri haritala.
+2. **Plan** → `planner` + `architect`: adımlar, etkilenen dosyalar, riskler ve geri alma planı.
+3. **Uygulama** → `tdd-guide` (önce regresyon testi) + `php-reviewer` (PHP tarafı) / `a11y-architect` (UI tarafı).
+4. **Kod inceleme** → `code-reviewer` + `silent-failure-hunter` **paralel**.
+5. **Güvenlik kapısı** → `security-reviewer`: CRITICAL/HIGH bulgu varsa **commit durdurulur**.
+6. **Alan kapıları** (değişiklik ilgiliyse) → `a11y-architect` (UI), `seo-specialist` (SEO/bot), `database-reviewer` (şema/sorgu), `performance-optimizer` (performans).
+7. **Doğrulama** → `php -l` (tüm dosyalar), `php tests/run.php`, `php tests/bot.php`; ardından `pr-test-analyzer`.
+8. **Temizlik & doküman** → `code-simplifier`, `comment-analyzer`, `doc-updater`.
+9. **Commit** → conventional commit (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Push öncesi gizli bilgi taraması zorunlu.
+
+**Paralelleştirme:** Aynı dosyaya yazmayan inceleme rollerini (güvenlik + a11y + kod inceleme) eşzamanlı çalıştır; uygulama ve test düzeltmelerini seri tut.
+
+## 3. Yığın dışı (bilinçli olarak kadroya alınmadı)
+
+React/Next/Vue/Nuxt/Angular, Laravel/Django/FastAPI/Spring/Quarkus/Rails, Go/Rust/Kotlin/Swift/C#/Flutter/Perl, PostgreSQL/Supabase, ağ/altyapı, healthcare, GAN, pazarlama ve MCP sunucu ajan/skill'leri Tamio'da kullanılmaz. Yalnızca dil-agnostik ilkeler (`coding-standards`, `api-design`, `accessibility`) referans alınır. `database-reviewer` hariç tutulmadı; SQLite'a uyarlanarak görevlendirilir.
+
+## 4. Yerel doğrulama komutları
+
+Yerel PHP kurulumunda `pdo_sqlite`, `mbstring`, `gd` için geçici ini gerekir:
+
+```powershell
+$env:PHP_INI_SCAN_DIR="$env:TEMP\tamio-php-ini"
+php tests/run.php
+php tests/bot.php
+```
+
+Tüm PHP dosyaları için `php -l` kontrolü ve test sonrası artakalan `php.exe` süreci olup olmadığı doğrulanır.
+
+## 5. Güvenlik notu (proje bağlamı)
+
+- `git remote get-url origin` içinde gömülü GitHub PAT bulunuyor: token iptal/yenileme ve token'sız remote kullanımı şart. Commit/push öncesi `@` içerip içermediği kontrol edilir.
+- Zorunlu güvenlik tabanı: CSRF (`verify_csrf()`), çıktı kaçışı (`e()` / `json_encode` bayrakları), HTML beyaz listesi (`Security::sanitizeHtml()`), path doğrulama, SSRF koruması (`Security::isSafeExternalUrl()`).
+- Önemli alanlar: tema yönetimi, içerik botu, okuma listesi, yazı boyutu, SEO/LLM çıktıları.

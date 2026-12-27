@@ -8,66 +8,90 @@ declare(strict_types=1);
 /** @var list<array<string, mixed>> $categories */
 /** @var array<string, string> $errors */
 /** @var string $tagsValue */
+/** @var int $savedAt */
 
 $basePath = $type === 'page' ? '/admin/pages' : '/admin/posts';
 $action = $editing ? url($basePath . '/' . $post['id']) : url($basePath);
 $featured = (string) ($post['featured_image'] ?? '');
-$typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
+
+$fieldAttrs = static function (string $id, string $errorKey, string $extraDescribedBy = '') use ($errors): string {
+    if (!isset($errors[$errorKey])) {
+        return $extraDescribedBy !== '' ? ' aria-describedby="' . e($extraDescribedBy) . '"' : '';
+    }
+    $ids = trim($extraDescribedBy . ' ' . $id . '-error');
+
+    return ' aria-invalid="true" aria-describedby="' . e($ids) . '"';
+};
+$errorHtml = static function (string $id, string $errorKey) use ($errors): string {
+    return isset($errors[$errorKey])
+        ? '<p id="' . $id . '-error" class="field-error" role="alert">' . e($errors[$errorKey]) . '</p>'
+        : '';
+};
 ?>
-<form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" class="editor-form">
+<form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" class="editor-form"
+      data-analyze-url="<?= e(url('/admin/seo/analyze')) ?>"
+      data-editor-key="<?= e($type) ?>-<?= $editing ? (int) $post['id'] : 'new' ?>"
+      data-saved-at="<?= (int) ($savedAt ?? 0) ?>">
     <?= csrf_field() ?>
 
     <div class="editor-grid">
         <div class="editor-main">
             <div class="panel">
-                <label class="field-label" for="title">Başlık <span class="req">*</span></label>
-                <input id="title" type="text" name="title" value="<?= e($post['title']) ?>" maxlength="200" required class="input-lg" data-slug-source>
-                <?php if (isset($errors['title'])): ?><p class="field-error"><?= e($errors['title']) ?></p><?php endif; ?>
+                <label class="field-label" for="title">Başlık <span class="req" aria-hidden="true">*</span></label>
+                <input id="title" type="text" name="title" value="<?= e($post['title']) ?>" maxlength="200" required aria-required="true" class="input-lg" data-slug-source<?= $fieldAttrs('title', 'title') ?>>
+                <?= $errorHtml('title', 'title') ?>
 
                 <label class="field-label" for="slug">Bağlantı adı (slug)</label>
-                <p class="hint">Sayfanın web adresinde görünen kısa ad. Boş bırakılırsa başlıktan otomatik üretilir.</p>
+                <p id="slug-hint" class="hint">Sayfanın web adresinde görünen kısa ad. Boş bırakılırsa başlıktan otomatik üretilir.</p>
                 <div class="slug-row">
                     <span class="slug-prefix"><?= e(url('/')) ?></span>
-                    <input id="slug" type="text" name="slug" value="<?= e($post['slug']) ?>" maxlength="200" placeholder="Boş bırakılırsa başlıktan üretilir" data-slug-target>
+                    <input id="slug" type="text" name="slug" value="<?= e($post['slug']) ?>" maxlength="200" placeholder="Boş bırakılırsa başlıktan üretilir" data-slug-target<?= $fieldAttrs('slug', 'slug', 'slug-hint') ?>>
                 </div>
-                <?php if (isset($errors['slug'])): ?><p class="field-error"><?= e($errors['slug']) ?></p><?php endif; ?>
+                <?= $errorHtml('slug', 'slug') ?>
 
                 <label class="field-label" for="excerpt">Özet</label>
-                <textarea id="excerpt" name="excerpt" rows="3" maxlength="400" placeholder="Kartlarda ve arama sonuçlarında görünen kısa özet. Boş bırakılırsa içerikten üretilir."><?= e($post['excerpt']) ?></textarea>
-                <?php if (isset($errors['excerpt'])): ?><p class="field-error"><?= e($errors['excerpt']) ?></p><?php endif; ?>
+                <p id="excerpt-hint" class="hint">Kartlarda ve arama sonuçlarında görünen kısa özet. Boş bırakılırsa içerikten üretilir.</p>
+                <textarea id="excerpt" name="excerpt" rows="3" maxlength="400" placeholder="Kartlarda ve arama sonuçlarında görünen kısa özet. Boş bırakılırsa içerikten üretilir."<?= $fieldAttrs('excerpt', 'excerpt', 'excerpt-hint') ?>><?= e($post['excerpt']) ?></textarea>
+                <?= $errorHtml('excerpt', 'excerpt') ?>
 
-                <label class="field-label" for="content">İçerik (HTML) <span class="req">*</span></label>
+                <label class="field-label" for="content">İçerik <span class="req" aria-hidden="true">*</span></label>
                 <div class="editor-toolbar" role="toolbar" aria-label="Biçimlendirme">
-                    <button type="button" data-wrap="strong">Kalın</button>
-                    <button type="button" data-wrap="em">İtalik</button>
-                    <button type="button" data-insert="h2">H2</button>
-                    <button type="button" data-insert="h3">H3</button>
-                    <button type="button" data-wrap="a">Bağlantı</button>
-                    <button type="button" data-insert="ul">Liste</button>
-                    <button type="button" data-insert="blockquote">Alıntı</button>
-                    <button type="button" data-insert="code">Kod</button>
+                    <button type="button" tabindex="0" data-wrap="strong" title="Kalın (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B"><strong>Kalın</strong></button>
+                    <button type="button" tabindex="-1" data-wrap="em" title="İtalik (Ctrl+I)" aria-keyshortcuts="Control+I Meta+I"><em>İtalik</em></button>
+                    <button type="button" tabindex="-1" data-insert="h2" title="Bölüm başlığı">H2</button>
+                    <button type="button" tabindex="-1" data-insert="h3" title="Alt başlık">H3</button>
+                    <button type="button" tabindex="-1" data-wrap="a" title="Bağlantı ekle (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">Bağlantı</button>
+                    <button type="button" tabindex="-1" data-insert="ul" title="Madde işaretli liste">Liste</button>
+                    <button type="button" tabindex="-1" data-insert="blockquote" title="Alıntı">Alıntı</button>
+                    <button type="button" tabindex="-1" data-insert="code" title="Satır içi kod">Kod</button>
                 </div>
-                <textarea id="content" name="content" rows="20" required class="code-area"><?= e($post['content']) ?></textarea>
-                <?php if (isset($errors['content'])): ?><p class="field-error"><?= e($errors['content']) ?></p><?php endif; ?>
-                <p class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir.</p>
+                <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area"<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                <?= $errorHtml('content', 'content') ?>
+                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S. Araç çubuğunda ok tuşlarıyla gezinin.</p>
+                <div id="editor-status" class="editor-status" role="status" aria-live="polite"></div>
+                <div id="autosave-banner" class="autosave-banner" role="status" aria-live="polite" tabindex="-1" hidden>
+                    <span id="autosave-message"></span>
+                    <button type="button" id="autosave-restore" class="table-action">Geri yükle</button>
+                    <button type="button" id="autosave-discard" class="table-action danger">Taslağı sil</button>
+                </div>
             </div>
 
             <div class="panel">
                 <h2 class="panel-title">SEO</h2>
                 <label class="field-label" for="seo_title">SEO başlığı</label>
-                <input id="seo_title" type="text" name="seo_title" value="<?= e($post['seo_title']) ?>" maxlength="120" placeholder="Boşsa: Başlık | Site adı">
-                <?php if (isset($errors['seo_title'])): ?><p class="field-error"><?= e($errors['seo_title']) ?></p><?php endif; ?>
-                <p class="hint">İdeal aralık 50-60 karakter. Ana konu başta olsun.</p>
+                <input id="seo_title" type="text" name="seo_title" value="<?= e($post['seo_title']) ?>" maxlength="120" placeholder="Boşsa: Başlık | Site adı"<?= $fieldAttrs('seo_title', 'seo_title', 'seo_title_hint') ?>>
+                <p id="seo_title_hint" class="hint">İdeal aralık 50-60 karakter. Ana konu başta olsun. <span id="seo_title_count" class="char-count">0/120</span><span id="seo_title_state" class="sr-only"></span></p>
+                <?= $errorHtml('seo_title', 'seo_title') ?>
 
                 <label class="field-label" for="seo_description">Meta açıklaması</label>
-                <textarea id="seo_description" name="seo_description" rows="3" maxlength="320" placeholder="Boşsa özet veya içerikten üretilir."><?= e($post['seo_description']) ?></textarea>
-                <?php if (isset($errors['seo_description'])): ?><p class="field-error"><?= e($errors['seo_description']) ?></p><?php endif; ?>
-                <p class="hint">İdeal aralık 120-160 karakter. Sayfanın ne anlattığını açıkça söyleyin.</p>
+                <textarea id="seo_description" name="seo_description" rows="3" maxlength="320" placeholder="Boşsa özet veya içerikten üretilir."<?= $fieldAttrs('seo_description', 'seo_description', 'seo_description_hint') ?>><?= e($post['seo_description']) ?></textarea>
+                <p id="seo_description_hint" class="hint">İdeal aralık 120-160 karakter. Sayfanın ne anlattığını açıkça söyleyin. <span id="seo_description_count" class="char-count">0/320</span><span id="seo_description_state" class="sr-only"></span></p>
+                <?= $errorHtml('seo_description', 'seo_description') ?>
 
                 <label class="field-label" for="focus_keyword">Odak anahtar kelime</label>
-                <input id="focus_keyword" type="text" name="focus_keyword" value="<?= e($post['focus_keyword'] ?? '') ?>" maxlength="100" placeholder="örn. php cms">
-                <?php if (isset($errors['focus_keyword'])): ?><p class="field-error"><?= e($errors['focus_keyword']) ?></p><?php endif; ?>
-                <p class="hint">İçerikte ve meta etiketlerde vurgulamak istediğiniz ana konu.</p>
+                <input id="focus_keyword" type="text" name="focus_keyword" value="<?= e($post['focus_keyword'] ?? '') ?>" maxlength="100" placeholder="örn. php cms"<?= $fieldAttrs('focus_keyword', 'focus_keyword', 'focus_keyword_hint') ?>>
+                <p id="focus_keyword_hint" class="hint">İçerikte ve meta etiketlerde vurgulamak istediğiniz ana konu.</p>
+                <?= $errorHtml('focus_keyword', 'focus_keyword') ?>
 
                 <label class="field-label" for="robots">Robots etiketi</label>
                 <select id="robots" name="robots">
@@ -80,10 +104,9 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
 
             <div class="panel">
                 <h2 class="panel-title">SEO analizi</h2>
-                <?php $analysis = $seoAnalysis ?? ['score' => 0, 'checks' => []]; ?>
-                <p class="seo-score">Puan: <strong><?= (int) $analysis['score'] ?></strong>/100</p>
+                <p class="seo-score">Puan: <strong><?= (int) ($seoAnalysis['score'] ?? 0) ?></strong>/100 <span id="seo-analysis-state" class="seo-analysis-state" role="status" aria-live="polite"></span></p>
                 <ul class="seo-checks">
-                    <?php foreach ($analysis['checks'] as $check): ?>
+                    <?php foreach (($seoAnalysis['checks'] ?? []) as $check): ?>
                         <li class="seo-check seo-check-<?= e($check['status']) ?>"><?= e($check['message']) ?></li>
                     <?php endforeach; ?>
                 </ul>
@@ -91,8 +114,8 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
 
             <div class="panel">
                 <h2 class="panel-title">Önizleme</h2>
-                <div id="search-preview" class="seo-preview"></div>
-                <div id="social-preview" class="seo-preview" style="margin-top:12px;"></div>
+                <div id="search-preview" class="seo-preview" role="group" aria-label="Arama sonucu önizlemesi"></div>
+                <div id="social-preview" class="seo-preview" role="group" style="margin-top:12px;" aria-label="Sosyal paylaşım önizlemesi"></div>
             </div>
 
             <?php if ($editing && !empty($revisions)): ?>
@@ -105,7 +128,7 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
                             <span><?= e(mb_substr((string) $rev['title'], 0, 60, 'UTF-8')) ?></span>
                             <form method="post" action="<?= e(url($basePath . '/' . $post['id'] . '/revision/' . $rev['id'] . '/geri-yukle')) ?>" style="display:inline;">
                                 <?= csrf_field() ?>
-                                <button type="submit" class="table-action">Geri yükle</button>
+                                <button type="submit" class="table-action" data-confirm="Bu sürüm geri yüklensin mi?">Geri yükle</button>
                             </form>
                         </li>
                     <?php endforeach; ?>
@@ -115,12 +138,21 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
 
             <div class="panel">
                 <h2 class="panel-title">İç bağlantı önerileri</h2>
-                <ul>
-                    <?php foreach (($internalLinks ?? []) as $link): ?>
-                        <?php if ((int) $link['id'] === (int) ($post['id'] ?? 0)) { continue; } ?>
-                        <li><a href="<?= e(url('/' . $link['slug'])) ?>" target="_blank" rel="noopener"><?= e($link['title']) ?></a></li>
-                    <?php endforeach; ?>
-                </ul>
+                <?php $suggestions = array_values(array_filter(
+                    $internalLinks ?? [],
+                    static fn ($link): bool => is_array($link)
+                        && isset($link['id'], $link['slug'], $link['title'])
+                        && (int) $link['id'] !== (int) ($post['id'] ?? 0)
+                )); ?>
+                <?php if ($suggestions === []): ?>
+                    <p class="muted">Önerilecek başka yazı yok.</p>
+                <?php else: ?>
+                    <ul>
+                        <?php foreach ($suggestions as $link): ?>
+                            <li><a href="<?= e(url('/' . $link['slug'])) ?>" target="_blank" rel="noopener"><?= e($link['title']) ?></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -128,15 +160,16 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
             <div class="panel">
                 <h2 class="panel-title">Yayın</h2>
                 <label class="field-label" for="status">Durum</label>
-                <select id="status" name="status">
+                <select id="status" name="status"<?= $fieldAttrs('status', 'status') ?>>
                     <option value="draft"<?= $post['status'] === 'draft' ? ' selected' : '' ?>>Taslak</option>
                     <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>>Yayında</option>
                 </select>
+                <?= $errorHtml('status', 'status') ?>
+
                 <label class="field-label" for="published_at">Yayın tarihi (zamanlama)</label>
-                <input id="published_at" type="datetime-local" name="published_at" value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>">
-                <p class="hint">Gelecek bir tarih girerseniz yazı o tarihte otomatik yayımlanır.</p>
-                <?php if (isset($errors['published_at'])): ?><p class="field-error"><?= e($errors['published_at']) ?></p><?php endif; ?>
-                <?php if (isset($errors['status'])): ?><p class="field-error"><?= e($errors['status']) ?></p><?php endif; ?>
+                <input id="published_at" type="datetime-local" name="published_at" value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>"<?= $fieldAttrs('published_at', 'published_at', 'published_at_hint') ?>>
+                <p id="published_at_hint" class="hint">Gelecek bir tarih girerseniz yazı o tarihte otomatik yayımlanır.</p>
+                <?= $errorHtml('published_at', 'published_at') ?>
 
                 <?php if ($type === 'post'): ?>
                     <label class="field-label" for="tags">Etiketler (virgülle ayırın)</label>
@@ -152,7 +185,7 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
                 <?php endif; ?>
 
                 <div class="form-buttons">
-                    <button type="submit" class="btn btn-primary btn-block"><?= $editing ? 'Değişiklikleri kaydet' : e($type === 'page' ? 'Sayfayı oluştur' : 'Yazıyı oluştur') ?></button>
+                    <button type="submit" class="btn btn-primary btn-block"><?= $editing ? 'Değişiklikleri kaydet' : ($type === 'page' ? 'Sayfayı oluştur' : 'Yazıyı oluştur') ?></button>
                     <a class="btn btn-ghost btn-block" href="<?= e(url($basePath)) ?>">Vazgeç</a>
                 </div>
                 <?php if ($editing && $post['status'] === 'published'): ?>
@@ -167,146 +200,13 @@ $typeLabel = $type === 'page' ? 'sayfa' : 'yazı';
                     <label class="check-row"><input type="checkbox" name="remove_image" value="1"> Görseli kaldır</label>
                 <?php endif; ?>
                 <label class="field-label" for="featured_image">Görsel yükle (JPEG, PNG, WebP, GIF · en fazla 5 MB)</label>
-                <input id="featured_image" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif">
+                <input id="featured_image" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif"<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
                 <label class="field-label" for="featured_image_url">veya görsel adresi</label>
-                <input id="featured_image_url" type="text" name="featured_image_url" value="<?= e($featured) ?>" maxlength="500" placeholder="https://... veya /uploads/...">
-                <?php if (isset($errors['featured_image'])): ?><p class="field-error"><?= e($errors['featured_image']) ?></p><?php endif; ?>
+                <input id="featured_image_url" type="text" name="featured_image_url" value="<?= e($featured) ?>" maxlength="500" placeholder="https://... veya /uploads/..."<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
+                <?= $errorHtml('featured_image_url', 'featured_image') ?>
             </div>
         </div>
     </div>
 </form>
 
-<script nonce="<?= e(App\Core\Security::nonce()) ?>">
-(function () {
-    const form = document.querySelector('.editor-form');
-    if (!form) return;
-
-    // Rich text toolbar: wrap selection or insert block.
-    const content = document.getElementById('content');
-    const toolbar = document.querySelector('.editor-toolbar');
-    if (content && toolbar) {
-        toolbar.addEventListener('click', function (e) {
-            const btn = e.target.closest('button');
-            if (!btn) return;
-            e.preventDefault();
-            const start = content.selectionStart;
-            const end = content.selectionEnd;
-            const selected = content.value.slice(start, end);
-            let replacement = '';
-            if (btn.dataset.wrap) {
-                const tag = btn.dataset.wrap;
-                if (tag === 'a') {
-                    const url = prompt('Bağlantı adresi:', 'https://');
-                    if (!url) return;
-                    replacement = '<a href="' + url + '">' + (selected || 'bağlantı') + '</a>';
-                } else {
-                    replacement = '<' + tag + '>' + (selected || '') + '</' + tag + '>';
-                }
-            } else if (btn.dataset.insert) {
-                const tag = btn.dataset.insert;
-                if (tag === 'ul') replacement = '\n<ul>\n<li>öğe</li>\n</ul>\n';
-                else if (tag === 'blockquote') replacement = '\n<blockquote>' + (selected || '') + '</blockquote>\n';
-                else if (tag === 'code') replacement = '<code>' + (selected || '') + '</code>';
-                else replacement = '\n<' + tag + '>' + (selected || '') + '</' + tag + '>\n';
-            }
-            content.setRangeText(replacement, start, end, 'end');
-            content.focus();
-            content.dispatchEvent(new Event('input'));
-        });
-    }
-
-    // Autosave to localStorage + restore prompt.
-    const autosaveKey = 'tamio_autosave_' + (form.querySelector('[name="title"]') ? (form.querySelector('[name="title"]').value || 'new') : 'new');
-    // Use a stable key based on editing id in action URL.
-    const idMatch = (form.action || '').match(/\/(\d+)(?:\?|$)/);
-    const stableKey = 'tamio_autosave_' + (idMatch ? idMatch[1] : 'new');
-    let autosaveTimer = null;
-    function saveDraft() {
-        try {
-            const data = { title: val('title'), content: val('content'), excerpt: val('excerpt'), slug: val('slug'), ts: Date.now() };
-            localStorage.setItem(stableKey, JSON.stringify(data));
-        } catch (e) {}
-    }
-    form.addEventListener('input', function () {
-        clearTimeout(autosaveTimer);
-        autosaveTimer = setTimeout(saveDraft, 2000);
-    });
-    // Restore prompt on load if draft newer than 1 hour.
-    try {
-        const raw = localStorage.getItem(stableKey);
-        if (raw) {
-            const d = JSON.parse(raw);
-            if (d && d.ts && (Date.now() - d.ts) < 3600000) {
-                const currentContent = val('content');
-                if (d.content && d.content !== currentContent && currentContent.trim() === '') {
-                    if (confirm('Kaydedilmemiş bir taslak bulundu. Geri yüklensin mi?')) {
-                        ['title','content','excerpt','slug'].forEach(function (n) {
-                            if (d[n] !== undefined) { const el = form.querySelector('[name="' + n + '"]'); if (el) el.value = d[n]; }
-                        });
-                    }
-                }
-            }
-        }
-    } catch (e) {}
-    // Clear autosave on successful submit.
-    form.addEventListener('submit', function () { try { localStorage.removeItem(stableKey); } catch (e) {} });
-    const scoreEl = document.querySelector('.seo-score strong');
-    const checksEl = document.querySelector('.seo-checks');
-    const searchPreview = document.getElementById('search-preview');
-    const socialPreview = document.getElementById('social-preview');
-    let timer = null;
-
-    function val(name) { const el = form.querySelector('[name="' + name + '"]'); return el ? el.value : ''; }
-
-    function esc(value) {
-        return String(value).replace(/[&<>"']/g, function (ch) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-        });
-    }
-
-    function updatePreviews() {
-        const title = esc(val('seo_title') || val('title') || 'Başlık');
-        const desc = esc(val('seo_description') || val('excerpt'));
-        const slug = esc(val('slug') || val('title'));
-        if (searchPreview) {
-            searchPreview.innerHTML = '<div style="font-size:18px;color:#1a0dab;">' + title + '</div>' +
-                '<div style="color:#006621;">' + esc(window.location.origin) + '/' + slug + '</div>' +
-                '<div style="color:#545454;">' + desc + '</div>';
-        }
-        if (socialPreview) {
-            socialPreview.innerHTML = '<div style="border:1px solid #ddd;padding:8px;max-width:400px;">' +
-                '<strong>' + title + '</strong><br>' +
-                '<span style="color:#606770;font-size:13px;">' + desc + '</span></div>';
-        }
-    }
-
-    function analyze() {
-        const params = new URLSearchParams();
-        ['title','slug','content','seo_title','seo_description','focus_keyword','featured_image_url'].forEach(function (name) {
-            params.set(name, val(name));
-        });
-        fetch(<?= json_encode(url('/admin/seo/analyze'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, { method: 'POST', body: params, credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (scoreEl) scoreEl.textContent = data.score;
-                if (checksEl) {
-                    checksEl.innerHTML = '';
-                    (data.checks || []).forEach(function (c) {
-                        const li = document.createElement('li');
-                        li.className = 'seo-check seo-check-' + c.status;
-                        li.textContent = c.message;
-                        checksEl.appendChild(li);
-                    });
-                }
-            }).catch(function () {});
-        updatePreviews();
-    }
-
-    form.addEventListener('input', function () {
-        clearTimeout(timer);
-        timer = setTimeout(analyze, 500);
-    });
-    updatePreviews();
-    analyze();
-})();
-</script>
+<script src="<?= e(asset('assets/js/editor.js')) ?>" defer></script>
