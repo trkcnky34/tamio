@@ -35,6 +35,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 ?>
 <form method="post" action="<?= e($action) ?>" enctype="multipart/form-data" class="editor-form"
       data-analyze-url="<?= e(url('/admin/seo/analyze')) ?>"
+      data-write-url="<?= e(url('/admin/posts/ai-generate')) ?>"
       data-upload-url="<?= e(url('/admin/medya/yukle/json')) ?>"
       data-media-list-url="<?= e(url('/admin/medya/liste/json')) ?>"
       data-editor-key="<?= e($type) ?>-<?= $editing ? (int) $post['id'] : 'new' ?>"
@@ -69,6 +70,32 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 
     <div class="editor-grid">
         <div class="editor-main">
+            <?php if ($type === 'post'): ?>
+                <section class="panel ai-writer-panel" aria-labelledby="ai-writer-title">
+                    <div class="ai-writer-heading">
+                        <div><h2 id="ai-writer-title">AI ile yazı oluştur</h2><p class="muted">Konu ve içerik briefini verin; taslak editöre aktarılsın.</p></div>
+                        <span class="ai-writer-mark" aria-hidden="true">✳</span>
+                    </div>
+                    <div class="ai-writer-fields">
+                        <label class="ai-writer-topic" for="writer-topic">Konu</label>
+                        <input id="writer-topic" type="text" maxlength="200" placeholder="Örn. Küçük işletmeler için teknik SEO başlangıç rehberi">
+                        <label for="writer-brief">Yazıda ele alınacak noktalar <span class="req" aria-hidden="true">*</span></label>
+                        <textarea id="writer-brief" rows="4" maxlength="6000" placeholder="Hangi sorular yanıtlanmalı? Önemli bilgiler, kapsam ve özellikle değinilmesini istediğiniz noktalar…"></textarea>
+                        <div class="ai-writer-options">
+                            <label for="writer-audience">Hedef okur</label>
+                            <input id="writer-audience" type="text" maxlength="160" placeholder="Genel okur">
+                            <label for="writer-tone">Ton</label>
+                            <input id="writer-tone" type="text" maxlength="160" placeholder="Açık ve profesyonel">
+                            <label for="writer-length">Uzunluk</label>
+                            <select id="writer-length"><option value="700">Kısa · 700 kelime</option><option value="1100" selected>Orta · 1100 kelime</option><option value="1700">Uzun · 1700 kelime</option></select>
+                        </div>
+                        <div class="ai-writer-footer">
+                            <button id="writer-generate" type="button" class="btn btn-primary">✳ Taslak oluştur</button>
+                            <p id="writer-status" class="ai-writer-status" role="status" aria-live="polite">Oluşturulan yazıyı gözden geçirip sonra kaydedebilirsiniz.</p>
+                        </div>
+                    </div>
+                </section>
+            <?php endif; ?>
             <div class="panel">
                 <label class="field-label" for="title">Başlık <span class="req" aria-hidden="true">*</span></label>
                 <input id="title" type="text" name="title" value="<?= e($post['title']) ?>" maxlength="200" required aria-required="true" class="input-lg" data-slug-source<?= $fieldAttrs('title', 'title') ?>>
@@ -88,6 +115,10 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                 <?= $errorHtml('excerpt', 'excerpt') ?>
 
                 <label class="field-label" for="content">İçerik <span class="req" aria-hidden="true">*</span></label>
+                <div class="editor-mode-switch" role="tablist" aria-label="Düzenleme görünümü">
+                    <button type="button" class="editor-mode active" role="tab" aria-selected="true" aria-controls="content-edit" data-editor-mode="code">Kod</button>
+                    <button type="button" class="editor-mode" role="tab" aria-selected="false" aria-controls="content-preview" data-editor-mode="visual">Görsel</button>
+                </div>
                 <div class="editor-toolbar" role="toolbar" aria-label="Biçimlendirme">
                     <button type="button" tabindex="0" data-wrap="strong" title="Kalın (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B"><strong>Kalın</strong></button>
                     <button type="button" tabindex="-1" data-wrap="em" title="İtalik (Ctrl+I)" aria-keyshortcuts="Control+I Meta+I"><em>İtalik</em></button>
@@ -102,7 +133,10 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <button type="button" tabindex="-1" data-media-picker title="Medya kütüphanesinden görsel ekle">Görsel</button>
                     <span class="toolbar-hint">Görseli içerik alanına sürükleyin veya dosya seçin</span>
                 </div>
-                <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" placeholder="İçeriğinizi buraya yazın; görselleri buraya sürükleyebilir ya da araç çubuğundaki Görsel düğmesini kullanabilirsiniz." data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                <div id="content-edit" class="editor-edit-pane" role="tabpanel">
+                    <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" placeholder="İçeriğinizi buraya yazın; görselleri buraya sürükleyebilir ya da araç çubuğundaki Görsel düğmesini kullanabilirsiniz." data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                </div>
+                <div id="content-preview" class="editor-preview prose" role="tabpanel" aria-label="İçeriğin görsel önizlemesi" hidden></div>
                 <div id="upload-progress" class="upload-progress" hidden>
                     <div id="upload-progress-bar" class="upload-progress-bar" role="progressbar" aria-label="Görsel yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
                     <span id="upload-progress-text" class="sr-only"></span>
@@ -207,7 +241,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <select id="category_id" name="category_id">
                         <option value="">— Kategorisiz —</option>
                         <?php foreach ($categories as $category): ?>
-                            <option value="<?= (int) $category['id'] ?>"<?= (int) ($post['category_id'] ?? 0) === (int) $category['id'] ? ' selected' : '' ?>><?= e($category['name']) ?></option>
+                            <option value="<?= (int) $category['id'] ?>"<?= (int) ($post['category_id'] ?? 0) === (int) $category['id'] ? ' selected' : '' ?>><?= !empty($category['parent_id']) ? '↳ ' : '' ?><?= e($category['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 <?php else: ?>
