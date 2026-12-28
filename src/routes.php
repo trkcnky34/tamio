@@ -108,6 +108,8 @@ $router->post('/admin/temalar/kopyala', [App\Controllers\ThemeAdminController::c
 $router->get('/admin/temalar/indir', [App\Controllers\ThemeAdminController::class, 'export']);
 $router->post('/admin/temalar/ice-aktar', [App\Controllers\ThemeAdminController::class, 'import']);
 $router->post('/admin/temalar/sifirla', [App\Controllers\ThemeAdminController::class, 'reset']);
+$router->post('/admin/temalar/geri-al', [App\Controllers\ThemeAdminController::class, 'restore']);
+$router->post('/admin/temalar/dosya-ekle', [App\Controllers\ThemeAdminController::class, 'addFile']);
 
 // Bot
 $router->get('/admin/bot', [App\Controllers\BotAdminController::class, 'index']);

@@ -1,0 +1,118 @@
+/*
+Theme Name: Minimal
+Description: Sade tipografi: bol boşluk, tek sütun ve monokrom renkler.
+Version: 1.0.0
+Author: Tamio
+*/
+
+:root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --ink: #111111;
+    --muted: #6b6b6b;
+    --line: #e6e6e6;
+    --brand: #111111;
+    --brand-dark: #000000;
+    --brand-soft: #f2f2f2;
+    --radius: 0px;
+    --shadow: none;
+    --font-display: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body { background: var(--bg); color: var(--ink); line-height: 1.7; }
+.tpl-minimal .container { max-width: 820px; padding: 0 24px; }
+
+.tpl-minimal .site-header { background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--line); backdrop-filter: blur(10px); }
+.tpl-minimal .header-inner { min-height: 64px; gap: 10px 18px; flex-wrap: wrap; }
+.min-wordmark { font-weight: 700; font-size: 1.02rem; letter-spacing: .16em; text-transform: uppercase; }
+.tpl-minimal .brand { color: var(--ink); }
+.tpl-minimal .site-nav { margin-left: 8px; font-size: .86rem; gap: 4px 18px; }
+.tpl-minimal .site-nav a { border-bottom: 0; padding: 4px 0; color: var(--muted); }
+.tpl-minimal .site-nav a:hover, .tpl-minimal .site-nav a[aria-current="page"] { color: var(--ink); border-bottom: 0; }
+.tpl-minimal .site-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 5px; }
+.tpl-minimal .header-search { margin-left: auto; }
+.tpl-minimal .header-search input { width: 140px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; padding: 6px 2px; }
+.tpl-minimal .header-search input:focus { box-shadow: none; border-bottom-color: var(--ink); }
+.tpl-minimal .header-search button { background: transparent; color: var(--ink); padding: 6px 4px; font-size: .84rem; font-weight: 600; border-radius: 0; border: 0; text-decoration: underline; text-underline-offset: 4px; }
+.tpl-minimal .header-search button:hover { background: transparent; color: var(--muted); }
+.tpl-minimal .reading-list-trigger { border: 0; border-radius: 0; background: transparent; padding: 6px 0; font-size: .84rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.tpl-minimal .reading-list-count { border-radius: 999px; }
+.tpl-minimal .site-main { padding: 64px 0 88px; }
+
+.tpl-minimal .hero { border-bottom: 1px solid var(--line); padding: 0 0 36px; margin-bottom: 44px; }
+.tpl-minimal .hero .eyebrow { color: var(--muted); font-weight: 600; letter-spacing: .18em; }
+.tpl-minimal .hero h1 { font-size: clamp(2.1rem, 5vw, 3rem); font-weight: 600; letter-spacing: -.03em; max-width: 22ch; line-height: 1.08; }
+.tpl-minimal .hero-text { font-size: 1.06rem; color: var(--muted); max-width: 56ch; }
+
+.min-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.min-item { padding: 30px 0; border-bottom: 1px solid var(--line); }
+.min-item:first-child { padding-top: 0; }
+.min-item-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+.min-item-meta a { color: var(--muted); text-decoration: none; }
+.min-item-meta a:hover { color: var(--ink); text-decoration: underline; }
+.min-item h2 { font-size: clamp(1.45rem, 3vw, 1.9rem); font-weight: 600; letter-spacing: -.02em; margin: 0 0 10px; line-height: 1.2; }
+.min-item h2 a { color: var(--ink); text-decoration: none; }
+.min-item h2 a:hover { color: var(--muted); }
+.min-item p { margin: 0 0 14px; color: var(--muted); max-width: 62ch; }
+.min-more { display: inline-block; font-size: .78rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--ink); border-bottom: 1px solid var(--ink); padding-bottom: 2px; }
+.min-more:hover { color: var(--muted); border-color: var(--muted); }
+
+.tpl-minimal .pagination { border-top: 0; margin-top: 36px; }
+.tpl-minimal .page-link { border-radius: 0; border-color: var(--line); }
+.tpl-minimal .post-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.tpl-minimal .post-card { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; background: transparent; padding: 26px 0; display: block; }
+.tpl-minimal .post-card:hover { transform: none; box-shadow: none; border-color: var(--line); }
+.tpl-minimal .post-card-media { display: none; }
+.tpl-minimal .post-card-body { padding: 0; }
+.tpl-minimal .post-card-title { font-weight: 600; letter-spacing: -.02em; font-size: 1.5rem; }
+.tpl-minimal .post-card-title a { color: var(--ink); }
+.tpl-minimal .post-card-excerpt { color: var(--muted); }
+.tpl-minimal .grid-ad { grid-column: 1 / -1; }
+
+.tpl-minimal .post-header { margin-bottom: 34px; }
+.tpl-minimal .post-header h1 { font-size: clamp(2rem, 4.6vw, 2.9rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.12; max-width: 24ch; }
+.tpl-minimal .post-lead { font-size: 1.12rem; color: var(--muted); }
+.tpl-minimal .badge { border-radius: 0; background: transparent; color: var(--muted); padding: 0; font-weight: 600; letter-spacing: .12em; border-bottom: 1px solid var(--line); }
+.tpl-minimal .badge:hover { background: transparent; color: var(--ink); }
+.tpl-minimal .post-meta { letter-spacing: .02em; }
+.tpl-minimal .prose { max-width: 66ch; font-size: 1.06rem; line-height: 1.85; }
+.tpl-minimal .prose h2, .tpl-minimal .prose h3 { font-weight: 600; letter-spacing: -.02em; }
+.tpl-minimal .prose blockquote { border-left: 1px solid var(--ink); font-style: normal; color: var(--ink); padding-left: 22px; }
+.tpl-minimal .prose pre { border-radius: 0; background: #111111; color: #f5f5f5; }
+.tpl-minimal .prose :not(pre) > code { border-radius: 0; background: var(--brand-soft); color: var(--ink); }
+.tpl-minimal .prose img, .tpl-minimal .post-featured { border-radius: 0; }
+.tpl-minimal .post-featured { border: 0; padding: 0; margin-bottom: 32px; }
+.tpl-minimal .related, .tpl-minimal .comments { border-top: 1px solid var(--line); }
+.tpl-minimal .related-card { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 16px 0 0; box-shadow: none; background: transparent; }
+.tpl-minimal .related-card h3 a { color: var(--ink); }
+.tpl-minimal .comment { border-radius: 0; background: transparent; padding: 0 0 18px; border: 0; border-bottom: 1px solid var(--line); }
+.tpl-minimal .comment-form input, .tpl-minimal .comment-form textarea { border-radius: 0; }
+.tpl-minimal .tag { border-radius: 0; background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.tpl-minimal .tag:hover { background: var(--ink); border-color: var(--ink); color: #fff; }
+.tpl-minimal .btn { border-radius: 0; background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+.tpl-minimal .btn:hover { background: #333; border-color: #333; }
+.tpl-minimal .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.tpl-minimal .btn-ghost:hover { background: var(--brand-soft); color: var(--ink); }
+.tpl-minimal .archive-header h1 { font-weight: 600; letter-spacing: -.02em; }
+.tpl-minimal .archive-header { border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+.tpl-minimal .search-result, .tpl-minimal .empty-state, .tpl-minimal .widget { border-radius: 0; box-shadow: none; }
+.tpl-minimal .empty-state { border-style: solid; border-color: var(--line); }
+.tpl-minimal .search-result { background: transparent; padding: 22px 0; border: 0; border-bottom: 1px solid var(--line); }
+.tpl-minimal .search-result h2 a { color: var(--ink); }
+.tpl-minimal .search-row input, .tpl-minimal .search-form input { border-radius: 0; }
+.tpl-minimal .reader-size-group, .tpl-minimal .reader-bookmark { border-radius: 0; }
+.tpl-minimal .reading-list-drawer { border-radius: 0; }
+.tpl-minimal .site-footer { background: #ffffff; color: var(--muted); border-top: 1px solid var(--line); margin-top: 0; }
+.min-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 30px 24px; font-size: .84rem; }
+.min-footer nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.tpl-minimal .site-footer a { color: var(--muted); text-decoration: none; }
+.tpl-minimal .site-footer a:hover { color: var(--ink); text-decoration: underline; }
+.tpl-minimal .site-footer strong { color: var(--ink); }
+
+@media (max-width: 720px) {
+    .tpl-minimal .site-main { padding: 40px 0 64px; }
+    .tpl-minimal .header-search { margin-left: 0; }
+    .tpl-minimal .header-search input { width: 110px; }
+    .tpl-minimal .site-nav { order: 5; margin-left: 0; width: 100%; }
+}

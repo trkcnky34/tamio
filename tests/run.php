@@ -756,6 +756,172 @@ check($status === 302 && is_string($loc) && str_contains($loc, '/admin/tema-ozel
 [$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
 check($status === 200 && str_contains($body, '--brand: #123456') && str_contains($body, '--radius: 12px'), 'Tema CSS değişkenleri herkese açık sayfada görünür');
 
+// ---- Klasör tabanlı şablon temaları (WordPress tarzı) ----
+$rmrf = static function (string $dir) use (&$rmrf): void {
+    if (is_link($dir) || is_file($dir)) {
+        @unlink($dir);
+        return;
+    }
+    clearstatcache(true, $dir);
+    if (!is_dir($dir)) {
+        return;
+    }
+    foreach (@scandir($dir) ?: [] as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        $rmrf($dir . '/' . $entry);
+    }
+    @rmdir($dir);
+};
+$themesDir = $root . '/public/themes';
+[$status, $body] = http_request('GET', $base . '/admin/temalar', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Yeni tema oluştur') && str_contains($body, 'Tema yükle (zip)'), 'Temalar sayfası klasör teması araçlarını gösterir');
+$themeSlug = 'test-tema-' . time();
+$themeToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/temalar/yeni', http_build_query([
+    'name' => $themeSlug,
+    '_token' => $themeToken,
+]), $sessionCookie);
+$themeDir = $themesDir . '/' . $themeSlug;
+check($status === 302 && is_string($loc) && str_contains($loc, '/admin/temalar/duzenle?tema=' . $themeSlug), 'Yeni klasör teması oluşturulur');
+check(is_file($themeDir . '/style.css') && is_file($themeDir . '/theme.json') && is_file($themeDir . '/layout.php') && is_file($themeDir . '/templates/home.php'), 'Tema klasörü style.css, layout ve şablon kopyalarıyla oluşur');
+
+[$status, $body] = http_request('GET', $base . '/admin/temalar/duzenle?tema=' . $themeSlug . '&dosya=layout.php', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Dosya düzenle') && str_contains($body, 'value="layout.php"') && str_contains($body, 'templates/home.php'), 'Tema dosya düzenleyici dosya listesini gösterir');
+$fileToken = csrf_token($body);
+$layoutOriginal = (string) file_get_contents($themeDir . '/layout.php');
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/temalar/kaydet', http_build_query([
+    'slug' => $themeSlug,
+    'file' => 'layout.php',
+    'content' => str_replace('</body>', '<!-- TEMA-LAYOUT-MARKER --></body>', $layoutOriginal),
+    '_token' => $fileToken,
+]), $sessionCookie);
+check($status === 302 && str_contains((string) file_get_contents($themeDir . '/layout.php'), 'TEMA-LAYOUT-MARKER'), 'Tema layout dosyası panelden kaydedilir');
+$homeOriginal = (string) file_get_contents($themeDir . '/templates/home.php');
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/temalar/kaydet', http_build_query([
+    'slug' => $themeSlug,
+    'file' => 'templates/home.php',
+    'content' => $homeOriginal . "\n<p class=\"theme-marker\">TEMA TESTI</p>\n",
+    '_token' => $fileToken,
+]), $sessionCookie);
+check($status === 302 && str_contains((string) file_get_contents($themeDir . '/templates/home.php'), 'theme-marker'), 'Tema şablon dosyası panelden kaydedilir');
+
+http_request('POST', $base . '/admin/temalar/kaydet', http_build_query([
+    'slug' => $themeSlug,
+    'file' => '../../config/config.php',
+    'content' => 'HACK',
+    '_token' => $fileToken,
+]), $sessionCookie);
+check(!str_contains((string) file_get_contents($root . '/config/config.php'), 'HACK'), 'Tema dosya düzenleyici path traversal reddeder');
+
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check($status === 200 && !str_contains($body, 'TEMA-LAYOUT-MARKER') && !str_contains($body, 'theme-marker'), 'Kaydedilen tema etkin olmadan sitede görünmez');
+[$status, $body] = http_request('GET', $base . '/?theme_preview=' . $themeSlug, null, $sessionCookie);
+check($status === 200 && str_contains($body, 'TEMA-LAYOUT-MARKER') && str_contains($body, 'theme-marker') && str_contains($body, '/themes/' . $themeSlug . '/style.css'), 'Tema önizlemesi giriş yapmış yöneticiye şablonları gösterir');
+[$status, $body] = http_request('GET', $base . '/?theme_preview=' . $themeSlug);
+check($status === 200 && !str_contains($body, 'TEMA-LAYOUT-MARKER') && !str_contains($body, 'theme-marker'), 'Tema önizlemesi oturumsuz ziyaretçiye kapalıdır');
+
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/temalar/aktif', http_build_query([
+    'slug' => $themeSlug,
+    '_token' => $fileToken,
+]), $sessionCookie);
+check($status === 302, 'Klasör teması etkinleştirilir');
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && str_contains($body, 'TEMA-LAYOUT-MARKER') && str_contains($body, 'theme-marker'), 'Etkin klasör teması ön yüzde kendi şablonlarını kullanır');
+
+[$status, $body] = http_request('GET', $base . '/admin/temalar/duzenle?tema=' . $themeSlug . '&dosya=templates/home.php', null, $sessionCookie);
+$revision = '';
+if (preg_match('/name="revision" value="([^"]+)"/', $body, $rm)) {
+    $revision = $rm[1];
+}
+$restoreToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/temalar/geri-al', http_build_query([
+    'slug' => $themeSlug,
+    'file' => 'templates/home.php',
+    'revision' => $revision,
+    '_token' => $restoreToken,
+]), $sessionCookie);
+check($revision !== '' && $status === 302 && !str_contains((string) file_get_contents($themeDir . '/templates/home.php'), 'theme-marker'), 'Tema dosyasının önceki sürümü geri yüklenir');
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && str_contains($body, 'TEMA-LAYOUT-MARKER') && !str_contains($body, 'theme-marker'), 'Geri alınan şablon ön yüzde hemen geçerli olur');
+
+[$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);
+$cssToken = csrf_token($body);
+check(str_contains($body, 'name="theme_custom_css"'), 'Tema özelleştir sayfası ek CSS alanını gösterir');
+$customizeFields = [
+    'theme_brand' => '#123456',
+    'theme_brand_dark' => '#102030',
+    'theme_bg' => '#fafafa',
+    'theme_surface' => '#ffffff',
+    'theme_ink' => '#222222',
+    'theme_muted' => '#777777',
+    'theme_font' => 'sans',
+    'theme_radius' => '12',
+];
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/tema-ozellestir', http_build_query($customizeFields + [
+    'theme_custom_css' => '.tema-ek { color: #abcdef; }',
+    '_token' => $cssToken,
+]), $sessionCookie);
+check($status === 302, 'Ek CSS kaydedilir');
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && str_contains($body, '<style id="theme-custom-css">') && str_contains($body, '.tema-ek { color: #abcdef; }'), 'Ek CSS ön yüzde yayımlanır');
+http_request('POST', $base . '/admin/tema-ozellestir', http_build_query($customizeFields + [
+    'theme_custom_css' => '</style><script>alert(1)</script>',
+    '_token' => $cssToken,
+]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/');
+check(!str_contains($body, '<script>alert(1)</script>') && str_contains($body, '.tema-ek { color: #abcdef; }'), 'Ek CSS içinde </style> kabul edilmez');
+
+$zipSlug = 'zip-tema-' . time();
+$zipTmp = $tmp . '/' . $zipSlug . '.zip';
+if (class_exists('ZipArchive')) {
+    $zip = new ZipArchive();
+    $zip->open($zipTmp, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    $zip->addFromString($zipSlug . '/style.css', "/*\nTheme Name: {$zipSlug}\nVersion: 2.0\n*/\n:root{--zip-test:1;}\n");
+    $zip->addFromString($zipSlug . '/theme.json', json_encode(['name' => $zipSlug, 'version' => '2.0']));
+    $zip->addFromString($zipSlug . '/templates/ozel.php', "<?php echo 'ZIP-TEMA-MARKER';\n");
+    $zip->close();
+    [$status, $body] = http_request('GET', $base . '/admin/temalar', null, $sessionCookie);
+    $zipToken = csrf_token($body);
+    [$status, $body, $c, $loc] = http_multipart($base . '/admin/temalar/ice-aktar', ['_token' => $zipToken, 'name' => ''], 'theme_zip', $zipSlug . '.zip', (string) file_get_contents($zipTmp), $sessionCookie);
+    check($status === 302 && str_contains((string) $loc, '/admin/temalar/duzenle?tema=' . $zipSlug), 'Tema zip dosyası yüklenir');
+    check(is_file($themesDir . '/' . $zipSlug . '/style.css') && is_file($themesDir . '/' . $zipSlug . '/theme.json') && is_file($themesDir . '/' . $zipSlug . '/templates/ozel.php') && !is_dir($themesDir . '/' . $zipSlug . '/' . $zipSlug), 'Zip içindeki tema klasörü doğru çıkarılır');
+    $zipTraversalSlug = 'kotu-zip-' . time();
+    $zipEvil = $tmp . '/' . $zipTraversalSlug . '.zip';
+    $badZip = new ZipArchive();
+    $badZip->open($zipEvil, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    $badZip->addFromString($zipTraversalSlug . '/style.css', '/*\nTheme Name: ' . $zipTraversalSlug . '\n*/\n');
+    $badZip->addFromString($zipTraversalSlug . '/../../evil.php', '<?php echo "evil";');
+    $badZip->close();
+    [$status, $body, $c, $loc] = http_multipart($base . '/admin/temalar/ice-aktar', ['_token' => $zipToken, 'name' => $zipTraversalSlug], 'theme_zip', 'kotu.zip', (string) file_get_contents($zipEvil), $sessionCookie);
+    check($status === 302 && !is_file($themesDir . '/' . $zipTraversalSlug . '/style.css') && !is_file($root . '/public/evil.php'), 'Zip içindeki path traversal reddedilir');
+    @unlink($zipEvil);
+    @unlink($zipTmp);
+} else {
+    check(true, 'Zip eklentisi yok; zip testleri atlandı');
+}
+
+[$status, $body] = http_request('GET', $base . '/admin/temalar', null, $sessionCookie);
+$dupToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/temalar/kopyala', http_build_query([
+    'source' => $themeSlug,
+    '_token' => $dupToken,
+]), $sessionCookie);
+$dupSlug = $themeSlug . '-kopya';
+check($status === 302 && is_dir($themesDir . '/' . $dupSlug) && is_file($themesDir . '/' . $dupSlug . '/style.css'), 'Klasör teması kopyalanır');
+http_request('POST', $base . '/admin/temalar/sil', http_build_query(['slug' => $themeSlug, '_token' => $dupToken]), $sessionCookie);
+check(is_dir($themeDir), 'Etkin tema silinmez');
+http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => 'default', '_token' => $dupToken]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && !str_contains($body, 'TEMA-LAYOUT-MARKER'), 'Varsayılan temaya dönünce çekirdek şablonlar kullanılır');
+foreach ([$themeSlug, $dupSlug, $zipSlug] as $cleanupSlug) {
+    http_request('POST', $base . '/admin/temalar/sil', http_build_query(['slug' => $cleanupSlug, '_token' => $dupToken]), $sessionCookie);
+    $rmrf($themesDir . '/' . $cleanupSlug);
+    $rmrf($root . '/storage/theme-history/' . $cleanupSlug);
+}
+check(!is_dir($themeDir) && !is_dir($themesDir . '/' . $dupSlug), 'Test temaları silinir');
+
 // ---- Webhook kuyruğu ve yeniden deneme testi ----
 // Ayrı bir alıcı sunucu kullanılır; tek iş parçacıklı yerleşik sunucu kendine istek atarken kilitlenir.
 $hookDir = $tmp . '/hooks';

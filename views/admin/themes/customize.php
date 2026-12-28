@@ -4,6 +4,7 @@ $g = static fn (string $key, string $default = ''): string => (string) setting($
 ?>
 <div class="panel">
     <h2 class="panel-title">Tema Özelleştir</h2>
+    <p class="hint">Bu ayarlar etkin temanın üzerine CSS değişkenleri olarak eklenir. Etkin tema hangisi olursa olsun geçerlidir.</p>
     <form method="post" action="<?= e(url('/admin/tema-ozellestir')) ?>" class="form-stack">
         <?= csrf_field() ?>
         <div class="field-row">
@@ -48,6 +49,11 @@ $g = static fn (string $key, string $default = ''): string => (string) setting($
                 <label class="field-label" for="theme_radius">Köşe yuvarlaklığı (px)</label>
                 <input id="theme_radius" type="number" name="theme_radius" min="0" max="30" value="<?= e($g('theme_radius', '14')) ?>">
             </div>
+        </div>
+        <div class="field">
+            <label class="field-label" for="theme_custom_css">Ek CSS</label>
+            <textarea id="theme_custom_css" name="theme_custom_css" rows="10" class="code-area" spellcheck="false" placeholder="/* Bu alandaki CSS tüm sayfalara eklenir. Örn: .site-header { ... } */"><?= e($g('theme_custom_css', '')) ?></textarea>
+            <p class="hint">En fazla 20 KB. Tema dosyalarına dokunmadan renk, boşluk veya yazı tipi gibi küçük tasarım değişikliklerini buraya yazabilirsiniz. <code>&lt;/style</code> ifadesi kabul edilmez.</p>
         </div>
         <div class="form-buttons">
             <button type="submit" class="btn btn-primary">Kaydet</button>

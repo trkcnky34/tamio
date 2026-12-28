@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Security;
+use App\Models\Category;
+use App\Models\Post;
+
+/** @var string $content */
+/** @var array<string, mixed> $seo */
+
+$siteTitle = setting('site_title', 'Tamio');
+$tagline = setting('tagline', '');
+$showSidebar = $showSidebar ?? true;
+$navPages = Post::publishedPages();
+$navCategories = Category::all();
+$sidebarCategories = $navCategories;
+$sidebarLatest = Post::latest(5);
+$flashes = flash();
+$canonical = (string) ($seo['canonical'] ?? url('/'));
+$ogImage = (string) ($seo['image'] ?? '');
+$nonce = Security::nonce();
+$currentPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$basePrefix = base_path();
+if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
+    $currentPath = substr($currentPath, strlen($basePrefix));
+}
+?>
+<!DOCTYPE html>
+<html lang="<?= e(setting('language', 'tr')) ?>">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= e($seo['title'] ?? $siteTitle) ?></title>
+    <meta name="description" content="<?= e($seo['description'] ?? '') ?>">
+    <meta name="robots" content="<?= e($seo['robots'] ?? 'index,follow') ?>">
+    <link rel="canonical" href="<?= e($canonical) ?>">
+    <?php if (!empty($seo['prev'])): ?><link rel="prev" href="<?= e($seo['prev']) ?>"><?php endif; ?>
+    <?php if (!empty($seo['next'])): ?><link rel="next" href="<?= e($seo['next']) ?>"><?php endif; ?>
+    <?php if (!empty($seo['markdown'])): ?><link rel="alternate" type="text/markdown" href="<?= e($seo['markdown']) ?>" title="Markdown sürümü"><?php endif; ?>
+    <link rel="alternate" type="application/rss+xml" title="<?= e($siteTitle) ?> RSS" href="<?= e(url('/feed.xml')) ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('favicon.svg')) ?>">
+
+    <meta property="og:site_name" content="<?= e($siteTitle) ?>">
+    <meta property="og:locale" content="tr_TR">
+    <meta property="og:type" content="<?= e($seo['type'] ?? 'website') ?>">
+    <meta property="og:title" content="<?= e($seo['title'] ?? $siteTitle) ?>">
+    <meta property="og:description" content="<?= e($seo['description'] ?? '') ?>">
+    <meta property="og:url" content="<?= e($canonical) ?>">
+    <?php if ($ogImage !== ''): ?><meta property="og:image" content="<?= e($ogImage) ?>"><?php endif; ?>
+    <?php if (!empty($seo['published'])): ?><meta property="article:published_time" content="<?= e($seo['published']) ?>"><?php endif; ?>
+    <?php if (!empty($seo['modified'])): ?><meta property="article:modified_time" content="<?= e($seo['modified']) ?>"><?php endif; ?>
+    <meta name="twitter:card" content="<?= $ogImage !== '' ? 'summary_large_image' : 'summary' ?>">
+    <meta name="twitter:title" content="<?= e($seo['title'] ?? $siteTitle) ?>">
+    <meta name="twitter:description" content="<?= e($seo['description'] ?? '') ?>">
+    <?php if ($ogImage !== ''): ?><meta name="twitter:image" content="<?= e($ogImage) ?>"><?php endif; ?>
+
+    <?php if (setting('google_site_verification') !== ''): ?>
+        <meta name="google-site-verification" content="<?= e(setting('google_site_verification')) ?>">
+    <?php endif; ?>
+    <?php if (setting('bing_site_verification') !== ''): ?>
+        <meta name="msvalidate.01" content="<?= e(setting('bing_site_verification')) ?>">
+    <?php endif; ?>
+
+    <?php foreach (($seo['jsonld'] ?? []) as $schema): ?>
+        <script type="application/ld+json" nonce="<?= e($nonce) ?>"><?= json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <?php endforeach; ?>
+
+    <?php if (adsense_active()): ?>
+        <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= e(\App\Models\AdSlot::publisherId()) ?>" crossorigin="anonymous" nonce="<?= e($nonce) ?>"></script>
+    <?php endif; ?>
+
+    <link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
+    <?php theme_head(); ?>
+</head>
+<body class="tpl-dergi">
+<a class="skip-link" href="#icerik">İçeriğe geç</a>
+
+<div class="mag-topline">
+    <div class="container mag-topline-inner">
+        <span><?= e(format_date(date('Y-m-d'))) ?></span>
+        <span class="mag-topline-mid"><?= e($tagline !== '' ? $tagline : 'Bağımsız yayın') ?></span>
+        <a href="<?= e(url('/ara')) ?>">Ara</a>
+    </div>
+</div>
+
+<header class="site-header">
+    <div class="container header-inner">
+        <a class="brand" href="<?= e(url('/')) ?>">
+            <span class="brand-mark" aria-hidden="true"><?= e(mb_substr($siteTitle, 0, 1, 'UTF-8')) ?></span>
+            <span class="brand-text">
+                <strong><?= e($siteTitle) ?></strong>
+                <?php if ($tagline !== ''): ?><small><?= e($tagline) ?></small><?php endif; ?>
+            </span>
+        </a>
+        <nav class="site-nav" aria-label="Ana menü">
+            <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
+            <?php foreach ($navPages as $navPage): ?>
+                <a href="<?= e(url('/' . $navPage['slug'])) ?>"><?= e($navPage['title']) ?></a>
+            <?php endforeach; ?>
+        </nav>
+        <form class="header-search" action="<?= e(url('/ara')) ?>" method="get" role="search">
+            <label class="sr-only" for="site-search">Sitede ara</label>
+            <input id="site-search" type="search" name="q" maxlength="100" placeholder="Ara…" value="<?= e(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>">
+            <button type="submit">Ara</button>
+        </form>
+        <button type="button" class="reading-list-trigger" id="reading-list-trigger" aria-haspopup="dialog" aria-expanded="false">
+            <span>Okuma listesi</span>
+            <span class="reading-list-count" id="reading-list-count" hidden></span>
+        </button>
+    </div>
+</header>
+
+<?php $headerAd = ad_slot('header'); ?>
+<?php if ($headerAd !== ''): ?><div class="container container-ad"><?= $headerAd ?></div><?php endif; ?>
+<?php $footerAd = ad_slot('footer'); ?>
+
+<main id="icerik" class="site-main">
+    <div class="container">
+        <?php foreach ($flashes as $item): ?>
+            <div class="alert alert-<?= e($item['type']) ?>" role="status"><?= e($item['message']) ?></div>
+        <?php endforeach; ?>
+        <?= $content ?>
+    </div>
+</main>
+
+<footer class="site-footer">
+    <div class="container footer-inner">
+        <div class="footer-about">
+            <strong><?= e($siteTitle) ?></strong>
+            <p><?= e(setting('footer_text', setting('site_description', $tagline))) ?></p>
+        </div>
+        <nav class="footer-nav" aria-label="Alt menü">
+            <?php foreach ($navPages as $navPage): ?>
+                <a href="<?= e(url('/' . $navPage['slug'])) ?>"><?= e($navPage['title']) ?></a>
+            <?php endforeach; ?>
+            <a href="<?= e(url('/ara')) ?>">Arama</a>
+        </nav>
+        <div class="footer-meta">
+            <div class="footer-links">
+                <a href="<?= e(url('/feed.xml')) ?>">RSS</a>
+                <a href="<?= e(url('/sitemap.xml')) ?>">Site haritası</a>
+                <a href="<?= e(url('/llms.txt')) ?>">llms.txt</a>
+            </div>
+            <p>&copy; <?= date('Y') ?> <?= e($siteTitle) ?></p>
+        </div>
+    </div>
+</footer>
+
+<?php if ($footerAd !== ''): ?><div class="container container-ad"><?= $footerAd ?></div><?php endif; ?>
+
+<div class="reading-list-backdrop" id="reading-list-backdrop" hidden></div>
+<aside class="reading-list-drawer" id="reading-list-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="reading-list-title">
+    <div class="reading-list-head">
+        <strong id="reading-list-title">Okuma listesi</strong>
+        <button type="button" class="reading-list-close" id="reading-list-close" aria-label="Kapat">×</button>
+    </div>
+    <div class="reading-list-body" id="reading-list-body"></div>
+</aside>
+
+<script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
+<?php App\Core\Plugin::doAction('footer'); ?>
+</body>
+</html>

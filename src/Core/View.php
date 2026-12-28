@@ -14,13 +14,18 @@ final class View
 
     public static function partial(string $template, array $data = []): string
     {
-        $file = ROOT_PATH . '/views/' . $template . '.php';
-        if (!is_file($file)) {
+        // Etkin klasör teması aynı adlı bir şablon sunuyorsa o kullanılır; yoksa çekirdek görünüm.
+        // Not: Yerel değişken adı $viewFile olmalı; $file adı görünüm verisindeki $file değerini gölgeler.
+        $viewFile = Theme::templatePath($template);
+        if ($viewFile === null) {
+            $viewFile = ROOT_PATH . '/views/' . $template . '.php';
+        }
+        if (!is_file($viewFile)) {
             throw new \RuntimeException('Görünüm bulunamadı: ' . $template);
         }
         extract($data, EXTR_SKIP);
         ob_start();
-        require $file;
+        require $viewFile;
         return (string) ob_get_clean();
     }
 }

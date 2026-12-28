@@ -561,3 +561,9 @@ dialog.dialog { animation: dialog-in .18s cubic-bezier(0.2, 0.7, 0.3, 1); }
     .dashboard-table { min-width: 590px; }
     .dashboard-table th,.dashboard-table td { padding-right: 7px; padding-left: 7px; }
 }
+
+/* Tema dosya düzenleyici */
+.theme-file-list, .theme-history-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.theme-file-list li, .theme-history-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .9rem; }
+.theme-file-list a { word-break: break-all; }
+.theme-history-list form { margin-left: auto; }

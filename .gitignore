@@ -1,6 +1,7 @@
 storage/database.sqlite
 storage/backups/
 storage/cache/
+storage/theme-history/
 storage/php-error.log
 storage/preview.key
 public/uploads/
