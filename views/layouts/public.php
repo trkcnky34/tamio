@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Security;
 use App\Models\Category;
+use App\Models\Menu;
 use App\Models\Post;
 
 /** @var string $content */
@@ -13,6 +14,12 @@ $siteTitle = setting('site_title', 'Tamio');
 $tagline = setting('tagline', '');
 $showSidebar = $showSidebar ?? true;
 $navPages = Post::publishedPages();
+$navItems = Menu::items('primary');
+if ($navItems === []) {
+    foreach ($navPages as $navPage) {
+        $navItems[] = ['label' => $navPage['title'], 'url' => '/' . $navPage['slug']];
+    }
+}
 $navCategories = Category::all();
 $sidebarCategories = $navCategories;
 $sidebarLatest = Post::latest(5);
@@ -89,8 +96,8 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         </a>
         <nav class="site-nav" aria-label="Ana menü">
             <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
-            <?php foreach ($navPages as $navPage): ?>
-                <a href="<?= e(url('/' . $navPage['slug'])) ?>"><?= e($navPage['title']) ?></a>
+            <?php foreach ($navItems as $navItem): ?>
+                <a href="<?= e(url((string) $navItem['url'])) ?>"><?= e((string) $navItem['label']) ?></a>
             <?php endforeach; ?>
         </nav>
         <form class="header-search" action="<?= e(url('/ara')) ?>" method="get" role="search">

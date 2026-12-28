@@ -30,14 +30,24 @@ final class Security
         'strong' => [], 'b' => [], 'em' => [], 'i' => [],
         'a' => ['href', 'title'],
         'img' => ['src', 'alt', 'width', 'height', 'loading'],
+        'iframe' => ['src', 'title', 'width', 'height', 'loading', 'allow', 'allowfullscreen', 'frameborder'],
         'figure' => [], 'figcaption' => [],
         'table' => [], 'thead' => [], 'tbody' => [], 'tr' => [],
         'th' => [], 'td' => [], 'sup' => [], 'sub' => [],
     ];
 
+    /** İzin verilen video/sosyal medya gömme alan adları. */
+    private const ALLOWED_EMBED_HOSTS = [
+        'www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com',
+        'player.vimeo.com', 'vimeo.com',
+        'www.dailymotion.com',
+        'platform.twitter.com', 'twitter.com',
+        'www.instagram.com',
+    ];
+
     /** İçeriğiyle birlikte tamamen kaldırılacak etiketler. */
     private const DROP_TAGS = [
-        'script', 'style', 'iframe', 'object', 'embed', 'form', 'input',
+        'script', 'style', 'object', 'embed', 'form', 'input',
         'button', 'textarea', 'select', 'link', 'meta', 'base', 'svg', 'math',
         'template', 'noscript',
     ];
@@ -198,6 +208,15 @@ final class Security
         }
         if ($name === 'width' || $name === 'height') {
             return $value === '' || ctype_digit($value);
+        }
+        if ($tag === 'iframe' && $name === 'src') {
+            $parts = parse_url($value);
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            return $host !== '' && in_array($host, self::ALLOWED_EMBED_HOSTS, true)
+                && self::isSafeUrl($value, ['https'], false);
+        }
+        if ($tag === 'iframe' && in_array($name, ['title', 'allow', 'allowfullscreen', 'frameborder', 'loading'], true)) {
+            return true;
         }
         if (in_array($name, ['alt', 'title'], true)) {
             return true;

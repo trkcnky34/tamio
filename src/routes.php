@@ -74,6 +74,8 @@ $router->post('/admin/yorumlar', [App\Controllers\CommentController::class, 'adm
 $router->get('/admin/medya', [App\Controllers\MediaAdminController::class, 'index']);
 $router->post('/admin/medya/yukle', [App\Controllers\MediaAdminController::class, 'upload']);
 $router->post('/admin/medya/yukle/json', [App\Controllers\MediaAdminController::class, 'uploadJson']);
+$router->post('/admin/medya/toplu-yukle', [App\Controllers\MediaAdminController::class, 'uploadBulk']);
+$router->post('/admin/medya/kaynak', [App\Controllers\MediaAdminController::class, 'setSource']);
 $router->get('/admin/medya/liste/json', [App\Controllers\MediaAdminController::class, 'listJson']);
 $router->post('/admin/medya/sil', [App\Controllers\MediaAdminController::class, 'delete']);
 $router->post('/admin/medya/degistir', [App\Controllers\MediaAdminController::class, 'replace']);
@@ -131,6 +133,9 @@ $router->post('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 
 
 // Ayarlar
 $router->get('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'index']);
+$router->get('/admin/menuler', [App\Controllers\MenuAdminController::class, 'index']);
+$router->post('/admin/menuler', [App\Controllers\MenuAdminController::class, 'store']);
+$router->post('/admin/menuler/{id}/sil', [App\Controllers\MenuAdminController::class, 'delete']);
 $router->get('/admin/icerik', [App\Controllers\ContentAdminController::class, 'index']);
 $router->get('/admin/icerik/disari-aktar', [App\Controllers\ContentAdminController::class, 'export']);
 $router->post('/admin/icerik/ice-aktar', [App\Controllers\ContentAdminController::class, 'import']);

@@ -37,6 +37,8 @@ final class Media
         $info = @getimagesize($tmpName);
         $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
         $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+        $outputMime = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'image/webp' : $mime;
+        $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
         if (!isset($allowed[$mime])) {
             return [null, 'Desteklenmeyen görsel türü. JPEG, PNG, WebP veya GIF kullanın.'];
         }
@@ -59,10 +61,10 @@ final class Media
             return [null, 'Yükleme klasörü oluşturulamadı.'];
         }
 
-        $name = bin2hex(random_bytes(8)) . '.' . $allowed[$mime];
+        $name = bin2hex(random_bytes(8)) . '.' . $outputExt;
         $destination = $dir . '/' . $name;
 
-        $saved = match ($mime) {
+        $saved = match ($outputMime) {
             'image/jpeg' => imagejpeg($image, $destination, 85),
             'image/png' => imagepng($image, $destination, 6),
             'image/webp' => imagewebp($image, $destination, 85),
@@ -88,9 +90,9 @@ final class Media
                 continue;
             }
             imagecopyresampled($thumb, $image, 0, 0, 0, 0, $vw, $vh, $width, $height);
-            $vname = pathinfo($name, PATHINFO_FILENAME) . '-' . $vw . 'w.' . $allowed[$mime];
+            $vname = pathinfo($name, PATHINFO_FILENAME) . '-' . $vw . 'w.' . $outputExt;
             $vdest = $dir . '/' . $vname;
-            $vsaved = match ($mime) {
+            $vsaved = match ($outputMime) {
                 'image/jpeg' => imagejpeg($thumb, $vdest, 82),
                 'image/png' => imagepng($thumb, $vdest, 6),
                 'image/webp' => imagewebp($thumb, $vdest, 82),
@@ -135,18 +137,21 @@ final class Media
             }
             $usedBy = self::usedBy($path);
             $alt = '';
+            $source = '';
             try {
-                $stmt = Database::pdo()->prepare('SELECT alt_text FROM media_meta WHERE path = :p');
+                $stmt = Database::pdo()->prepare('SELECT alt_text, source FROM media_meta WHERE path = :p');
                 $stmt->execute([':p' => $path]);
                 $row = $stmt->fetch();
                 if (is_array($row)) {
                     $alt = (string) ($row['alt_text'] ?? '');
+                    $source = (string) ($row['source'] ?? '');
                 }
             } catch (\Throwable $e) {
             }
             $items[] = [
                 'path' => $path,
                 'alt' => $alt,
+                'source' => $source,
                 'fullPath' => $full,
                 'name' => basename($path),
                 'size' => (int) $file->getSize(),
@@ -365,6 +370,44 @@ final class Media
     {
         $stmt = Database::pdo()->prepare('INSERT INTO media_meta (path, alt_text) VALUES (:p, :a) ON CONFLICT(path) DO UPDATE SET alt_text = :a');
         $stmt->execute([':p' => $path, ':a' => $alt]);
+    }
+
+    public static function setSource(string $path, string $source): void
+    {
+        $stmt = Database::pdo()->prepare('INSERT INTO media_meta (path, source) VALUES (:p, :s) ON CONFLICT(path) DO UPDATE SET source = :s');
+        $stmt->execute([':p' => $path, ':s' => $source]);
+    }
+
+    /** @return array{0:list<string>,1:list<string>} */
+    public static function handleUploads(): array
+    {
+        $paths = [];
+        $errors = [];
+        $files = $_FILES['files'] ?? null;
+        if (!is_array($files)) {
+            return [$paths, $errors];
+        }
+        $count = count($files['name'] ?? []);
+        for ($i = 0; $i < $count; $i++) {
+            if (($files['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $_FILES['featured_image'] = [
+                'name' => $files['name'][$i] ?? '',
+                'type' => $files['type'][$i] ?? '',
+                'tmp_name' => $files['tmp_name'][$i] ?? '',
+                'error' => $files['error'][$i] ?? UPLOAD_ERR_OK,
+                'size' => $files['size'][$i] ?? 0,
+            ];
+            [$path, $error] = self::handleUpload();
+            if ($error !== null) {
+                $errors[] = $error;
+            } elseif ($path !== null) {
+                $paths[] = $path;
+            }
+        }
+        unset($_FILES['featured_image']);
+        return [$paths, $errors];
     }
 
     public static function addToPost(int $postId, string $path, string $mode): ?string

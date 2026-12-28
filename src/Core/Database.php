@@ -88,6 +88,17 @@ final class Database
             // posts tablosu henüz yok; şema oluşturacak.
         }
 
+        // media_meta source sütunu göçü.
+        try {
+            $mediaCols = self::$pdo->query('PRAGMA table_info(media_meta)')->fetchAll();
+            $mediaNames = array_map(static fn (array $r): string => (string) $r['name'], $mediaCols);
+            if ($mediaCols !== [] && !in_array('source', $mediaNames, true)) {
+                self::$pdo->exec("ALTER TABLE media_meta ADD COLUMN source TEXT NOT NULL DEFAULT ''");
+            }
+        } catch (\Throwable $e) {
+            // table may not exist yet
+        }
+
         // Eski posts tablosunda 'pending' durumu CHECK kısıtı yoksa tabloyu güvenli şekilde yeniden oluştur.
         try {
             $postsExists = (int) self::$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'posts'")->fetchColumn();

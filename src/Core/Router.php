@@ -65,6 +65,9 @@ final class Router
             [$class, $action] = $route['handler'];
             $controller = new $class();
             $controller->$action(...array_values($params));
+            if ($method === 'POST' && str_starts_with($path, '/admin/')) {
+                \App\Core\AuditLog::record('admin.post', 'route', null, $method . ' ' . $path);
+            }
             return;
         }
 

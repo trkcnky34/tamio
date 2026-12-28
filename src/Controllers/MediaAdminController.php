@@ -29,6 +29,31 @@ final class MediaAdminController extends AdminController
         ]);
     }
 
+    public function uploadBulk(): void
+    {
+        verify_csrf();
+        [$paths, $errors] = Media::handleUploads();
+        if ($errors !== []) {
+            flash('error', implode(' ', $errors));
+        }
+        if ($paths !== []) {
+            flash('success', count($paths) . ' görsel yüklendi.');
+        }
+        redirect('/admin/medya');
+    }
+
+    public function setSource(): void
+    {
+        verify_csrf();
+        $path = trim((string) ($_POST['path'] ?? ''));
+        $source = trim((string) ($_POST['source'] ?? ''));
+        if ($path !== '') {
+            Media::setSource($path, $source);
+            flash('success', 'Görsel kaynağı güncellendi.');
+        }
+        redirect('/admin/medya');
+    }
+
     public function upload(): void
     {
         verify_csrf();

@@ -220,7 +220,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 
 CREATE TABLE IF NOT EXISTS media_meta (
     path TEXT PRIMARY KEY,
-    alt_text TEXT NOT NULL DEFAULT ''
+    alt_text TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS link_checks (
@@ -238,3 +239,16 @@ CREATE INDEX IF NOT EXISTS idx_posts_author ON posts(author_id);
 CREATE INDEX IF NOT EXISTS idx_comments_post_status ON comments(post_id, status);
 CREATE INDEX IF NOT EXISTS idx_page_views_post ON page_views(post_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
+
+CREATE TABLE IF NOT EXISTS menu_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    menu TEXT NOT NULL DEFAULT 'primary',
+    label TEXT NOT NULL,
+    url TEXT NOT NULL,
+    parent_id INTEGER REFERENCES menu_items(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_menu_items_menu ON menu_items(menu, sort_order);
+
+-- media_meta source column is added by migration for existing databases.

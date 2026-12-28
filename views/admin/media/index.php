@@ -19,6 +19,18 @@ declare(strict_types=1);
 </div>
 
 <div class="panel">
+    <h2 class="panel-title">Toplu görsel yükle</h2>
+    <form method="post" action="<?= e(url('/admin/medya/toplu-yukle')) ?>" enctype="multipart/form-data" class="inline-form">
+        <?= csrf_field() ?>
+        <div class="field field-grow">
+            <label for="media-files">Görseller</label>
+            <input id="media-files" type="file" name="files[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
+        </div>
+        <button type="submit" class="btn btn-primary">Yükle</button>
+    </form>
+</div>
+
+<div class="panel">
     <h2 class="panel-title">Medya kütüphanesi</h2>
     <?php if ($items === []): ?>
         <p class="muted">Henüz görsel yok. Yukarıdan yükleyin.</p>
@@ -62,6 +74,12 @@ declare(strict_types=1);
                         <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
                         <input type="text" name="alt" value="<?= e((string) ($item['alt'] ?? '')) ?>" placeholder="Alt metin">
                         <button type="submit" class="btn btn-primary btn-sm">Kaydet</button>
+                    </form>
+                    <form method="post" action="<?= e(url('/admin/medya/kaynak')) ?>" class="media-source-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
+                        <input type="text" name="source" value="<?= e((string) ($item['source'] ?? '')) ?>" placeholder="Görsel kaynağı">
+                        <button type="submit" class="btn btn-primary btn-sm">Kaynak</button>
                     </form>
                     <form method="post" action="<?= e(url('/admin/medya/degistir')) ?>" enctype="multipart/form-data" class="media-replace-form">
                         <?= csrf_field() ?>

@@ -71,6 +71,7 @@ $navLink = static function (string $label, string $path, string $icon) use ($isA
             <?php $navLink('Medya erişilebilirliği', '/admin/saglik/medya', '◉'); ?>
 
             <span class="nav-group-label">Site ve sistem</span>
+            <?php $navLink('Menüler', '/admin/menuler', '☰'); ?>
             <?php $navLink('Temalar', '/admin/temalar', '▦'); ?>
             <?php $navLink('Tema özelleştir', '/admin/tema-ozellestir', '✎'); ?>
             <?php $navLink('Reklam alanları', '/admin/reklamlar', '▱'); ?>

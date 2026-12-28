@@ -36,6 +36,20 @@ $statCards = [
     <?php endforeach; ?>
 </section>
 
+<section class="panel dashboard-alerts">
+    <h2>Uyarılar ve bekleyenler</h2>
+    <ul>
+        <li>Zamanlanmış yazı: <?= (int) ($scheduledCount ?? 0) ?></li>
+        <li>Onay bekleyen yorum: <?= (int) ($pendingComments ?? 0) ?></li>
+        <?php foreach (($warnings ?? []) as $warning): ?>
+            <li><?= e($warning) ?></li>
+        <?php endforeach; ?>
+        <?php if (($scheduledCount ?? 0) === 0 && ($pendingComments ?? 0) === 0 && empty($warnings)): ?>
+            <li>Şu an uyarı yok.</li>
+        <?php endif; ?>
+    </ul>
+</section>
+
 <div class="dashboard-columns">
     <section class="panel dashboard-recent">
         <div class="panel-head dashboard-panel-head">
