@@ -97,7 +97,7 @@ final class Post
         $order = $status === 'trash' ? 'p.deleted_at' : ($status === 'published' ? 'COALESCE(p.published_at, p.created_at)' : 'p.updated_at');
         if (isset($params[':match']) && $params[':match'] !== '') {
             // Arama sonuçlarını FTS5 bm25 sıralamasına göre önceliklendir.
-            $order = '(SELECT bm25(posts_fts) FROM posts_fts WHERE posts_fts MATCH :match AND rowid = p.id) ASC, ' . $order;
+            $order = 'COALESCE((SELECT bm25(posts_fts) FROM posts_fts WHERE posts_fts MATCH :match AND rowid = p.id), 999999) ASC, ' . $order;
         }
         $offset = max(0, ($page - 1) * $perPage);
 
