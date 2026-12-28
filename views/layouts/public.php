@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Security;
 use App\Models\Category;
 use App\Models\Menu;
+use App\Models\PageView;
 use App\Models\Post;
 
 /** @var string $content */
@@ -23,6 +24,7 @@ if ($navItems === []) {
 $navCategories = Category::all();
 $sidebarCategories = $navCategories;
 $sidebarLatest = Post::latest(5);
+$sidebarPopular = PageView::summary(5)['topPosts'];
 $flashes = flash();
 $canonical = (string) ($seo['canonical'] ?? url('/'));
 $ogImage = (string) ($seo['image'] ?? '');
@@ -138,6 +140,20 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
                     </ul>
                 </section>
                 <section class="widget">
+                    <h2 class="widget-title">Popüler Yazılar</h2>
+                    <ul class="widget-list widget-posts">
+                        <?php foreach ($sidebarPopular as $popular): ?>
+                            <li>
+                                <a href="<?= e(url('/' . $popular['slug'])) ?>"><?= e($popular['title']) ?></a>
+                                <span class="count"><?= (int) $popular['views'] ?> görüntülenme</span>
+                            </li>
+                        <?php endforeach; ?>
+                        <?php if ($sidebarPopular === []): ?>
+                            <li class="muted">Henüz veri yok.</li>
+                        <?php endif; ?>
+                    </ul>
+                </section>
+                <section class="widget">
                     <h2 class="widget-title">Son Yazılar</h2>
                     <ul class="widget-list widget-posts">
                         <?php foreach ($sidebarLatest as $latest): ?>
@@ -179,6 +195,7 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
                 <a href="<?= e(url('/feed.xml')) ?>">RSS</a>
                 <a href="<?= e(url('/sitemap.xml')) ?>">Site haritası</a>
                 <a href="<?= e(url('/llms.txt')) ?>">llms.txt</a>
+            <a href="<?= e(url('/kvkk')) ?>">KVKK</a>
             </div>
             <p>&copy; <?= date('Y') ?> <?= e($siteTitle) ?></p>
         </div>
@@ -197,6 +214,10 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <div class="reading-list-body" id="reading-list-body"></div>
 </aside>
 
+<div id="cookie-banner" class="cookie-banner" hidden>Bu site temel çerezler kullanır. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın. <button type="button" id="cookie-accept">Kabul et</button></div>
+<script nonce="<?= e($nonce) ?>">
+(function(){try{if(localStorage.getItem('cookie_consent'))return;var b=document.getElementById('cookie-banner');if(b)b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){localStorage.setItem('cookie_consent','1');if(b)b.hidden=true;});}catch(e){}})();
+</script>
 <script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
 <?php App\Core\Plugin::doAction('footer'); ?>
 </body>

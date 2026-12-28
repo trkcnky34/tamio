@@ -443,6 +443,14 @@ final class SiteController
         ]);
     }
 
+    public function kvkk(): void
+    {
+        view('site/kvkk', [
+            'seo' => ['title' => 'KVKK Aydınlatma Metni'],
+            'showSidebar' => false,
+        ]);
+    }
+
     private function cachedView(string $template, array $data, string $layout = 'layouts/public'): void
     {
         // Post pages embed a session-bound CSRF token in the public comment form.

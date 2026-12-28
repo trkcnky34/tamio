@@ -240,6 +240,16 @@ CREATE INDEX IF NOT EXISTS idx_comments_post_status ON comments(post_id, status)
 CREATE INDEX IF NOT EXISTS idx_page_views_post ON page_views(post_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
 
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL,
+    ip TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS menu_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     menu TEXT NOT NULL DEFAULT 'primary',

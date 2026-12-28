@@ -11,6 +11,9 @@ $router->get('/kategori/{slug}', [App\Controllers\SiteController::class, 'catego
 $router->get('/etiket/{slug}', [App\Controllers\SiteController::class, 'tag']);
 $router->get('/kategori/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'category']);
 $router->get('/ara', [App\Controllers\SiteController::class, 'search']);
+$router->get('/iletisim', [App\Controllers\ContactController::class, 'show']);
+$router->post('/iletisim', [App\Controllers\ContactController::class, 'submit']);
+$router->get('/kvkk', [App\Controllers\SiteController::class, 'kvkk']);
 $router->get('/onizleme/{id}/{token}', [App\Controllers\SiteController::class, 'previewDraft']);
 $router->get('/feed.xml', [App\Controllers\SiteController::class, 'feed']);
 $router->get('/sitemap.xml', [App\Controllers\SiteController::class, 'sitemap']);
