@@ -8,6 +8,8 @@ declare(strict_types=1);
 /** @var int $page */
 /** @var int $perPage */
 /** @var string|null $status */
+/** @var int|null $categoryId */
+/** @var string|null $categoryName */
 $posts = $posts ?? [];
 $status = $status ?? null;
 $page = $page ?? 1;
@@ -17,6 +19,9 @@ $total = $total ?? 0;
 $basePath = $type === 'page' ? '/admin/pages' : '/admin/posts';
 $totalPages = max(1, (int) ceil($total / $perPage));
 $labelSingular = $type === 'page' ? 'Sayfa' : 'Yazı';
+$categoryId = $categoryId ?? null;
+$categoryQuery = $categoryId !== null ? '?category_id=' . $categoryId : '';
+$categorySuffix = $categoryId !== null ? '&category_id=' . $categoryId : '';
 ?>
 <div class="page-actions">
     <div class="tabs">
@@ -28,11 +33,11 @@ $labelSingular = $type === 'page' ? 'Sayfa' : 'Yazı';
 
 <div class="page-actions" style="margin-bottom:12px;">
     <div class="tabs">
-        <a class="tab<?= $status === null ? ' active' : '' ?>" href="<?= e(url($basePath)) ?>">Tümü</a>
-        <a class="tab<?= $status === 'published' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=published')) ?>">Yayında</a>
-        <a class="tab<?= $status === 'draft' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=draft')) ?>">Taslak</a>
-        <a class="tab<?= $status === 'scheduled' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=scheduled')) ?>">Zamanlanmış</a>
-        <a class="tab<?= $status === 'trash' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=trash')) ?>">Çöp</a>
+        <a class="tab<?= $status === null ? ' active' : '' ?>" href="<?= e(url($basePath . $categoryQuery)) ?>">Tümü</a>
+        <a class="tab<?= $status === 'published' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=published' . $categorySuffix)) ?>">Yayında</a>
+        <a class="tab<?= $status === 'draft' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=draft' . $categorySuffix)) ?>">Taslak</a>
+        <a class="tab<?= $status === 'scheduled' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=scheduled' . $categorySuffix)) ?>">Zamanlanmış</a>
+        <a class="tab<?= $status === 'trash' ? ' active' : '' ?>" href="<?= e(url($basePath . '?durum=trash' . $categorySuffix)) ?>">Çöp</a>
     </div>
 </div>
 
@@ -103,7 +108,7 @@ $labelSingular = $type === 'page' ? 'Sayfa' : 'Yazı';
         </div>
         <?php if ($totalPages > 1): ?>
             <nav class="pagination" aria-label="Sayfalar">
-                <?php $qs = $status !== null ? '&durum=' . urlencode($status) : ''; ?>
+                <?php $qs = ($status !== null ? '&durum=' . urlencode($status) : '') . $categorySuffix; ?>
                 <?php if ($page > 1): ?><a class="page-link" href="<?= e(url($basePath . '?sayfa=' . ($page - 1) . $qs)) ?>">← Önceki</a><?php endif; ?>
                 <span class="page-info">Sayfa <?= $page ?> / <?= $totalPages ?></span>
                 <?php if ($page < $totalPages): ?><a class="page-link" href="<?= e(url($basePath . '?sayfa=' . ($page + 1) . $qs)) ?>">Sonraki →</a><?php endif; ?>

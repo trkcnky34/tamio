@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Models\Category;
 use App\Models\PageView;
 use App\Models\Post;
 
@@ -18,7 +17,6 @@ final class DashboardController extends AdminController
             'pageTitle' => 'Panel',
             'counts' => Post::counts(),
             'latest' => $latest,
-            'categoryCount' => count(Category::all()),
             'analytics' => PageView::summary(5),
         ]);
     }

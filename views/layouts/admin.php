@@ -21,6 +21,15 @@ $isActive = static function (string $prefix) use ($current): string {
     }
     return str_starts_with($current, $prefix) ? ' active' : '';
 };
+$navLink = static function (string $label, string $path, string $icon) use ($isActive): void {
+    printf(
+        '<a class="nav-item%s" href="%s"><span class="nav-icon" aria-hidden="true">%s</span><span>%s</span></a>',
+        $isActive($path),
+        e(url($path)),
+        $icon,
+        e($label)
+    );
+};
 ?>
 <!DOCTYPE html>
 <html lang="tr">
@@ -37,58 +46,66 @@ $isActive = static function (string $prefix) use ($current): string {
     <aside class="admin-sidebar">
         <a class="admin-brand" href="<?= e(url('/admin')) ?>">
             <span class="brand-mark" aria-hidden="true"><?= e(mb_substr(setting('site_title', 'Tamio'), 0, 1, 'UTF-8')) ?></span>
-            <span><?= e(setting('site_title', 'Tamio')) ?></span>
+            <span class="brand-copy"><strong><?= e(setting('site_title', 'Tamio')) ?></strong><small>Yayın masası</small></span>
         </a>
         <nav class="admin-nav" aria-label="Yönetim menüsü">
-            <span class="nav-group-label">Genel</span>
-            <a class="nav-item<?= $isActive('/admin') ?>" href="<?= e(url('/admin')) ?>">Panel</a>
-            <a class="nav-item<?= $isActive('/admin/ara') ?>" href="<?= e(url('/admin/ara')) ?>">Arama</a>
-            <span class="nav-group-label">İçerik</span>
-            <a class="nav-item<?= $isActive('/admin/posts') ?>" href="<?= e(url('/admin/posts')) ?>">Yazılar</a>
-            <a class="nav-item<?= $isActive('/admin/pages') ?>" href="<?= e(url('/admin/pages')) ?>">Sayfalar</a>
-            <a class="nav-item<?= $isActive('/admin/medya') ?>" href="<?= e(url('/admin/medya')) ?>">Medya</a>
-            <a class="nav-item<?= $isActive('/admin/yorumlar') ?>" href="<?= e(url('/admin/yorumlar')) ?>">Yorumlar</a>
-            <a class="nav-item<?= $isActive('/admin/kategoriler') ?>" href="<?= e(url('/admin/kategoriler')) ?>">Kategoriler</a>
-            <a class="nav-item<?= $isActive('/admin/bot') ?>" href="<?= e(url('/admin/bot')) ?>">İçerik Botu</a>
+            <span class="nav-group-label">Çalışma alanı</span>
+            <?php $navLink('Genel bakış', '/admin', '⌂'); ?>
+            <?php $navLink('İçerik ara', '/admin/ara', '⌕'); ?>
+
+            <span class="nav-group-label">Yayın</span>
+            <?php $navLink('Yazılar', '/admin/posts', '▤'); ?>
+            <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
+            <?php $navLink('Medya kütüphanesi', '/admin/medya', '▧'); ?>
+            <?php $navLink('Kategoriler', '/admin/kategoriler', '◇'); ?>
+            <?php $navLink('Yorumlar', '/admin/yorumlar', '◌'); ?>
+            <?php $navLink('İçerik botu', '/admin/bot', '✳'); ?>
             <?php if (Auth::hasRole('admin')): ?>
-                <a class="nav-item<?= $isActive('/admin/icerik') ?>" href="<?= e(url('/admin/icerik')) ?>">İçeri Aktar / Dışa Aktar</a>
+                <?php $navLink('İçe / dışa aktar', '/admin/icerik', '⇄'); ?>
             <?php endif; ?>
-            <span class="nav-group-label">Site</span>
-            <a class="nav-item<?= $isActive('/admin/temalar') ?>" href="<?= e(url('/admin/temalar')) ?>">Temalar</a>
-            <a class="nav-item<?= $isActive('/admin/tema-ozellestir') ?>" href="<?= e(url('/admin/tema-ozellestir')) ?>">Tema Özelleştir</a>
-            <a class="nav-item<?= $isActive('/admin/reklamlar') ?>" href="<?= e(url('/admin/reklamlar')) ?>">Reklam Alanları</a>
-            <a class="nav-item<?= $isActive('/admin/ayarlar') ?>" href="<?= e(url('/admin/ayarlar')) ?>">Ayarlar</a>
-      <a class="nav-item<?= $isActive('/admin/baglantilar') ?>" href="<?= e(url('/admin/baglantilar')) ?>">Bağlantı Denetimi</a>
-              <a class="nav-item<?= $isActive('/admin/saglik/icerik') ?>" href="<?= e(url('/admin/saglik/icerik')) ?>">İçerik Sağlığı</a>
-              <a class="nav-item<?= $isActive('/admin/saglik/medya') ?>" href="<?= e(url('/admin/saglik/medya')) ?>">Medya Erişilebilirliği</a>
-            <span class="nav-group-label">Sistem</span>
+
+            <span class="nav-group-label">Büyüme ve kalite</span>
+            <?php $navLink('SEO denetimi', '/admin/seo', '↗'); ?>
+            <?php $navLink('Bağlantı denetimi', '/admin/baglantilar', '↗'); ?>
+            <?php $navLink('İçerik sağlığı', '/admin/saglik/icerik', '✓'); ?>
+            <?php $navLink('Medya erişilebilirliği', '/admin/saglik/medya', '◉'); ?>
+
+            <span class="nav-group-label">Site ve sistem</span>
+            <?php $navLink('Temalar', '/admin/temalar', '▦'); ?>
+            <?php $navLink('Tema özelleştir', '/admin/tema-ozellestir', '✎'); ?>
+            <?php $navLink('Reklam alanları', '/admin/reklamlar', '▱'); ?>
+            <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙'); ?>
             <?php if (Auth::hasRole('admin')): ?>
-                <a class="nav-item<?= $isActive('/admin/kullanicilar') ?>" href="<?= e(url('/admin/kullanicilar')) ?>">Kullanıcılar</a>
-                <a class="nav-item<?= $isActive('/admin/denetim') ?>" href="<?= e(url('/admin/denetim')) ?>">Denetim Günlüğü</a>
-                <a class="nav-item<?= $isActive('/admin/yedekler') ?>" href="<?= e(url('/admin/yedekler')) ?>">Yedekler</a>
+                <?php $navLink('Kullanıcılar', '/admin/kullanicilar', '♙'); ?>
+                <?php $navLink('Denetim günlüğü', '/admin/denetim', '≡'); ?>
+                <?php $navLink('Yedekler', '/admin/yedekler', '⤓'); ?>
             <?php endif; ?>
-            <a class="nav-item<?= $isActive('/admin/eklentiler') ?>" href="<?= e(url('/admin/eklentiler')) ?>">Eklentiler</a>
-            <a class="nav-item<?= $isActive('/admin/hesap') ?>" href="<?= e(url('/admin/hesap')) ?>">Hesabım</a>
+            <?php $navLink('Eklentiler', '/admin/eklentiler', '⊞'); ?>
+            <?php $navLink('Hesabım', '/admin/hesap', '◉'); ?>
         </nav>
         <div class="admin-sidebar-footer">
-            <a href="<?= e(url('/')) ?>" target="_blank" rel="noopener">Siteyi görüntüle ↗</a>
+            <span class="user-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) ($user['username'] ?? 'Y'), 0, 1, 'UTF-8'), 'UTF-8')) ?></span>
+            <span class="user-copy"><strong><?= e((string) ($user['username'] ?? '')) ?></strong><small><?= Auth::hasRole('admin') ? 'Yönetici' : 'Editör' ?></small></span>
             <form action="<?= e(url('/admin/logout')) ?>" method="post">
                 <?= csrf_field() ?>
-                <button type="submit" class="btn-link">Çıkış yap</button>
+                <button type="submit" class="logout-button" aria-label="Çıkış yap" title="Çıkış yap">↪</button>
             </form>
-            <small><?= e((string) ($user['username'] ?? '')) ?></small>
         </div>
     </aside>
     <div class="admin-main">
         <header class="admin-topbar">
-            <h1><?= e($pageTitle) ?></h1>
+            <div class="topbar-context"><span class="topbar-eyebrow">Yönetim</span><h1><?= e($pageTitle) ?></h1></div>
+            <div class="topbar-actions">
+                <a class="topbar-site-link" href="<?= e(url('/')) ?>" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> Siteyi görüntüle</a>
+                <a class="btn btn-primary topbar-create" href="<?= e(url('/admin/posts/new')) ?>"><span aria-hidden="true">＋</span> Yeni yazı</a>
+            </div>
         </header>
-        <div class="admin-content">
+        <main class="admin-content">
             <?php foreach ($flashes as $item): ?>
                 <div class="alert alert-<?= e($item['type']) ?>" role="status"><?= e($item['message']) ?></div>
             <?php endforeach; ?>
             <?= $content ?>
-        </div>
+        </main>
     </div>
 </div>
 <script src="<?= e(asset('assets/js/admin.js')) ?>" defer></script>

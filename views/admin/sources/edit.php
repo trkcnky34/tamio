@@ -18,7 +18,7 @@
     <select id="src-cat" name="category_id">
         <option value="">—</option>
         <?php foreach ($categories as $category): ?>
-            <option value="<?= (int) $category['id'] ?>" <?= (int) $source['category_id'] === (int) $category['id'] ? 'selected' : '' ?>><?= e($category['name']) ?></option>
+            <option value="<?= (int) $category['id'] ?>" <?= (int) $source['category_id'] === (int) $category['id'] ? 'selected' : '' ?>><?= !empty($category['parent_id']) ? '↳ ' : '' ?><?= e($category['name']) ?></option>
         <?php endforeach; ?>
     </select>
 

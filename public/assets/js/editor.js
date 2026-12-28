@@ -6,6 +6,11 @@
 
     const content = document.getElementById('content');
     const toolbar = document.querySelector('.editor-toolbar');
+    const writerButton = document.getElementById('writer-generate');
+    const writerStatus = document.getElementById('writer-status');
+    const preview = document.getElementById('content-preview');
+    const modeButtons = Array.prototype.slice.call(document.querySelectorAll('[data-editor-mode]'));
+    let editorMode = 'code';
     const statusEl = document.getElementById('editor-status');
     const banner = document.getElementById('autosave-banner');
     const bannerMsg = document.getElementById('autosave-message');
@@ -17,6 +22,7 @@
     const searchPreview = document.getElementById('search-preview');
     const socialPreview = document.getElementById('social-preview');
     const analyzeUrl = form.dataset.analyzeUrl || '';
+    const writeUrl = form.dataset.writeUrl || '';
     const uploadUrl = form.dataset.uploadUrl || '';
     const editorKey = form.dataset.editorKey || 'new';
     const savedAt = Number(form.dataset.savedAt || 0) * 1000;
@@ -54,6 +60,124 @@
     function esc(value) {
         return String(value).replace(/[&<>"']/g, function (ch) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
+    function renderPreview() {
+        if (!preview || !content) return;
+        const raw = content.value.trim();
+        if (raw === '') {
+            preview.innerHTML = '<p class="muted">Görsel önizleme için içerik yazın.</p>';
+            return;
+        }
+        // Görsel görünüm editör deneyimidir; siteyle aynı izinli içerik etiketleri kullanılır.
+        const allowed = /^(p|h2|h3|h4|ul|ol|li|blockquote|pre|code|strong|em|a|img|figure|figcaption|table|thead|tbody|tr|th|td|br|hr)$/i;
+        const doc = new DOMParser().parseFromString(raw, 'text/html');
+        const clean = function (node) {
+            Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+                if (child.nodeType !== Node.ELEMENT_NODE) return;
+                if (!allowed.test(child.tagName)) {
+                    child.replaceWith(document.createTextNode(child.textContent || ''));
+                    return;
+                }
+                Array.prototype.slice.call(child.attributes).forEach(function (attr) {
+                    const name = attr.name.toLowerCase();
+                    const value = attr.value.trim();
+                    const safeHref = name === 'href' && /^(https?:|mailto:|tel:|\/|#)/i.test(value) && !value.startsWith('//');
+                    const safeSrc = name === 'src' && /^(https?:|\/)/i.test(value) && !value.startsWith('//');
+                    const keep = (child.tagName === 'A' && safeHref && !/[\x00-\x20]/.test(value))
+                        || (child.tagName === 'IMG' && ((safeSrc && !/[\x00-\x20]/.test(value)) || name === 'alt' || name === 'width' || name === 'height'));
+                    if (!keep) child.removeAttribute(attr.name);
+                });
+                clean(child);
+            });
+        };
+        clean(doc.body);
+        preview.innerHTML = doc.body.innerHTML;
+    }
+
+    modeButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+            const next = button.dataset.editorMode;
+            if (next !== 'code' && next !== 'visual') return;
+            editorMode = next;
+            modeButtons.forEach(function (item) {
+                const selected = item === button;
+                item.classList.toggle('active', selected);
+                item.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+            const editPane = document.getElementById('content-edit');
+            if (editPane) editPane.hidden = next !== 'code';
+            if (preview) preview.hidden = next !== 'visual';
+            if (next === 'visual') renderPreview();
+            else if (content) content.focus();
+        });
+    });
+    if (content) content.addEventListener('input', function () {
+        if (editorMode === 'visual') renderPreview();
+    });
+
+    if (writerButton && writerStatus && content) {
+        writerButton.addEventListener('click', async function () {
+            const topic = document.getElementById('writer-topic');
+            const brief = document.getElementById('writer-brief');
+            if (!topic || !brief || !topic.value.trim() || !brief.value.trim()) {
+                writerStatus.textContent = 'Konu ve yazıda ele alınacak noktaları girin.';
+                writerStatus.dataset.state = 'error';
+                (!topic || !topic.value.trim() ? topic : brief).focus();
+                return;
+            }
+            const token = form.querySelector('input[name="_token"]');
+            const payload = new FormData();
+            payload.append('topic', topic.value.trim());
+            payload.append('brief', brief.value.trim());
+            payload.append('audience', document.getElementById('writer-audience')?.value.trim() || '');
+            payload.append('tone', document.getElementById('writer-tone')?.value.trim() || '');
+            payload.append('word_count', document.getElementById('writer-length')?.value || '1100');
+            if (token) payload.append('_token', token.value);
+
+            writerButton.disabled = true;
+            writerButton.textContent = 'Taslak hazırlanıyor…';
+            writerStatus.textContent = 'Yazı hazırlanıyor. Bu işlem bir dakika kadar sürebilir.';
+            writerStatus.dataset.state = 'loading';
+            try {
+                if (!writeUrl) throw new Error('AI yazı adresi tanımlı değil. Sayfayı yenileyip tekrar deneyin.');
+                const response = await fetch(writeUrl, {
+                    method: 'POST', body: payload, credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' }
+                });
+                const result = await response.json();
+                if (!response.ok || !result.article) throw new Error(result.error || 'Yazı oluşturulamadı.');
+                if (content.value.trim() && !window.confirm('Mevcut başlık, özet ve içerik AI taslağıyla değiştirilsin mi?')) {
+                    writerStatus.textContent = 'Mevcut içerik korundu; oluşturulan taslak aktarılmadı.';
+                    writerStatus.dataset.state = '';
+                    return;
+                }
+
+                const article = result.article;
+                const setField = function (name, value) {
+                    const field = form.querySelector('[name="' + name + '"]');
+                    if (!field || !value) return;
+                    field.value = value;
+                    field.dispatchEvent(new Event('input', { bubbles: true }));
+                    field.dispatchEvent(new Event('change', { bubbles: true }));
+                };
+                setField('title', article.title || '');
+                setField('excerpt', article.excerpt || '');
+                setField('content', article.content || '');
+                setField('seo_title', article.seo_title || '');
+                setField('seo_description', article.seo_description || '');
+                setField('focus_keyword', article.focus_keyword || '');
+                writerStatus.textContent = 'Taslak editöre aktarıldı. İçeriği kontrol edip düzenleyebilirsiniz.';
+                writerStatus.dataset.state = 'success';
+                if (editorMode === 'visual') renderPreview();
+            } catch (error) {
+                writerStatus.textContent = error instanceof Error ? error.message : 'Yazı oluşturulamadı.';
+                writerStatus.dataset.state = 'error';
+            } finally {
+                writerButton.disabled = false;
+                writerButton.textContent = '✳ Taslak oluştur';
+            }
         });
     }
 

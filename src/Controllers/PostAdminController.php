@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\AuditLog;
 use App\Core\Auth;
 use App\Core\Security;
+use App\Core\RateLimiter;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Post;
@@ -34,6 +35,16 @@ final class PostAdminController extends AdminController
         if ($status !== null && !in_array($status, ['draft', 'pending', 'published', 'scheduled', 'trash'], true)) {
             $status = null;
         }
+        $categoryId = filter_var($_GET['category_id'] ?? null, FILTER_VALIDATE_INT);
+        $category = $categoryId !== false && $categoryId !== null && $type === 'post' ? Category::find((int) $categoryId) : null;
+        if ($category === null) {
+            $categoryId = null;
+        } else {
+            $categoryId = (int) $category['id'];
+            if ($status === null) {
+                $status = 'published';
+            }
+        }
         $authorId = Auth::hasRole('editor') ? null : (Auth::user() !== null ? (int) Auth::user()['id'] : null);
         if ($status === 'scheduled') {
             $items = Post::scheduled($type, $authorId);
@@ -42,10 +53,10 @@ final class PostAdminController extends AdminController
             $items = Post::trashed($type, $authorId);
             $result = ['items' => array_slice($items, ($page - 1) * self::PER_PAGE, self::PER_PAGE), 'total' => count($items)];
         } else {
-            $result = Post::paginate($type, $page, self::PER_PAGE, null, $status, null, $authorId);
+            $result = Post::paginate($type, $page, self::PER_PAGE, $categoryId, $status, null, $authorId);
         }
         $this->render('admin/posts/index', [
-            'pageTitle' => $type === 'page' ? 'Sayfalar' : 'Yazılar',
+            'pageTitle' => $type === 'page' ? 'Sayfalar' : ($category !== null ? 'Yazılar: ' . $category['name'] : 'Yazılar'),
             'type' => $type,
             'posts' => $result['items'],
             'total' => $result['total'],
@@ -53,12 +64,60 @@ final class PostAdminController extends AdminController
             'perPage' => self::PER_PAGE,
             'categories' => Category::all(),
             'status' => $status,
+            'categoryId' => $categoryId,
+            'categoryName' => $category['name'] ?? null,
         ]);
     }
 
     public function createPost(): void
     {
         $this->showForm(null, 'post', [], [], '');
+    }
+
+    public function generateWithAi(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Yalnızca POST istekleri desteklenir.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        if (!\App\Core\Csrf::verify(is_string($_POST['_token'] ?? null) ? $_POST['_token'] : null)) {
+            http_response_code(419);
+            echo json_encode(['error' => 'Oturum doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $topic = trim((string) ($_POST['topic'] ?? ''));
+        $brief = trim((string) ($_POST['brief'] ?? ''));
+        $audience = trim((string) ($_POST['audience'] ?? ''));
+        $tone = trim((string) ($_POST['tone'] ?? ''));
+        $wordCount = max(400, min(2200, (int) ($_POST['word_count'] ?? 900)));
+        if ($topic === '' || mb_strlen($topic, 'UTF-8') > 200 || $brief === '' || mb_strlen($brief, 'UTF-8') > 6000) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Konu (en fazla 200 karakter) ve yazı briefi (en fazla 6000 karakter) zorunludur.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        if (!RateLimiter::attempt('ai_article_writer', (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 8, 3600)) {
+            http_response_code(429);
+            echo json_encode(['error' => 'Saatlik yazı oluşturma sınırına ulaşıldı. Daha sonra tekrar deneyin.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        if (\App\Services\AiClient::resolveConfig() === null) {
+            http_response_code(503);
+            echo json_encode(['error' => 'AI ayarları bulunamadı. AI_API_KEY ortam değişkenini yapılandırın.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $article = \App\Services\ArticleWriter::generate($topic, $brief, $audience, $tone, $wordCount);
+        if ($article === null) {
+            http_response_code(503);
+            echo json_encode(['error' => 'AI yazısı oluşturulamadı. Bağlantıyı ve model ayarlarını kontrol edip tekrar deneyin.'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo json_encode(['article' => $article], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     public function createPage(): void

@@ -22,7 +22,7 @@
             <select id="src-cat" name="category_id">
                 <option value="">—</option>
                 <?php foreach ($categories as $category): ?>
-                    <option value="<?= (int) $category['id'] ?>"><?= e($category['name']) ?></option>
+                    <option value="<?= (int) $category['id'] ?>"><?= !empty($category['parent_id']) ? '↳ ' : '' ?><?= e($category['name']) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>

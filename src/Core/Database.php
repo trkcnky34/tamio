@@ -82,6 +82,14 @@ final class Database
             self::$pdo->exec((string) file_get_contents($schemaFile));
         }
 
+        // Kategorilerin ebeveyn/alt kategori ilişkisi.
+        $categoryColumns = self::$pdo->query('PRAGMA table_info(categories)')->fetchAll();
+        $categoryNames = array_map(static fn (array $row): string => (string) $row['name'], $categoryColumns);
+        if (!in_array('parent_id', $categoryNames, true)) {
+            self::$pdo->exec('ALTER TABLE categories ADD COLUMN parent_id INTEGER REFERENCES categories(id) ON DELETE SET NULL');
+        }
+        self::$pdo->exec('CREATE INDEX IF NOT EXISTS idx_categories_parent ON categories (parent_id)');
+
         // Keep the full-text index in sync with existing rows.
         try {
             self::$pdo->exec("INSERT INTO posts_fts(posts_fts) VALUES ('rebuild')");

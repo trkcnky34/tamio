@@ -153,7 +153,7 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
                     <h2 class="widget-title">Kategoriler</h2>
                     <ul class="widget-list">
                         <?php foreach ($sidebarCategories as $category): ?>
-                            <li>
+                            <li<?= !empty($category['parent_id']) ? ' class="category-child"' : '' ?>>
                                 <a href="<?= e(url('/kategori/' . $category['slug'])) ?>"><?= e($category['name']) ?></a>
                                 <span class="count"><?= (int) $category['post_count'] ?></span>
                             </li>

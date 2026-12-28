@@ -24,11 +24,15 @@ final class Router
 
     private function add(string $method, string $pattern, array $handler): void
     {
-        $regex = preg_replace(
-            '/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/',
-            '(?P<$1>[^/]+)',
-            $pattern
-        );
+        $parts = preg_split('/(\{[a-zA-Z_][a-zA-Z0-9_]*\})/', $pattern, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $regex = '';
+        foreach ($parts as $part) {
+            if (preg_match('/^\{([a-zA-Z_][a-zA-Z0-9_]*)\}$/', $part, $match) === 1) {
+                $regex .= '(?P<' . $match[1] . '>[^/]+)';
+                continue;
+            }
+            $regex .= preg_quote($part, '#');
+        }
         $this->routes[] = [
             'method' => $method,
             'regex' => '#^' . $regex . '/?$#u',
