@@ -21,12 +21,22 @@ final class Database
         }
         $isNew = !is_file($path) || filesize($path) === 0;
 
-        self::$pdo = new PDO('sqlite:' . $path, null, null, [
+        $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
-        ]);
-        self::$pdo->sqliteCreateFunction('tamio_now', static fn (): string => date('Y-m-d H:i:s'), 0);
+        ];
+        $now = static fn (): string => date('Y-m-d H:i:s');
+        if (class_exists('Pdo\\Sqlite')) {
+            // PHP 8.5+: PDO::sqliteCreateFunction() is deprecated; use Pdo\Sqlite::createFunction().
+            $sqlite = new \Pdo\Sqlite('sqlite:' . $path, null, null, $options);
+            $sqlite->createFunction('tamio_now', $now, 0);
+            self::$pdo = $sqlite;
+        } else {
+            $pdo = new PDO('sqlite:' . $path, null, null, $options);
+            $pdo->sqliteCreateFunction('tamio_now', $now, 0);
+            self::$pdo = $pdo;
+        }
         self::$pdo->exec('PRAGMA journal_mode = WAL');
         self::$pdo->exec('PRAGMA foreign_keys = ON');
 

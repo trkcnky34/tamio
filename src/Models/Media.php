@@ -56,7 +56,6 @@ final class Media
         $subDir = date('Y/m');
         $dir = rtrim((string) config('upload_dir'), '/\\') . '/' . $subDir;
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
-            imagedestroy($image);
             return [null, 'Yükleme klasörü oluşturulamadı.'];
         }
 
@@ -71,7 +70,6 @@ final class Media
             default => false,
         };
         if ($saved !== true) {
-            imagedestroy($image);
             return [null, 'Görsel kaydedilemedi.'];
         }
         @chmod($destination, 0644);
@@ -102,9 +100,7 @@ final class Media
             if ($vsaved === true) {
                 @chmod($vdest, 0644);
             }
-            imagedestroy($thumb);
         }
-        imagedestroy($image);
         return ['/uploads/' . $subDir . '/' . $name, null];
     }
 
