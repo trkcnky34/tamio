@@ -6,6 +6,9 @@ namespace App\Core;
 
 final class PluginManager
 {
+    /** Desteklenen eklenti API sürümü. */
+    public const API_VERSION = '1';
+
     public static function baseDir(): string
     {
         return ROOT_PATH . '/plugins';
@@ -33,8 +36,10 @@ final class PluginManager
                 'slug' => $entry,
                 'name' => $meta['name'] ?? $entry,
                 'version' => $meta['version'] ?? '1.0',
+                'apiVersion' => (string) ($meta['api_version'] ?? '1'),
                 'description' => $meta['description'] ?? '',
                 'active' => in_array($entry, $active, true),
+                'compatible' => self::isCompatible((string) ($meta['api_version'] ?? '1')),
             ];
         }
         return $plugins;
@@ -43,15 +48,27 @@ final class PluginManager
     public static function loadActive(): void
     {
         foreach (self::activeSlugs() as $slug) {
-            $file = self::baseDir() . '/' . $slug . '/plugin.php';
-            if (is_file($file)) {
-                try {
-                    require $file;
-                } catch (\Throwable $e) {
-                    error_log('Plugin yüklenemedi: ' . $slug . ' - ' . $e->getMessage());
-                }
+            $path = self::baseDir() . '/' . $slug;
+            $file = $path . '/plugin.php';
+            if (!is_file($file)) {
+                continue;
+            }
+            $meta = self::readMeta($path);
+            if (!self::isCompatible((string) ($meta['api_version'] ?? '1'))) {
+                error_log('Plugin API sürümü uyumsuz, atlandı: ' . $slug);
+                continue;
+            }
+            try {
+                require $file;
+            } catch (\Throwable $e) {
+                error_log('Plugin yüklenemedi: ' . $slug . ' - ' . $e->getMessage());
             }
         }
+    }
+
+    public static function isCompatible(string $apiVersion): bool
+    {
+        return version_compare($apiVersion, self::API_VERSION, '<=') && version_compare($apiVersion, '1', '>=');
     }
 
     /** @return list<string> */

@@ -197,7 +197,10 @@
                 setField('seo_title', article.seo_title || '');
                 setField('seo_description', article.seo_description || '');
                 setField('focus_keyword', article.focus_keyword || '');
-                writerStatus.textContent = 'Taslak editöre aktarıldı. İçeriği kontrol edip düzenleyebilirsiniz.';
+                const warnings = Array.isArray(article.warnings) ? article.warnings : [];
+                writerStatus.textContent = warnings.length
+                    ? 'Taslak editöre aktarıldı. Uyarılar: ' + warnings.join(' ')
+                    : 'Taslak editöre aktarıldı. İçeriği kontrol edip düzenleyebilirsiniz.';
                 writerStatus.dataset.state = 'success';
                 if (editorMode === 'visual') renderPreview();
             } catch (error) {
