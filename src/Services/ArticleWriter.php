@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Database;
 use App\Core\Security;
 use JsonException;
 
 final class ArticleWriter
 {
-    /** @return array{title:string,excerpt:string,content:string,seo_title:string,seo_description:string,focus_keyword:string}|null */
+    /** @return array{title:string,excerpt:string,content:string,seo_title:string,seo_description:string,focus_keyword:string,warnings:list<string>}|null */
     public static function generate(string $topic, string $brief, string $audience, string $tone, int $wordCount): ?array
     {
         $config = AiClient::resolveConfig();
@@ -56,6 +57,21 @@ final class ArticleWriter
             return null;
         }
 
+        $warnings = [];
+        try {
+            $stmt = Database::pdo()->prepare('SELECT COUNT(*) FROM posts WHERE lower(title) = lower(:t)');
+            $stmt->execute([':t' => $title]);
+            if ((int) $stmt->fetchColumn() > 0) {
+                $warnings[] = 'Bu başlıkta bir yazı zaten var; yinelenen içerikten kaçının.';
+            }
+        } catch (\Throwable $e) {
+        }
+        $plain = trim(preg_replace('/\s+/u', ' ', strip_tags($content)) ?? '');
+        $words = preg_split('/\s+/u', $plain, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($words) < 150) {
+            $warnings[] = 'İçerik çok kısa; yayın öncesi genişletin.';
+        }
+
         return [
             'title' => mb_substr($title, 0, 200, 'UTF-8'),
             'excerpt' => mb_substr(trim((string) ($data['excerpt'] ?? '')), 0, 400, 'UTF-8'),
@@ -63,6 +79,7 @@ final class ArticleWriter
             'seo_title' => mb_substr(trim((string) ($data['seo_title'] ?? '')), 0, 120, 'UTF-8'),
             'seo_description' => mb_substr(trim((string) ($data['seo_description'] ?? '')), 0, 320, 'UTF-8'),
             'focus_keyword' => mb_substr(trim((string) ($data['focus_keyword'] ?? '')), 0, 100, 'UTF-8'),
+            'warnings' => $warnings,
         ];
     }
 }

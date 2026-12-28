@@ -99,7 +99,8 @@ final class PostAdminController extends AdminController
             echo json_encode(['error' => 'Konu (en fazla 200 karakter) ve yazı briefi (en fazla 6000 karakter) zorunludur.'], JSON_UNESCAPED_UNICODE);
             return;
         }
-        if (!RateLimiter::attempt('ai_article_writer', (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 8, 3600)) {
+        $rateKey = (string) ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . (string) (\App\Core\Auth::user()['id'] ?? '');
+        if (!RateLimiter::attempt('ai_article_writer', $rateKey, 8, 3600)) {
             http_response_code(429);
             echo json_encode(['error' => 'Saatlik yazı oluşturma sınırına ulaşıldı. Daha sonra tekrar deneyin.'], JSON_UNESCAPED_UNICODE);
             return;

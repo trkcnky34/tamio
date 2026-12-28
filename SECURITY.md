@@ -13,3 +13,4 @@ Güvenlik sorunlarını herkese açık issue açmadan önce proje sahibine özel
 - Çıktılar `e()` ile kaçırılır.
 - Dosya yolları doğrulanır.
 - SQL sorguları hazırlanmış ifadelerle çalıştırılır.
+- Yedekler yerel `storage/backups/` içinde üretilir. Felaket kurtarma için yedekleri şifreleyip uzak depoya (S3 vb.) kopyalayın; anahtarları repoda veya yedekle birlikte saklamayın.
