@@ -36,10 +36,8 @@ final class PluginManager
                 'slug' => $entry,
                 'name' => $meta['name'] ?? $entry,
                 'version' => $meta['version'] ?? '1.0',
-                'apiVersion' => (string) ($meta['api_version'] ?? '1'),
                 'description' => $meta['description'] ?? '',
                 'active' => in_array($entry, $active, true),
-                'compatible' => self::isCompatible((string) ($meta['api_version'] ?? '1')),
             ];
         }
         return $plugins;
