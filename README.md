@@ -72,6 +72,34 @@ php -S 127.0.0.1:8000 -t public public/router.php
 
 `ADMIN_PASSWORD` ortam değişkeniyle farklı bir ilk şifre belirleyebilirsiniz. Veritabanı `storage/database.sqlite` dosyasında oluşur; şema ilk çalıştırmada `database/schema.sql` dosyasından kurulur.
 
+### macOS kurulumu
+
+macOS'ta PHP hazır gelmez. Homebrew ile kurun:
+
+```bash
+brew install php
+php -m | grep -Ei 'pdo_sqlite|mbstring|dom|openssl|fileinfo|gd'
+```
+
+`gd` yoksa görsel yükleme çalışmaz; görsel URL alanını kullanabilirsiniz.
+
+Dosyaları iki yolla alabilirsiniz:
+
+- **Zip:** `unzip tamio-surum-214f71b.zip && cd tamio`
+- **Git:** `git clone https://github.com/trkcnky34/tamio.git && cd tamio`
+
+Zip'te mevcut veritabanı (`storage/database.sqlite`) ve `public/uploads/` hazır gelir. Git klonunda bu iki klasörü zip'ten kopyalayın; sıfırdan kurulum için `php database/seed.php` çalıştırın.
+
+Yazma izni verin ve yerel sunucuyu başlatın:
+
+```bash
+chmod -R u+w storage public/uploads
+php -S 127.0.0.1:8000 -t public public/router.php
+```
+
+- Site: http://127.0.0.1:8000
+- Yönetim: http://127.0.0.1:8000/admin
+
 ### Apache / paylaşımlı hosting
 
 Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.htaccess` temiz adresleri `index.php` dosyasına yönlendirir. `storage/` ve `src/` klasörleri web’den erişilebilir olmamalıdır. `storage/` ve `public/uploads/` klasörlerine yazma izni verin.
