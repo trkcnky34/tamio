@@ -47,7 +47,9 @@ final class Security
         if (session_status() === PHP_SESSION_ACTIVE) {
             return;
         }
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        $trustProxy = getenv('TRUST_PROXY') === '1' || (($_ENV['TRUST_PROXY'] ?? '') === '1');
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || ($trustProxy && (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
         session_name('tamio_session');
         session_set_cookie_params([
             'lifetime' => 0,
@@ -57,6 +59,21 @@ final class Security
             'secure' => $isHttps,
         ]);
         session_start();
+        if (PHP_SAPI !== 'cli' && !empty($_SESSION['user_id'])) {
+            $timeout = 1800;
+            $last = (int) ($_SESSION['_last_activity'] ?? 0);
+            if ($last > 0 && (time() - $last) > $timeout) {
+                $_SESSION = [];
+                if (ini_get('session.use_cookies')) {
+                    $params = session_get_cookie_params();
+                    setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], (bool) $params['secure'], (bool) $params['httponly']);
+                }
+                session_destroy();
+                session_start();
+                return;
+            }
+            $_SESSION['_last_activity'] = time();
+        }
     }
 
     public static function nonce(): string

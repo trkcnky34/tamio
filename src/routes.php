@@ -151,7 +151,7 @@ $router->post('/admin/webhooks/isle', [App\Controllers\WebhookAdminController::c
 $router->post('/admin/webhooks/test', [App\Controllers\WebhookAdminController::class, 'test']);
 $router->post('/admin/webhooks/yeniden-dene', [App\Controllers\WebhookAdminController::class, 'retry']);
 $router->post('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'update']);
-$router->get('/admin/yedek', [App\Controllers\SettingsAdminController::class, 'backup']);
+$router->post('/admin/yedek', [App\Controllers\SettingsAdminController::class, 'backup']);
 $router->get('/admin/yedekler', [App\Controllers\BackupAdminController::class, 'index']);
 $router->post('/admin/yedekler/olustur', [App\Controllers\BackupAdminController::class, 'create']);
 $router->post('/admin/yedekler/geri-yukle', [App\Controllers\BackupAdminController::class, 'restore']);

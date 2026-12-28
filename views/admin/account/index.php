@@ -55,5 +55,13 @@ declare(strict_types=1);
                 <button type="submit" class="btn btn-primary">2FA kurulumunu başlat</button>
             </form>
         <?php endif; ?>
+        <?php if (!empty($backupCodes)): ?>
+            <p><strong>Yedek kodlar (bir kez gösterilir):</strong></p>
+            <ul>
+                <?php foreach ($backupCodes as $backupCode): ?>
+                    <li><code><?= e((string) $backupCode) ?></code></li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
     <?php endif; ?>
 </div>

@@ -115,9 +115,13 @@ $get = static fn (string $key, string $default = ''): string => (string) ($setti
         <thead><tr><th>Anahtar</th><th>Değer</th></tr></thead>
         <tbody>
         <?php foreach ($settings as $key => $value): ?>
+            <?php
+            $sensitive = preg_match('/(key|token|secret|password)/i', (string) $key) === 1;
+            $display = $sensitive && (string) $value !== '' ? substr((string) $value, 0, 2) . str_repeat('*', max(4, strlen((string) $value) - 2)) : (string) $value;
+            ?>
             <tr>
                 <td><?= e((string) $key) ?></td>
-                <td><?= e((string) $value) ?></td>
+                <td><?= e($display) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

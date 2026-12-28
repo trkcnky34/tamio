@@ -12,10 +12,13 @@ final class AccountAdminController extends AdminController
 {
     public function index(): void
     {
+        $backupCodes = $_SESSION['_2fa_backup_codes'] ?? [];
         $this->render('admin/account/index', [
             'pageTitle' => 'Hesabım',
             'user' => Auth::user(),
+            'backupCodes' => is_array($backupCodes) ? $backupCodes : [],
         ]);
+        unset($_SESSION['_2fa_backup_codes']);
     }
 
     public function update(): void
@@ -53,6 +56,9 @@ final class AccountAdminController extends AdminController
         }
         User::updatePassword((int) $user['id'], password_hash($new, PASSWORD_DEFAULT));
         User::clearResetToken((int) $user['id']);
+        $fresh = User::find((int) $user['id']);
+        $_SESSION['auth_version'] = (int) ($fresh['session_version'] ?? 0);
+        $_SESSION['_last_activity'] = time();
         session_regenerate_id(true);
         flash('success', 'Hesap bilgileriniz güncellendi.');
         redirect('/admin/hesap');
@@ -67,7 +73,7 @@ final class AccountAdminController extends AdminController
         }
         $secret = Totp::generateSecret();
         $_SESSION['_2fa_setup_secret'] = $secret;
-        flash('success', '2FA kurulumu başlatıldı. Secret: ' . $secret);
+        flash('success', '2FA kurulumu başlatıldı. Secret ve yedek kodlar sayfada gösterilecek.');
         redirect('/admin/hesap');
     }
 
@@ -84,9 +90,15 @@ final class AccountAdminController extends AdminController
             flash('error', 'Doğrulama kodu hatalı.');
             redirect('/admin/hesap');
         }
-        User::updateTotp((int) $user['id'], $secret, true);
+        $backupCodes = [];
+        for ($i = 0; $i < 8; $i++) {
+            $backupCodes[] = strtoupper(bin2hex(random_bytes(4)));
+        }
+        $hashed = array_map(static fn (string $c): string => password_hash($c, PASSWORD_DEFAULT), $backupCodes);
+        User::updateTotp((int) $user['id'], $secret, true, json_encode($hashed));
         unset($_SESSION['_2fa_setup_secret']);
-        flash('success', 'İki faktörlü doğrulama etkinleştirildi.');
+        $_SESSION['_2fa_backup_codes'] = $backupCodes;
+        flash('success', 'İki faktörlü doğrulama etkinleştirildi. Yedek kodları kaydedin.');
         redirect('/admin/hesap');
     }
 
@@ -103,6 +115,7 @@ final class AccountAdminController extends AdminController
             redirect('/admin/hesap');
         }
         User::updateTotp((int) $user['id'], null, false);
+        User::clearBackupCodes((int) $user['id']);
         flash('success', 'İki faktörlü doğrulama devre dışı bırakıldı.');
         redirect('/admin/hesap');
     }

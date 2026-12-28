@@ -55,7 +55,11 @@ foreach ($defaultSettings as $key => $value) {
 // 2) Yönetici kullanıcı
 $userCount = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
 $adminUsername = getenv('ADMIN_USERNAME') ?: 'admin';
-$adminPassword = getenv('ADMIN_PASSWORD') ?: 'admin123';
+$adminPassword = getenv('ADMIN_PASSWORD');
+if ($adminPassword === false || $adminPassword === '') {
+    $adminPassword = bin2hex(random_bytes(8));
+    echo "ADMIN_PASSWORD ayarlanmadı; geçici şifre üretildi.\n";
+}
 $adminEmail = getenv('ADMIN_EMAIL') ?: 'admin@example.com';
 if ($userCount === 0) {
     User::create($adminUsername, $adminEmail, $adminPassword, 'admin');

@@ -39,22 +39,27 @@ final class User
         return $row === false ? null : $row;
     }
 
-    public static function updatePassword(int $id, string $hash): void
+    public static function updatePassword(int $id, string $hash, bool $invalidateSessions = true): void
     {
-        $stmt = Database::pdo()->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
+        $sql = 'UPDATE users SET password_hash = :hash';
+        if ($invalidateSessions) {
+            $sql .= ', session_version = session_version + 1';
+        }
+        $sql .= ' WHERE id = :id';
+        $stmt = Database::pdo()->prepare($sql);
         $stmt->execute([':hash' => $hash, ':id' => $id]);
     }
 
     public static function setResetToken(int $id, string $token, string $expires): void
     {
         $stmt = Database::pdo()->prepare('UPDATE users SET password_reset_token = :token, password_reset_expires = :expires WHERE id = :id');
-        $stmt->execute([':token' => $token, ':expires' => $expires, ':id' => $id]);
+        $stmt->execute([':token' => hash('sha256', $token), ':expires' => $expires, ':id' => $id]);
     }
 
     public static function findByResetToken(string $token): ?array
     {
         $stmt = Database::pdo()->prepare('SELECT * FROM users WHERE password_reset_token = :token AND password_reset_expires > datetime("now") LIMIT 1');
-        $stmt->execute([':token' => $token]);
+        $stmt->execute([':token' => hash('sha256', $token)]);
         $row = $stmt->fetch();
         return $row === false ? null : $row;
     }
@@ -71,10 +76,40 @@ final class User
         $stmt->execute([':email' => $email, ':id' => $id]);
     }
 
-    public static function updateTotp(int $id, ?string $secret, bool $enabled): void
+    public static function updateTotp(int $id, ?string $secret, bool $enabled, ?string $backupCodesJson = null): void
     {
-        $stmt = Database::pdo()->prepare('UPDATE users SET totp_secret = :secret, totp_enabled = :enabled WHERE id = :id');
-        $stmt->execute([':secret' => $secret, ':enabled' => $enabled ? 1 : 0, ':id' => $id]);
+        $sql = 'UPDATE users SET totp_secret = :secret, totp_enabled = :enabled';
+        $params = [':secret' => $secret, ':enabled' => $enabled ? 1 : 0, ':id' => $id];
+        if ($backupCodesJson !== null) {
+            $sql .= ', totp_backup_codes = :codes';
+            $params[':codes'] = $backupCodesJson;
+        }
+        $sql .= ' WHERE id = :id';
+        $stmt = Database::pdo()->prepare($sql);
+        $stmt->execute($params);
+    }
+
+    public static function clearBackupCodes(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET totp_backup_codes = NULL WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    public static function recordFailedLogin(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET failed_login_count = failed_login_count + 1 WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        $row = self::find($id);
+        if ($row !== null && (int) ($row['failed_login_count'] ?? 0) >= 5) {
+            $stmt = Database::pdo()->prepare('UPDATE users SET locked_until = datetime("now", "+15 minutes") WHERE id = :id');
+            $stmt->execute([':id' => $id]);
+        }
+    }
+
+    public static function clearFailedLogin(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = :id');
+        $stmt->execute([':id' => $id]);
     }
 
     public static function create(string $username, string $email, string $password, string $role = 'admin'): int

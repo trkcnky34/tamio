@@ -18,6 +18,7 @@ final class SettingsAdminController extends AdminController
 
     public function backup(): void
     {
+        verify_csrf();
         \App\Core\Auth::requireLogin();
         $backup = BackupManager::create('manual');
         if ($backup === null) {

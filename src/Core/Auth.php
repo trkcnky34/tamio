@@ -10,6 +10,7 @@ final class Auth
 {
     private const MAX_ATTEMPTS = 5;
     private const LOCK_SECONDS = 600;
+    private const SESSION_TIMEOUT = 1800;
 
     public static function attempt(string $username, string $password): bool
     {
@@ -19,16 +20,31 @@ final class Auth
         }
 
         $user = User::findByUsername($username);
+        if ($user !== null) {
+            $lockedUntil = (string) ($user['locked_until'] ?? '');
+            if ($lockedUntil !== '' && strtotime($lockedUntil) !== false && strtotime($lockedUntil) > time()) {
+                return false;
+            }
+        }
+
         if ($user !== null && password_verify($password, (string) $user['password_hash'])) {
+            User::clearFailedLogin((int) $user['id']);
             unset($_SESSION['_login_attempts']);
             session_regenerate_id(true);
+            $_SESSION['auth_version'] = (int) ($user['session_version'] ?? 0);
+            $_SESSION['_last_activity'] = time();
             if (!empty($user['totp_enabled'])) {
                 unset($_SESSION['user_id']);
                 $_SESSION['_2fa_pending'] = (int) $user['id'];
+                $_SESSION['_2fa_attempts'] = 0;
                 return true;
             }
             $_SESSION['user_id'] = (int) $user['id'];
             return true;
+        }
+
+        if ($user !== null) {
+            User::recordFailedLogin((int) $user['id']);
         }
 
         $state['count'] = (int) ($state['count'] ?? 0) + 1;
@@ -51,12 +67,25 @@ final class Auth
         if (empty($_SESSION['user_id'])) {
             return false;
         }
-        return User::find((int) $_SESSION['user_id']) !== null;
+        $last = (int) ($_SESSION['_last_activity'] ?? 0);
+        if ($last > 0 && (time() - $last) > self::SESSION_TIMEOUT) {
+            self::logout();
+            return false;
+        }
+        $user = User::find((int) $_SESSION['user_id']);
+        if ($user === null) {
+            self::logout();
+            return false;
+        }
+        if (isset($_SESSION['auth_version']) && (int) $_SESSION['auth_version'] !== (int) ($user['session_version'] ?? 0)) {
+            self::logout();
+            return false;
+        }
+        $_SESSION['_last_activity'] = time();
+        return true;
     }
 
-    /**
-     * @return array<string, mixed>|null
-     */
+    /** @return array<string, mixed>|null */
     public static function user(): ?array
     {
         if (empty($_SESSION['user_id'])) {
@@ -67,7 +96,7 @@ final class Auth
 
     public static function logout(): void
     {
-        unset($_SESSION['user_id'], $_SESSION['_2fa_pending']);
+        unset($_SESSION['user_id'], $_SESSION['_2fa_pending'], $_SESSION['_2fa_attempts'], $_SESSION['auth_version'], $_SESSION['_last_activity']);
         session_regenerate_id(true);
     }
 
@@ -81,17 +110,44 @@ final class Auth
         if (empty($_SESSION['_2fa_pending'])) {
             return false;
         }
-        $user = User::find((int) $_SESSION['_2fa_pending']);
-        if ($user === null || empty($user['totp_secret'])) {
-            unset($_SESSION['_2fa_pending']);
+        $attempts = (int) ($_SESSION['_2fa_attempts'] ?? 0);
+        if ($attempts >= self::MAX_ATTEMPTS) {
+            unset($_SESSION['_2fa_pending'], $_SESSION['_2fa_attempts']);
             return false;
         }
-        if (!Totp::verify((string) $user['totp_secret'], $code)) {
+        $user = User::find((int) $_SESSION['_2fa_pending']);
+        if ($user === null || empty($user['totp_secret'])) {
+            unset($_SESSION['_2fa_pending'], $_SESSION['_2fa_attempts']);
+            return false;
+        }
+        $secret = (string) $user['totp_secret'];
+        $ok = Totp::verify($secret, $code);
+        if (!$ok) {
+            // Yedek kod denemesi.
+            $backupCodes = json_decode((string) ($user['totp_backup_codes'] ?? ''), true);
+            if (is_array($backupCodes)) {
+                foreach ($backupCodes as $index => $hashedCode) {
+                    if (is_string($hashedCode) && password_verify(trim($code), $hashedCode)) {
+                        unset($backupCodes[$index]);
+                        User::updateTotp((int) $user['id'], $secret, true, json_encode(array_values($backupCodes)));
+                        if ($backupCodes === []) {
+                            User::clearBackupCodes((int) $user['id']);
+                        }
+                        $ok = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!$ok) {
+            $_SESSION['_2fa_attempts'] = $attempts + 1;
             return false;
         }
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $user['id'];
-        unset($_SESSION['_2fa_pending']);
+        $_SESSION['auth_version'] = (int) ($user['session_version'] ?? 0);
+        $_SESSION['_last_activity'] = time();
+        unset($_SESSION['_2fa_pending'], $_SESSION['_2fa_attempts']);
         return true;
     }
 
