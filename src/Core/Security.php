@@ -15,6 +15,12 @@ final class Security
 {
     private static string $nonce = '';
 
+    /** İzinli etiket ve öznitelik listesini dışarıya (örn. editör önizlemesi) açar. */
+    public static function allowedTags(): array
+    {
+        return self::ALLOWED_TAGS;
+    }
+
     /** İzin verilen içerik etiketleri ve öznitelikleri. */
     private const ALLOWED_TAGS = [
         'p' => [], 'br' => [], 'hr' => [],

@@ -70,23 +70,52 @@
             preview.innerHTML = '<p class="muted">Görsel önizleme için içerik yazın.</p>';
             return;
         }
-        // Görsel görünüm editör deneyimidir; siteyle aynı izinli içerik etiketleri kullanılır.
-        const allowed = /^(p|h2|h3|h4|ul|ol|li|blockquote|pre|code|strong|em|a|img|figure|figcaption|table|thead|tbody|tr|th|td|br|hr)$/i;
+        // Görsel görünüm editör deneyimidir; izinli etiket/öznitelikler sunucudan tek kaynaktan gelir.
+        let cfg = null;
+        if (form && form.dataset.allowedTags) {
+            try {
+                const parsed = JSON.parse(form.dataset.allowedTags);
+                if (parsed && typeof parsed === 'object') cfg = parsed;
+            } catch (err) { cfg = null; }
+        }
+        const allowedTag = function (tag) {
+            if (cfg) return Object.prototype.hasOwnProperty.call(cfg, tag.toLowerCase());
+            return /^(p|h2|h3|h4|ul|ol|li|blockquote|pre|code|strong|em|a|img|figure|figcaption|table|thead|tbody|tr|th|td|br|hr)$/i.test(tag);
+        };
+        const allowedAttr = function (tag, attr) {
+            if (cfg) {
+                const attrs = cfg[tag.toLowerCase()];
+                return Array.isArray(attrs) && attrs.indexOf(attr.toLowerCase()) !== -1;
+            }
+            const t = tag.toUpperCase();
+            if (t === 'A') return attr === 'href' || attr === 'title';
+            if (t === 'IMG') return attr === 'src' || attr === 'alt' || attr === 'width' || attr === 'height' || attr === 'loading';
+            return false;
+        };
+        const safeAttrValue = function (tag, attr, value) {
+            const v = String(value || '').trim();
+            if (attr === 'href') {
+                return /^(https?:|mailto:|tel:|\/|#)/i.test(v) && !v.startsWith('//') && !/[\x00-\x20]/.test(v);
+            }
+            if (attr === 'src') {
+                return /^(https?:|\/)/i.test(v) && !v.startsWith('//') && !/[\x00-\x20]/.test(v);
+            }
+            if (attr === 'width' || attr === 'height') return v === '' || /^\d+$/.test(v);
+            if (attr === 'loading') return v === 'lazy' || v === 'eager';
+            if (attr === 'alt' || attr === 'title') return true;
+            return false;
+        };
         const doc = new DOMParser().parseFromString(raw, 'text/html');
         const clean = function (node) {
             Array.prototype.slice.call(node.childNodes).forEach(function (child) {
                 if (child.nodeType !== Node.ELEMENT_NODE) return;
-                if (!allowed.test(child.tagName)) {
+                if (!allowedTag(child.tagName)) {
                     child.replaceWith(document.createTextNode(child.textContent || ''));
                     return;
                 }
                 Array.prototype.slice.call(child.attributes).forEach(function (attr) {
                     const name = attr.name.toLowerCase();
-                    const value = attr.value.trim();
-                    const safeHref = name === 'href' && /^(https?:|mailto:|tel:|\/|#)/i.test(value) && !value.startsWith('//');
-                    const safeSrc = name === 'src' && /^(https?:|\/)/i.test(value) && !value.startsWith('//');
-                    const keep = (child.tagName === 'A' && safeHref && !/[\x00-\x20]/.test(value))
-                        || (child.tagName === 'IMG' && ((safeSrc && !/[\x00-\x20]/.test(value)) || name === 'alt' || name === 'width' || name === 'height'));
+                    const keep = allowedAttr(child.tagName, name) && safeAttrValue(child.tagName, name, attr.value);
                     if (!keep) child.removeAttribute(attr.name);
                 });
                 clean(child);
