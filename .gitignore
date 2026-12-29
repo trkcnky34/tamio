@@ -12,3 +12,4 @@ tests/run.*.log
 .DS_Store
 .claude/
 .impeccable/
+dist/

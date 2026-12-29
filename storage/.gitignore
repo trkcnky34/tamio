@@ -1,0 +1,4 @@
+# Bu klasördeki çalışma dosyaları git dışıdır; .htaccess korunur.
+*
+!.htaccess
+!.gitignore

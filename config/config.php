@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Uygulama yapılandırması.
- * Değerler ortam değişkenlerinden (APP_URL, APP_ENV, APP_DEBUG, DB_PATH) okunur.
+ * Öncelik sırası: ortam değişkeni > storage/config.php > varsayılan.
  */
 $env = static function (string $key, ?string $default = null): ?string {
     $value = getenv($key);
@@ -17,31 +17,71 @@ $env = static function (string $key, ?string $default = null): ?string {
     return ($value === false || $value === '') ? $default : (string) $value;
 };
 
+$root = dirname(__DIR__);
+
+$storageEnv = $env('TAMIO_STORAGE_DIR');
+$storageDir = $storageEnv !== null ? rtrim($storageEnv, '/') : $root . '/storage';
+
+$configFile = $env('TAMIO_CONFIG_PATH');
+if ($configFile === null) {
+    $configFile = $storageDir . '/config.php';
+}
+$fileConfig = [];
+if (is_file($configFile)) {
+    $loaded = require $configFile;
+    if (is_array($loaded)) {
+        $fileConfig = $loaded;
+    }
+}
+$fromFile = static function (string $key, mixed $default = null) use ($fileConfig): mixed {
+    if (!array_key_exists($key, $fileConfig)) {
+        return $default;
+    }
+    $value = $fileConfig[$key];
+    return ($value === null || $value === '') ? $default : $value;
+};
+
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || ($env('TRUST_PROXY', '0') === '1' && (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'));
 
 $rawHost = $env('HTTP_HOST');
 $host = is_string($rawHost) && preg_match('/^[A-Za-z0-9.\-:]+$/', $rawHost) === 1 ? $rawHost : null;
 $appUrl = $env('APP_URL');
+if ($appUrl === null) {
+    $fileUrl = $fromFile('app_url');
+    $appUrl = is_string($fileUrl) && $fileUrl !== '' ? $fileUrl : null;
+}
 
 if ($appUrl !== null) {
     $baseUrl = rtrim($appUrl, '/');
 } elseif ($host !== null) {
-    $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
-    $scriptDir = ($scriptDir === '/' || $scriptDir === '.') ? '' : rtrim($scriptDir, '/');
+    $scriptName = str_replace('\\', '/', (string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+    // Kök klasörü public olarak ayarlanamayan hostinglerde istekler public/index.php dosyasına yönlenir.
+    if (str_ends_with($scriptName, '/public/index.php') || $scriptName === '/public/index.php' || str_ends_with($scriptName, '/public/install.php')) {
+        $scriptDir = str_replace('\\', '/', dirname(dirname($scriptName)));
+    } else {
+        $scriptDir = str_replace('\\', '/', dirname($scriptName));
+    }
+    $scriptDir = ($scriptDir === '/' || $scriptDir === '.' || $scriptDir === '\\') ? '' : rtrim($scriptDir, '/');
     $baseUrl = ($isHttps ? 'https' : 'http') . '://' . $host . $scriptDir;
 } else {
     $baseUrl = 'http://localhost:8000';
 }
 
-$root = dirname(__DIR__);
+$envMode = $env('APP_ENV');
+$debugEnv = $env('APP_DEBUG');
+$timezoneEnv = $env('APP_TIMEZONE');
+$dbPathEnv = $env('DB_PATH');
+$uploadsEnv = $env('UPLOADS_DIR');
+$cronEnv = $env('CRON_KEY');
 
 return [
-    'env' => $env('APP_ENV', 'production'),
-    'debug' => $env('APP_DEBUG', '0') === '1',
-    'timezone' => $env('APP_TIMEZONE', 'Europe/Istanbul'),
+    'env' => $envMode !== null ? $envMode : (string) $fromFile('env', 'production'),
+    'debug' => $debugEnv !== null ? $debugEnv === '1' : (bool) $fromFile('debug', false),
+    'timezone' => $timezoneEnv !== null ? $timezoneEnv : (string) $fromFile('timezone', 'Europe/Istanbul'),
     'base_url' => $baseUrl,
-    'db_path' => $env('DB_PATH', $root . '/storage/database.sqlite'),
-    'upload_dir' => $root . '/public/uploads',
+    'db_path' => $dbPathEnv !== null ? $dbPathEnv : (string) $fromFile('db_path', $storageDir . '/database.sqlite'),
+    'upload_dir' => $uploadsEnv !== null ? $uploadsEnv : (string) $fromFile('upload_dir', $root . '/public/uploads'),
+    'cron_key' => $cronEnv !== null ? $cronEnv : (string) $fromFile('cron_key', ''),
     'upload_max_bytes' => 5 * 1024 * 1024,
 ];

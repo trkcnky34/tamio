@@ -164,6 +164,43 @@ $liveNonce = \App\Core\Security::nonce();
 $cachedOut = \App\Core\PageCache::get($cacheKeyOff);
 check(is_string($cachedOut) && str_contains($cachedOut, 'nonce="' . $liveNonce . '"') && str_contains($cachedOut, '<span>__TAMIO_CSP_NONCE__</span>'), 'PageCache statik __TAMIO_CSP_NONCE__ ifadesini canli nonce ile degistirmez');
 \App\Core\PageCache::forgetUrl('/cache-consent-test');
+
+// Kurulum sınıfı regresyonları (web sihirbazı ve seed.php aynı sınıfı kullanır).
+$installTmp = sys_get_temp_dir() . '/tamio-install-bot-' . getmypid();
+@mkdir($installTmp, 0775, true);
+putenv('TAMIO_STORAGE_DIR=' . $installTmp);
+$installer = new \App\Core\Installer(dirname(__DIR__), [
+    'db_path' => $installTmp . '/database.sqlite',
+    'upload_dir' => $installTmp . '/uploads',
+]);
+check(!$installer->isInstalled(), 'Kurulum sınıfı boş klasörü kurulu saymaz');
+$requirementKeys = array_column($installer->requirements(), 'key');
+foreach (['php', 'pdo_sqlite', 'fts5', 'gd', 'mbstring', 'dom', 'curl', 'storage_write', 'uploads_write'] as $requiredKey) {
+    check(in_array($requiredKey, $requirementKeys, true), 'Kurulum gereksinimleri ' . $requiredKey . ' maddesini içerir');
+}
+$installKey = $installer->ensureInstallKey();
+check(is_string($installKey) && preg_match('/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/', $installKey) === 1, 'Kurulum kodu rastgele ve okunaklı biçimde üretilir');
+check(is_file($installer->keyPath()) && $installer->verifyInstallKey(strtolower(str_replace('-', '', (string) $installKey))), 'Kurulum kodu dosyadan doğrulanır (tire ve küçük harf hoş görülür)');
+check(!$installer->verifyInstallKey('YANLIS-KOD'), 'Yanlış kurulum kodu reddedilir');
+for ($i = 0; $i < \App\Core\Installer::MAX_KEY_ATTEMPTS; $i++) {
+    $installer->recordKeyFailure('127.0.0.1');
+}
+check(!$installer->keyAttemptStatus('127.0.0.1')['allowed'], 'Kurulum kodunda deneme sınırı vardır');
+check(\App\Core\Installer::passwordProblem('admin123', 'admin') !== null, 'Zayıf yönetici şifresi reddedilir');
+check(\App\Core\Installer::passwordProblem('GucluSifre!2026', 'admin') === null, 'Güçlü yönetici şifresi kabul edilir');
+check(\App\Core\Installer::passwordProblem('GucluSifre!2026', 'guclu') !== null, 'Kullanıcı adı içeren şifre reddedilir');
+$siteCheck = $installer->validateSiteInput(['site_title' => 'Alt Site', 'site_url' => 'https://ornek.com/tamio/', 'timezone' => 'Europe/Istanbul']);
+check($siteCheck['errors'] === [] && $siteCheck['values']['site_url'] === 'https://ornek.com/tamio', 'Alt klasör site adresi normalize edilir');
+check($installer->validateSiteInput(['site_title' => 'Site', 'site_url' => 'ftp://ornek.com', 'timezone' => 'Europe/Istanbul'])['errors'] !== [], 'Geçersiz site adresi reddedilir');
+$adminCheck = $installer->validateAdminInput(['admin_username' => 'admin', 'admin_email' => 'admin@example.com', 'admin_password' => 'GucluSifre!2026', 'admin_password_confirm' => 'GucluSifre!2026']);
+check($adminCheck['errors'] === [] && password_verify('GucluSifre!2026', $adminCheck['values']['admin_password_hash']), 'Yönetici girdisi şifre özetiyle doğrulanır');
+check(!str_contains($adminCheck['values']['admin_password_hash'], 'GucluSifre!2026'), 'Yönetici şifresi düz metin olarak tutulmaz');
+$installer->clearKeyFailures('127.0.0.1');
+putenv('TAMIO_STORAGE_DIR');
+@array_map('unlink', glob($installTmp . '/*') ?: []);
+@rmdir($installTmp . '/uploads');
+@rmdir($installTmp);
+
 @unlink($tmpDb);
 echo "\n";
 exit($failures === 0 ? 0 : 1);

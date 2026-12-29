@@ -36,10 +36,6 @@ if (!is_dir($storageDir)) {
 }
 ini_set('error_log', $storageDir . '/php-error.log');
 
-Database::init((string) config('db_path'), ROOT_PATH . '/database/schema.sql');
-Settings::load();
-App\Core\PluginManager::loadActive();
-
 set_exception_handler(static function (Throwable $exception): void {
     error_log((string) $exception);
     if (PHP_SAPI !== 'cli' && !headers_sent()) {
@@ -53,6 +49,18 @@ set_exception_handler(static function (Throwable $exception): void {
     }
     exit(1);
 });
+
+if (!defined('TAMIO_INSTALL_BOOTSTRAP')) {
+    // Kurulu değilse tüm adresler sihirbaza yönlensin.
+    if (PHP_SAPI !== 'cli' && !(new App\Core\Installer(ROOT_PATH))->isInstalled()) {
+        $installUrl = rtrim((string) config('base_url', ''), '/') . '/install.php';
+        header('Location: ' . $installUrl, true, 302);
+        exit;
+    }
+    Database::init((string) config('db_path'), ROOT_PATH . '/database/schema.sql');
+    Settings::load();
+    App\Core\PluginManager::loadActive();
+}
 
 if (PHP_SAPI !== 'cli') {
     Security::startSession();

@@ -21,7 +21,8 @@ $env = array_merge(getenv() ?: [], [
     'APP_ENV' => 'local',
     'APP_DEBUG' => '1',
     'ADMIN_USERNAME' => 'admin',
-    'ADMIN_PASSWORD' => 'admin123',
+    'ADMIN_PASSWORD' => 'GucluSifre!2026',
+    'TAMIO_STORAGE_DIR' => $tmp,
     'ADMIN_EMAIL' => 'admin@example.com',
 ]);
 
@@ -311,7 +312,7 @@ check($status === 200 && str_contains($body, 'PHP ile Hafif'), 'Tam LLM metni ya
 $loginToken = csrf_token($body);
 [$status, $body, $cookie, $location] = http_request('POST', $base . '/admin/login', http_build_query([
     'username' => 'admin',
-    'password' => 'admin123',
+    'password' => 'GucluSifre!2026',
     '_token' => $loginToken,
 ]), 'tamio_session=' . $cookie);
 check($status === 302 && str_contains($location, '/admin'), 'Yönetici girişi başarılı');

@@ -16,3 +16,5 @@ jobs:
         run: php tests/run.php
       - name: Bot tests
         run: php tests/bot.php
+      - name: Installer tests
+        run: php tests/installer.php

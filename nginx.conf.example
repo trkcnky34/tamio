@@ -1,0 +1,73 @@
+# Tamio Nginx örnekleri
+# .htaccess dosyaları Nginx'te çalışmaz. Aşağıdaki iki seçenekten birini kullanın.
+
+# ---------------------------------------------------------------------------
+# SEÇENEK 1 (ÖNERİLEN): Belge kökü (root) public klasörü olsun.
+# storage, src, database ve config klasörleri web kökünün dışında kalır.
+# ---------------------------------------------------------------------------
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ornek.com www.ornek.com;
+
+    root /var/www/tamio/public;
+    index index.php;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Yüklenen ve tema klasörlerinde PHP çalıştırma.
+    location ~* ^/(uploads|themes)/.*\.(php|php3|php4|php5|phtml|phar|pl|py|jsp|asp|sh|cgi)$ {
+        deny all;
+    }
+
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+}
+
+# ---------------------------------------------------------------------------
+# SEÇENEK 2: Belge kökü public yapılamıyorsa (proje kökü /var/www/tamio).
+# İstekler sessizce public/ klasörüne yönlenir; hassas klasörler reddedilir.
+# ---------------------------------------------------------------------------
+# server {
+#     listen 80;
+#     listen [::]:80;
+#     server_name ornek.com www.ornek.com;
+#
+#     root /var/www/tamio;
+#     index public/index.php;
+#
+#     location ~ ^/(storage|src|database|config)/ {
+#         deny all;
+#     }
+#
+#     location ~ /\.(?!well-known) {
+#         deny all;
+#     }
+#
+#     location = /.env {
+#         deny all;
+#     }
+#
+#     location / {
+#         rewrite ^/(?!public/)(.*)$ /public/$1 last;
+#     }
+#
+#     location ~* ^/public/(uploads|themes)/.*\.(php|php3|php4|php5|phtml|phar|pl|py|jsp|asp|sh|cgi)$ {
+#         deny all;
+#     }
+#
+#     location ~ \.php$ {
+#         include fastcgi_params;
+#         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+#         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+#     }
+# }

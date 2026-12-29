@@ -21,6 +21,8 @@ $router->get('/robots.txt', [App\Controllers\SiteController::class, 'robots']);
 $router->get('/llms.txt', [App\Controllers\SiteController::class, 'llms']);
 $router->get('/llms-full.txt', [App\Controllers\SiteController::class, 'llmsFull']);
 $router->get('/ads.txt', [App\Controllers\SiteController::class, 'adsTxt']);
+$router->get('/cron/{key}', [App\Controllers\CronController::class, 'run']);
+$router->post('/cron/{key}', [App\Controllers\CronController::class, 'run']);
 
 // ---- Yönetim: oturum ----
 $router->get('/admin/sifre-sifirla', [App\Controllers\AuthController::class, 'showForgot']);

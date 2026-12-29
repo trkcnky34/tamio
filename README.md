@@ -82,19 +82,24 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 
 ## Kurulum
 
-```bash
-# 1) Yönetici, ayarlar, reklam alanları ve demo içeriği oluştur
-php database/seed.php
+Kurulum artık tarayıcıdan yapılır: proje dosyalarını hostinge yükleyip siteyi açın; kurulmamış sitede tüm adresler `install.php` sihirbazına yönlenir. Adımlar ve ekran ekran anlatım için [KURULUM.md](KURULUM.md) dosyasına bakın.
 
-# 2) Yerleşik sunucuyla çalıştır
+```bash
+# Geliştirme için yerel sunucu
 php -S 127.0.0.1:8000 -t public public/router.php
 ```
 
 - Site: http://127.0.0.1:8000
 - Yönetim: http://127.0.0.1:8000/admin
-- İlk giriş: `admin` ve kurulumun ekrana yazdığı geçici şifre — **hemen Hesabım sayfasından yeni bir şifre belirleyin.**
+- Sihirbaz: http://127.0.0.1:8000/install.php (kurulum kodu `storage/install-key.txt` içinde)
 
-`ADMIN_PASSWORD` ortam değişkeni boşsa `seed.php` rastgele bir geçici şifre üretir ve ekrana yazar. Kendi ilk şifrenizi belirlemek için kurulumdan önce `ADMIN_PASSWORD` değişkenini ayarlayın. Veritabanı `storage/database.sqlite` dosyasında oluşur; şema ilk çalıştırmada `database/schema.sql` dosyasından kurulur.
+### Terminalden kurulum
+
+```bash
+ADMIN_PASSWORD='GucluSifre!2026' php database/seed.php
+```
+
+`seed.php` web sihirbazıyla aynı `Installer` sınıfını kullanır. Yönetici şifresi en az 10 karakter olmalı; büyük harf, küçük harf ve rakam içermelidir. Şifre ekrana veya günlüğe yazılmaz. Ayarlar `storage/config.php` dosyasına yazılır; öncelik sırası ortam değişkeni > `storage/config.php` > varsayılan. Veritabanı `storage/database.sqlite` dosyasında oluşur; şema `database/schema.sql` dosyasından kurulur.
 
 ### macOS kurulumu
 
@@ -120,7 +125,7 @@ chmod -R u+w storage public/uploads
 
 ### Apache / paylaşımlı hosting
 
-Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.htaccess` temiz adresleri `index.php` dosyasına yönlendirir. `storage/` ve `src/` klasörleri web’den erişilebilir olmamalıdır. `storage/` ve `public/uploads/` klasörlerine yazma izni verin.
+Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.htaccess` temiz adresleri `index.php` dosyasına yönlendirir. Belge kökü değiştirilemiyorsa kök `.htaccess` istekleri `public/` klasörüne yönlendirir ve `storage`, `src`, `database`, `config` klasörlerini web’den kapatır. Nginx için `nginx.conf.example` dosyasındaki ayarı kullanın. `storage/` ve `public/uploads/` klasörlerine yazma izni verin.
 
 ### Ortam değişkenleri
 
@@ -132,15 +137,18 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
 | `APP_ENV` | `production` veya `local` |
 | `APP_DEBUG` | Canlıda `0` |
 | `DB_PATH` | SQLite dosya yolu |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | İlk kurulum yönetici bilgileri (`ADMIN_PASSWORD` boşsa rastgele geçici şifre üretilir) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | Terminalden kurulum yönetici bilgileri (`ADMIN_PASSWORD` zorunlu ve güçlü olmalı) |
+| `CRON_KEY` | Web cron adresindeki gizli anahtar (yoksa `storage/config.php` içindeki `cron_key` kullanılır) |
 | `AI_API_KEY`, `AI_PROVIDER`, `AI_MODEL`, `AI_BASE_URL` | İçerik botu ve AI yazım yardımcısı (boşsa şablon modu) |
 | `TRUST_PROXY` | Ters vekil (Cloudflare/Nginx) arkasında `1` |
 
 ### Yapay zekâ ve bot ayarları
 
-İçerik botu ve AI yazım yardımcısı için API anahtarı ortam değişkeniyle verilir: `AI_API_KEY`, `AI_PROVIDER` (`openai` veya `gemini`), `AI_MODEL` ve `AI_BASE_URL` (isteğe bağlı). Anahtar girilmemişse bot şablon modunda çalışır. Bot kaynakları, yazarlar ve çalışma geçmişi `/admin/bot` altındadır. Zamanlanmış çalıştırma için sunucu cron’una `php bin/cron.php` komutunu ekleyebilirsiniz.
+İçerik botu ve AI yazım yardımcısı için API anahtarı ortam değişkeniyle verilir: `AI_API_KEY`, `AI_PROVIDER` (`openai` veya `gemini`), `AI_MODEL` ve `AI_BASE_URL` (isteğe bağlı). Anahtar girilmemişse bot şablon modunda çalışır. Bot kaynakları, yazarlar ve çalışma geçmişi `/admin/bot` altındadır. Zamanlanmış çalıştırma için sunucu cron’una `php bin/cron.php` komutunu ekleyebilirsiniz. Terminal yoksa `/cron/{cron_key}` adresi aynı görevi gizli anahtarla çalıştırır; adres kurulum bitti ekranında ve `storage/config.php` içinde görünür.
 
 ## cPanel hosting kurulumu (adım adım)
+
+> Tarayıcıdan kurulum için güncel adımlar [KURULUM.md](KURULUM.md) dosyasındadır. Aşağıdaki notlar manuel kurulum ve ortam değişkenleri içindir.
 
 1. **PHP sürümü ve eklentiler**
    - cPanel’de **MultiPHP Manager** (veya “Select PHP Version”) ile alan adı için **PHP 8.1 veya üzeri** seçin.
@@ -255,3 +263,11 @@ storage/          SQLite veritabanı, yedekler, önbellek ve hata günlüğü (g
 - Görsel yükleme için GD eklentisi gerekir; yoksa görsel URL alanını kullanın.
 - Canlıya çıkmadan önce: `APP_DEBUG=0`, `APP_URL` ayarı, güçlü yönetici şifresi, 2FA, HTTPS ve `storage/` klasörünün web’den kapalı olması.
 - Bülten (e-posta aboneliği) ve çoklu dil desteği henüz yoktur.
+
+## Dağıtım paketi
+
+```bash
+php bin/build-release.php
+```
+
+Temiz paket `dist/tamio-<surum>.zip` olarak oluşur. Veritabanı, yedekler, günlükler, yüklenen görseller, testler ve geliştirme klasörleri pakete girmez. Sürüm `VERSION` dosyasındadır.
