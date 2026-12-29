@@ -7,24 +7,43 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 ## Özellikler
 
 **Ön yüz**
-- Ana sayfa, kategori arşivleri, yazı ve sayfa görünümleri, arama, sayfalama
+- Ana sayfa, kategori ve etiket arşivleri, yazı ve sayfa görünümleri, arama, sayfalama
 - Duyarlı (responsive) tasarım, tek H1, semantik HTML, erişilebilir odak stilleri
-- Öne çıkan görsel, okuma süresi, ilgili yazılar, son yazılar ve kategori widget’ları
+- Öne çıkan görsel, okuma süresi, ilgili yazılar, son yazılar, popüler yazılar ve kategori widget’ları
+- Okuma listesi (tarayıcıda saklanır), yazı boyutu seçimi (A- / A / A+)
+- Paylaşım düğmeleri (X, Facebook, LinkedIn, WhatsApp, e-posta; harici betik yok)
+- Yazılarda yorum ve yanıt akışı
+- İletişim formu (honeypot, IP tabanlı hız sınırı, CSRF)
+- Çerez bildirimi ve KVKK taslağı; onay verilmeden AdSense betiği yüklenmez
+- 5 hazır tema: `dergi`, `gazete`, `gece`, `minimal`, `renkli` (klasör tabanlı şablonlar)
 
 **Yönetim paneli** (`/admin`)
-- Oturum açma, deneme sınırı (5 hatalı denemede 10 dk kilit)
-- Panel: istatistikler ve son yazılar
-- Yazılar ve sayfalar: oluştur, düzenle, sil; taslak/yayında durumu; slug; özet; SEO başlığı ve açıklaması; öne çıkan görsel yükleme (GD ile yeniden kodlama) veya URL
-- Kategoriler: ekle, düzenle, sil
-- Reklam alanları: AdSense yayıncı kimliği, alan bazlı açma/kapatma, reklam birimi kimliği, en az yükseklik, özel reklam kodu, geliştirme için yer tutucu modu
+- Oturum açma, 5 hatalı denemede 10 dk kilit, oturum zaman aşımı, rol tabanlı erişim (`admin`, `editor`, `author`)
+- Şifre sıfırlama bağlantısı (hash’li tek kullanımlık token) ve iki adımlı doğrulama (2FA, yedek kodlar)
+- Panel: istatistikler, son yazılar, ziyaret özeti, uyarılar
+- Yazılar ve sayfalar: oluştur, düzenle, sil/çöpe taşı, geri yükle, kalıcı sil, toplu işlem, taslak/yayında/zamanlanmış durumu, slug, özet, SEO başlığı ve açıklaması, revizyon geçmişi, otomatik taslak kaydı, taslak önizlemesi
+- Editör: Markdown/HTML modu, araç çubuğu, bağlantı ve görsel ekleme, sürükle-bırak yükleme, kelime sayacı, içerik içi reklam yerleşimi
+- Yapay zekâ yazım yardımcısı (OpenAI uyumlu veya Gemini)
+- Medya kütüphanesi: tekil/toplu yükleme, GD ile yeniden kodlama ve WebP üretimi, alt metin, kaynak alanı, görsel değiştirme, kullanımda olanları silmeme, yazıya ekleme
+- Kategoriler ve etiketler
+- Yorum moderasyonu (onay, spam, çöp, yanıt)
+- İletişim mesajları kutusu (`/admin/mesajlar`)
+- Menüler: özel ana menü öğeleri
+- Temalar: etkinleştir, kopyala, düzenle, dosya ekle, ZIP içe/dışa aktar, sürüm geçmişinden geri al, özelleştir (renk, yazı tipi, yarıçap, özel CSS)
+- Reklam alanları: AdSense yayıncı kimliği, alan bazlı açma/kapatma, reklam birimi kimliği, en az yükseklik, özel reklam kodu, yer tutucu modu
+- İçerik botu: kaynak yönetimi (RSS/HTML), yazar profilleri, şablon veya AI ile içerik üretimi, otomatik yayın seçeneği, çalışma geçmişi
+- SEO ve sağlık: SEO denetimi ve analizi, içerik sağlığı, medya erişilebilirliği (alt metin), bağlantı denetimi, 301 yönlendirmeleri
 - Ayarlar: site adı, slogan, açıklama, ana sayfa SEO başlığı, sayfa başına yazı, alt bilgi, sosyal medya, paylaşım görseli, Search Console ve Bing doğrulama kodları
-- Hesabım: şifre değiştirme
+- İçe/dışa aktarım (JSON), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
+- Hesabım: şifre değiştirme, 2FA yönetimi
+- Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
+- Kenar çubuğu: grup başlıklarını aç/kapat ve simge moduna daraltma (tercih tarayıcıda saklanır)
 
 **Reklam alanları (AdSense uyumlu)**
 - `header`, `home_infeed`, `article_inline`, `sidebar`, `footer` yerleşimleri
 - Her reklam “Reklam” etiketiyle gösterilir; kutu için en az yükseklik ayrılır (düzen kaymasını önler)
 - Yazı içi reklam ikinci paragraftan sonra eklenir
-- AdSense betiği yalnızca yayıncı kimliği ve etkin bir reklam birimi varsa yüklenir
+- AdSense betiği yalnızca yayıncı kimliği ve etkin bir reklam birimi varsa yüklenir; ayrıca ziyaretçi çerez onayı gerekir
 - `/ads.txt` yayıncı kimliğinden otomatik üretilir, ek satır eklenebilir
 
 **SEO**
@@ -33,6 +52,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - `/sitemap.xml`, `/feed.xml` (RSS 2.0), `/robots.txt`
 - Arama ve 404 sayfaları `noindex`
 - Statik dosyalarda sürüm damgası (`?v=`), harici betik yok, sayfada tek H1
+- IndexNow anahtar dosyası ve 301 yönlendirme yönetimi
 
 **LLM (yapay zekâ) aramaları**
 - `/llms.txt`: site özeti, sayfalar, kategoriler, yazılar ve kaynaklar
@@ -44,15 +64,19 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 **Güvenlik**
 - PDO hazırlanmış sorgular (SQL enjeksiyonu koruması)
 - `password_hash` / `password_verify`; oturum çerezleri HttpOnly, SameSite=Lax, HTTPS’te Secure
-- Tüm yönetim formlarında CSRF belirteci
-- Çıktı kaçışı (`e()`), yönetici HTML içeriği için DOM tabanlı beyaz liste temizleyici
-- Görsel yüklemede boyut, tür (gerçek MIME) ve çözünürlük denetimi; GD ile yeniden kodlama; rastgele dosya adı
-- CSP (nonce’lu JSON-LD, AdSense alan adlarına izin), nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy
-- `uploads/` klasöründe PHP çalıştırmayı engelleyen `.htaccess`
+- Tüm yönetim formlarında CSRF belirteci (`verify_csrf()`)
+- Çıktı kaçışı (`e()` / `json_encode` bayrakları), DOM tabanlı HTML beyaz listesi (`Security::sanitizeHtml()`)
+- Görsel yüklemede boyut, gerçek MIME (`finfo`) ve çözünürlük denetimi; GD ile yeniden kodlama; rastgele dosya adı
+- Gömme (iframe) alan adı ve `allow` izin listesi; CSP `frame-src` aynı listeyi kullanır
+- Harici adreslerde SSRF koruması (`Security::isSafeExternalUrl()`) ve yanıt boyutu sınırı
+- İletişim formunda IP tabanlı hız sınırı
+- ZIP tema içe aktarmada dosya sayısı, açılmış boyut ve uzantı sınırları
+- CSP (nonce’lu JSON-LD, onaylı AdSense alan adları), nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy
+- `public/uploads/` ve `public/themes/` klasörlerinde PHP çalıştırmayı engelleyen `.htaccess`
 
 ## Gereksinimler
 
-- PHP 8.1 veya üzeri (geliştirmede PHP 8.4 ile denendi)
+- PHP 8.1 veya üzeri (geliştirmede PHP 8.5 ile denendi)
 - Eklentiler: `pdo_sqlite`, `sqlite3`, `mbstring`, `dom`, `openssl`, `fileinfo`, `gd` (görsel yükleme için)
 - Apache (`mod_rewrite`) veya PHP yerleşik sunucusu
 
@@ -74,7 +98,7 @@ php -S 127.0.0.1:8000 -t public public/router.php
 
 ### macOS kurulumu
 
-macOS'ta PHP hazır gelmez. Homebrew ile kurun:
+macOS’ta PHP hazır gelmez. Homebrew ile kurun:
 
 ```bash
 brew install php
@@ -85,20 +109,14 @@ php -m | grep -Ei 'pdo_sqlite|mbstring|dom|openssl|fileinfo|gd'
 
 Dosyaları iki yolla alabilirsiniz:
 
-- **Zip:** `unzip tamio-surum-214f71b.zip && cd tamio`
+- **Zip:** `unzip tamio-surum.zip && cd tamio`
 - **Git:** `git clone https://github.com/trkcnky34/tamio.git && cd tamio`
 
-Zip'te mevcut veritabanı (`storage/database.sqlite`) ve `public/uploads/` hazır gelir. Git klonunda bu iki klasörü zip'ten kopyalayın; sıfırdan kurulum için `php database/seed.php` çalıştırın.
-
-Yazma izni verin ve yerel sunucuyu başlatın:
+Git klonunda sıfırdan kurulum için `php database/seed.php` çalıştırın. Yazma izinlerini verin:
 
 ```bash
 chmod -R u+w storage public/uploads
-php -S 127.0.0.1:8000 -t public public/router.php
 ```
-
-- Site: http://127.0.0.1:8000
-- Yönetim: http://127.0.0.1:8000/admin
 
 ### Apache / paylaşımlı hosting
 
@@ -115,6 +133,12 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
 | `APP_DEBUG` | Canlıda `0` |
 | `DB_PATH` | SQLite dosya yolu |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | İlk kurulum yönetici bilgileri (`ADMIN_PASSWORD` boşsa rastgele geçici şifre üretilir) |
+| `AI_API_KEY`, `AI_PROVIDER`, `AI_MODEL`, `AI_BASE_URL` | İçerik botu ve AI yazım yardımcısı (boşsa şablon modu) |
+| `TRUST_PROXY` | Ters vekil (Cloudflare/Nginx) arkasında `1` |
+
+### Yapay zekâ ve bot ayarları
+
+İçerik botu ve AI yazım yardımcısı için API anahtarı ortam değişkeniyle verilir: `AI_API_KEY`, `AI_PROVIDER` (`openai` veya `gemini`), `AI_MODEL` ve `AI_BASE_URL` (isteğe bağlı). Anahtar girilmemişse bot şablon modunda çalışır. Bot kaynakları, yazarlar ve çalışma geçmişi `/admin/bot` altındadır. Zamanlanmış çalıştırma için sunucu cron’una `php bin/cron.php` komutunu ekleyebilirsiniz.
 
 ## cPanel hosting kurulumu (adım adım)
 
@@ -124,16 +148,16 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
    - Değişiklikleri kaydedip “Apply” deyin.
 
 2. **Dosyaları yükleme**
-   - Proje dosyalarını (`.claude/` hariç tümü) FTP veya cPanel **File Manager** ile sunucuya yükleyin, örn. `public_html/tamio/` klasörüne.
+   - Proje dosyalarını FTP veya cPanel **File Manager** ile sunucuya yükleyin, örn. `public_html/tamio/` klasörüne.
    - `storage/` ve `public/uploads/` klasörlerinin yüklendiğinden emin olun.
 
 3. **Belge kökünü (document root) `public/` yapma**
    - cPanel’de alan adının **Document Root** ayarını `public_html/tamio/public` (veya yüklediğiniz yola göre `.../public`) olarak değiştirin.
    - Böylece `src/`, `config/`, `storage/` web’den erişilemez; yalnızca `public/` sunulur.
-   - Document root değiştiremiyorsanız, projeyi alan adının kök klasörüne koyup `public/` içindekileri köke taşımayın; hosting sağlayıcınızdan document root değişikliği isteyin.
+   - Document root değiştiremiyorsanız, hosting sağlayıcınızdan document root değişikliği isteyin.
 
 4. **Yazma izinleri**
-   - `storage/` klasörüne ve `public/uploads/` klasörüne yazma izni verin (genellikle `755` veya `775`).
+   - `storage/` ve `public/uploads/` klasörlerine yazma izni verin (genellikle `755` veya `775`).
    - Dosyalar `644` izniyle kalabilir.
    - İlk çalıştırmada `storage/database.sqlite` otomatik oluşturulur; `storage/php-error.log` da buraya yazılır.
 
@@ -167,13 +191,16 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
 
 ## Otomatik testler
 
-Temel akışları doğrulamak için:
-
 ```bash
+find src views public database tests bin config plugins -name '*.php' -print0 | xargs -0 -n1 php -l
 php tests/run.php
+php tests/bot.php
 ```
 
-Test; geçici bir veritabanı ve PHP yerleşik sunucusu kullanır; giriş, yazı oluşturma/silme, CSRF reddi, sitemap, robots.txt, llms.txt ve Markdown çıktısını kontrol eder.
+- `tests/run.php`: geçici bir veritabanı ve PHP yerleşik sunucusu kullanır; giriş, 2FA, yazı oluşturma/silme, CSRF reddi, medya, yorum, içe/dışa aktarım, reklam ayarları, güvenlik ve erişim denetimlerini kontrol eder.
+- `tests/bot.php`: güvenlik yardımcıları (iframe, HTML temizleme, SSRF, CSP), bot ve AI davranışı, sayfa önbelleği gibi birim testlerini çalıştırır.
+
+Testler gerçek veritabanına dokunmaz; test verisi ayrı veritabanında ve geçici klasörlerde tutulur.
 
 ## AdSense kurulumu
 
@@ -183,7 +210,13 @@ Test; geçici bir veritabanı ve PHP yerleşik sunucusu kullanır; giriş, yazı
 4. “Yer tutucu göster” seçeneğini kapatın. (Demo kurulumda açıktır; kutuların yerini görmek için.)
 5. `https://alanadiniz.com/ads.txt` adresini AdSense kontrol panelinde doğrulayın.
 
-Reklam alanları: üst alan (menü altı), ana sayfa akışı (2. karttan sonra), yazı içi (2. paragraftan sonra), kenar çubuğu, alt alan. Yerleşim adları `src/Models/AdSlot.php` dosyasındadır.
+Reklam alanları: üst alan (menü altı), ana sayfa akışı (2. karttan sonra), yazı içi (2. paragraftan sonra), kenar çubuğu, alt alan. Yerleşim adları `src/Models/AdSlot.php` dosyasındadır. AdSense betiği yalnızca ziyaretçi çerez onayı verdikten sonra yüklenir.
+
+## KVKK ve çerez onayı
+
+- `/kvkk` sayfası taslak metin içerir. Şirket adı, adres, e-posta ve telefon alanlarını **kendiniz doldurmanız gerekir**; metni hukuki danışmanınıza kontrol ettirin.
+- Çerez bildirimi yalnızca zorunlu çerezleri anlatır. Onay `cookie_consent` çereziyle (1 yıl) saklanır; reklam veya analiz kodu bu onay olmadan yüklenmez.
+- `/iletisim` formundan gelen mesajlar **Yönetim → Mesajlar** ekranında görünür.
 
 ## SEO ve LLM kontrolü
 
@@ -194,33 +227,25 @@ Yayından sonra şu adresleri kontrol edin:
 - Yazı sayfası kaynak kodunda JSON-LD (`BlogPosting`, `BreadcrumbList`), canonical, Open Graph etiketleri
 - Google Search Console’a `/sitemap.xml` adresini ekleyin
 
+## Eklentiler
+
+`plugins/` altındaki her klasör bir eklentidir (`plugin.json` + `plugin.php`). Yönetim panelindeki **Eklentiler** sayfasından etkinleştirilip devre dışı bırakılır. `plugins/hello/` sayfa altına kısa bir not ekleyen örnek eklentidir; canlıda kullanmak istemezseniz devre dışı bırakabilir veya klasörü kaldırabilirsiniz.
+
 ## Dizin yapısı
 
 ```text
+bin/              komut satırı betikleri (cron vb.)
 config/           yapılandırma
 database/         şema ve kurulum betiği (seed.php)
-public/           web kökü (index.php, router.php, assets/, uploads/)
-src/Core/         yönlendirici, veritabanı, oturum, CSRF, SEO, güvenlik, Markdown dönüştürücü
+plugins/          eklentiler (örnek: hello)
+public/           web kökü (index.php, router.php, assets/, themes/, uploads/)
+src/Core/         yönlendirici, veritabanı, oturum, CSRF, SEO, güvenlik, tema, önbellek
 src/Controllers/  ön yüz ve yönetim denetleyicileri
-src/Models/       Post, Category, User, AdSlot
+src/Models/       Post, Category, User, Media, AdSlot, Menu, PageView, vb.
+src/Services/     içerik botu, AI istemcisi, makale çıkarıcı, yayın servisi
 views/            şablonlar (site/ ve admin/)
-storage/          SQLite veritabanı ve hata günlüğü (git dışı)
-.claude/          ECC agent ve skill kurulumu (bkz. aşağıda)
-```
-
-## ECC agent ve skill kullanımı
-
-Proje, [affaan-m/ECC](https://github.com/affaan-m/ECC) deposundan proje içi kurulumla gelen skill ve agent’ları içerir (`.claude/`):
-
-- Skill’ler: `seo`, `security-review`, `backend-patterns`, `frontend-patterns`, `coding-standards`, `accessibility`, `mysql-patterns` ve bağlı diğerleri
-- Agent’lar: `seo-specialist`, `php-reviewer`, `security-reviewer`, `code-reviewer`, `a11y-architect` ve diğerleri
-
-Bu projede uygulanan rehberler: ECC `seo` (tek H1, benzersiz başlık/açıklama, canonical, JSON-LD, sitemap/robots, Core Web Vitals için yükseklik ayırma), ECC `security-review` (hazırlanmış sorgular, CSRF, oturum çerezi, çıktı temizleme, güvenli dosya yükleme, güvenlik başlıkları) ve ECC `php-reviewer` (PSR-12 yaklaşımı, `declare(strict_types=1)`, tip ipuçları).
-
-Yeniden kurmak veya farklı skill eklemek için:
-
-```bash
-npx ecc-universal@2.2.3 install --target claude-project --skills seo,security-review,backend-patterns,frontend-patterns,coding-standards,accessibility
+tests/            otomatik testler (run.php, bot.php)
+storage/          SQLite veritabanı, yedekler, önbellek ve hata günlüğü (git dışı)
 ```
 
 ## Notlar
@@ -228,4 +253,5 @@ npx ecc-universal@2.2.3 install --target claude-project --skills seo,security-re
 - SQLite seçildi çünkü ek veritabanı sunucusu gerektirmez. Tüm sorgular PDO üzerinden hazırlanmış ifadelerle çalışır.
 - Özel reklam kodu alanı yönetici tarafından girilen HTML’i olduğu gibi ekler; yalnızca güvendiğiniz kodu yapıştırın.
 - Görsel yükleme için GD eklentisi gerekir; yoksa görsel URL alanını kullanın.
-- Canlıya çıkmadan önce: `APP_DEBUG=0`, `APP_URL` ayarı, güçlü yönetici şifresi, HTTPS ve `storage/` klasörünün web’den kapalı olması.
+- Canlıya çıkmadan önce: `APP_DEBUG=0`, `APP_URL` ayarı, güçlü yönetici şifresi, 2FA, HTTPS ve `storage/` klasörünün web’den kapalı olması.
+- Bülten (e-posta aboneliği) ve çoklu dil desteği henüz yoktur.

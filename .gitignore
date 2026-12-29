@@ -9,5 +9,6 @@ storage/preview.key
 public/uploads/
 tests/run.*.log
 .env
+.DS_Store
 .claude/
 .impeccable/
