@@ -8,15 +8,20 @@ use SQLite3;
 
 final class BackupManager
 {
+    public static function backupDirectory(): string
+    {
+        return rtrim((string) config('storage_dir', ROOT_PATH . '/storage'), '/\\') . '/backups';
+    }
+
     private static function directory(): string
     {
-        return ROOT_PATH . '/storage/backups';
+        return self::backupDirectory();
     }
 
     /** @return array{file:string,size:int,modified:int}|null */
     public static function create(string $kind = 'manual'): ?array
     {
-        if (!class_exists(SQLite3::class) || !in_array($kind, ['manual', 'daily', 'pre-restore'], true)) {
+        if (!class_exists(SQLite3::class) || !in_array($kind, ['manual', 'daily', 'pre-restore', 'pre-update'], true)) {
             return null;
         }
         $dir = self::directory();

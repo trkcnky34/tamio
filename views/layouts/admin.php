@@ -77,6 +77,7 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
         ['label' => 'Genel', 'path' => '/admin/ayarlar'],
         ['label' => 'İçe / Dışa Aktar', 'path' => '/admin/icerik'],
         ['label' => 'Yedekler', 'path' => '/admin/yedekler'],
+        ['label' => 'Güncelleme', 'path' => '/admin/guncelleme'],
         ['label' => 'Denetim', 'path' => '/admin/denetim'],
         ['label' => 'API Tokenler', 'path' => '/admin/api-tokenler'],
         ['label' => 'Webhooks', 'path' => '/admin/webhooks'],
@@ -146,7 +147,8 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
                         <?php $navLink('Görünüm', '/admin/temalar', '▦', ['/admin/temalar', '/admin/tema-ozellestir', '/admin/menuler']); ?>
                         <?php $navLink('Reklamlar', '/admin/reklamlar', '▱'); ?>
                         <?php $navLink('Kullanıcılar', '/admin/kullanicilar', '♙'); ?>
-                        <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙', ['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler']); ?>
+                        <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙', ['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/guncelleme', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler']); ?>
+                        <?php $navLink('Güncelleme', '/admin/guncelleme', '⇧'); ?>
                     </div>
                 </section>
             <?php endif; ?>

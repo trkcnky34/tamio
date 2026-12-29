@@ -57,6 +57,28 @@ if (!defined('TAMIO_INSTALL_BOOTSTRAP')) {
         header('Location: ' . $installUrl, true, 302);
         exit;
     }
+    if (PHP_SAPI !== 'cli' && App\Core\UpdateManager::isMaintenance()) {
+        $recovered = App\Core\UpdateManager::recoverIfStale();
+        if (!$recovered) {
+            $requestPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+            $basePrefix = rtrim((string) parse_url((string) config('base_url', ''), PHP_URL_PATH), '/');
+            if ($basePrefix !== '' && str_starts_with($requestPath, $basePrefix)) {
+                $requestPath = substr($requestPath, strlen($basePrefix));
+            }
+            $allowedDuringMaintenance = str_starts_with($requestPath, '/admin') || $requestPath === '/install.php' || str_starts_with($requestPath, '/cron/');
+            if (!$allowedDuringMaintenance) {
+                http_response_code(503);
+                header('Retry-After: 120');
+                header('Content-Type: text/html; charset=utf-8');
+                echo '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kısa bir bakım var</title></head>'
+                    . '<body style="margin:0;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;line-height:1.6;color:#16241f;background:#f5f6f2">'
+                    . '<main style="max-width:560px;margin:10vh auto;background:#fff;border:1px solid #d6ddd5;border-radius:14px;padding:24px">'
+                    . '<h1 style="font-size:1.4rem;margin-top:0">Kısa bir bakım var</h1>'
+                    . '<p>Site şu anda güncelleniyor. Lütfen birkaç dakika sonra yeniden deneyin.</p></main></body></html>';
+                exit;
+            }
+        }
+    }
     Database::init((string) config('db_path'), ROOT_PATH . '/database/schema.sql');
     Settings::load();
     App\Core\PluginManager::loadActive();

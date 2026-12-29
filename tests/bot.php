@@ -74,6 +74,7 @@ file_put_contents($feedDir . '/feed.xml', '<?xml version="1.0"?><rss version="2.
     . '<item><title>Kisa Haber</title><link>http://127.0.0.1:8097/missing.md</link><description>Kisa</description></item>'
     . '</channel></rss>');
 file_put_contents($feedDir . '/article.md', str_repeat('Bu uzun bir icerik cumlesidir. ', 20));
+file_put_contents($feedDir . '/releases.json', json_encode(['tag_name' => 'v9.9.9', 'html_url' => 'https://github.com/trkcnky34/tamio/releases/tag/v9.9.9', 'published_at' => '2026-12-01T10:00:00Z']));
 
 $descriptors = [
     0 => ['pipe', 'r'],
@@ -115,6 +116,17 @@ if ($ready) {
 
     putenv('AI_API_KEY=');
     putenv('AI_BASE_URL=');
+
+    // GitHub sürüm bildirimi: yerel sahte yayın akışı, otomatik kurulum yok.
+    $oldFeedUrl = $GLOBALS['config']['update_feed_url'] ?? null;
+    $GLOBALS['config']['update_feed_url'] = 'http://127.0.0.1:8097/releases.json';
+    $releaseCheck = \App\Core\UpdateManager::checkLatest(true);
+    check(($releaseCheck['ok'] ?? false) === true && ($releaseCheck['latest'] ?? '') === '9.9.9' && ($releaseCheck['update_available'] ?? false) === true, 'GitHub sürüm akışı yeni sürümü bildirir');
+    check(\App\Core\UpdateManager::cachedCheck() !== null && \App\Core\UpdateManager::currentVersion() !== '9.9.9', 'Sürüm bildirimi önbelleğe yazılır, kurulum başlamaz');
+    $GLOBALS['config']['update_feed_url'] = 'http://127.0.0.1:1/releases.json';
+    $failedCheck = \App\Core\UpdateManager::checkLatest(true);
+    check(($failedCheck['ok'] ?? true) === false && ($failedCheck['error'] ?? '') !== '', 'Ulaşılamayan sürüm akışı hata döndürür');
+    if ($oldFeedUrl === null) { unset($GLOBALS['config']['update_feed_url']); } else { $GLOBALS['config']['update_feed_url'] = $oldFeedUrl; }
 }
 
 if (is_resource($process)) {
@@ -133,6 +145,7 @@ if (is_resource($process)) {
 }
 @unlink($feedDir . '/feed.xml');
 @unlink($feedDir . '/article.md');
+@unlink($feedDir . '/releases.json');
 @rmdir($feedDir);
 
 // Security: iframe gömme alan adı ve izin listesi.

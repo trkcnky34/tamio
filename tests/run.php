@@ -12,7 +12,7 @@ if (!is_dir($uploads)) {
     mkdir($uploads, 0777, true);
 }
 $dbPath = $tmp . '/database.sqlite';
-$backupDir = $root . '/storage/backups';
+$backupDir = $tmp . '/backups';
 $backupsBefore = array_fill_keys(glob($backupDir . '/tamio-*.sqlite') ?: [], true);
 
 $env = array_merge(getenv() ?: [], [
@@ -1390,6 +1390,19 @@ for ($i = 0; $i < 6; $i++) {
     $lastStatus = $status;
 }
 check($lastStatus === 302, 'Rate limit aşıldığında da yönlendirme döner');
+
+// ---- Güncelleme sayfası: sürüm bildirimi gösterilir, kendiliğinden kurulum yok ----
+$updateProbe = new PDO('sqlite:' . $dbPath);
+$updateProbe->prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('update_check', :value)")->execute([
+    ':value' => json_encode(['ok' => true, 'current' => '1.0.0', 'latest' => '9.9.9', 'update_available' => true, 'url' => 'https://github.com/trkcnky34/tamio/releases/tag/v9.9.9', 'published_at' => '', 'checked_at' => time(), 'error' => '']),
+]);
+$updateProbe = null;
+[$status, $body] = http_request('GET', $base . '/admin/guncelleme', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Tamio güncelleme') && str_contains($body, 'Yeni sürüm var') && str_contains($body, '9.9.9'), 'Güncelleme sayfası yeni sürüm bildirimini gösterir');
+check(str_contains($body, 'enctype="multipart/form-data"') && str_contains($body, 'name="update_zip"') && str_contains($body, 'kendiliğinden indirilmez'), 'Güncelleme sayfası zip yükleme formunu ve otomatik kurulum olmadığını gösterir');
+$updateProbe = new PDO('sqlite:' . $dbPath);
+$updateProbe->exec("DELETE FROM settings WHERE key = 'update_check'");
+$updateProbe = null;
 
 // ---- E-posta ayarları: SMTP, maskeli şifre, test e-postası ve hata kaydı ----
 $mailDir = $tmp . '/mail-test';

@@ -35,7 +35,7 @@ final class CronService
         }
 
         // Yedek
-        $dir = $root . '/storage/backups';
+        $dir = BackupManager::backupDirectory();
         $backup = BackupManager::create('daily');
         $backupCreated = $backup !== null;
         $file = $backupCreated ? $dir . '/' . $backup['file'] : '';

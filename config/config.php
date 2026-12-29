@@ -83,5 +83,7 @@ return [
     'db_path' => $dbPathEnv !== null ? $dbPathEnv : (string) $fromFile('db_path', $storageDir . '/database.sqlite'),
     'upload_dir' => $uploadsEnv !== null ? $uploadsEnv : (string) $fromFile('upload_dir', $root . '/public/uploads'),
     'cron_key' => $cronEnv !== null ? $cronEnv : (string) $fromFile('cron_key', ''),
+    'storage_dir' => $storageDir,
+    'update_feed_url' => $env('UPDATE_FEED_URL') ?? (string) $fromFile('update_feed_url', 'https://api.github.com/repos/trkcnky34/tamio/releases/latest'),
     'upload_max_bytes' => 5 * 1024 * 1024,
 ];

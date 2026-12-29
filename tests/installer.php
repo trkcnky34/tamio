@@ -182,6 +182,39 @@ function extract_zip(string $zipPath, string $target): bool
     return (bool) $ok;
 }
 
+function build_update_zip(string $source, string $target, string $version, array $overrides = []): bool
+{
+    $src = new ZipArchive();
+    if ($src->open($source) !== true) {
+        return false;
+    }
+    $dst = new ZipArchive();
+    if ($dst->open($target, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        $src->close();
+        return false;
+    }
+    for ($i = 0; $i < $src->numFiles; $i++) {
+        $name = (string) $src->getNameIndex($i);
+        if (str_ends_with($name, '/')) {
+            continue;
+        }
+        if ($name === 'VERSION' || array_key_exists($name, $overrides)) {
+            continue;
+        }
+        $content = $src->getFromIndex($i);
+        if (is_string($content)) {
+            $dst->addFromString($name, $content);
+        }
+    }
+    $src->close();
+    $dst->addFromString('VERSION', $version . "\n");
+    foreach ($overrides as $name => $content) {
+        $dst->addFromString($name, $content);
+    }
+    $dst->close();
+    return true;
+}
+
 function sqlite_value(string $dbPath, string $sql)
 {
     if (!is_file($dbPath)) {
@@ -505,6 +538,105 @@ check($flow['upload'] && str_starts_with($flow['upload_path'], '/uploads/'), 'Me
 $uploadFile = $mainSite . '/public' . $flow['upload_path'];
 check($flow['upload_path'] !== '' && is_file($uploadFile), 'Yüklenen görsel public/uploads klasörüne kaydedilir');
 check(log_clean($mainSite . '/storage/php-error.log', 'GucluSifre!2026'), 'Ana kurulum günlüğünde uyarı ve şifre yoktur');
+
+// ---------------------------------------------------------------------------
+// 2b) Panelden zip güncelleme: yedek, bakım modu, bütünlük, geri dönüş, korunan dosyalar
+// ---------------------------------------------------------------------------
+$updateJar = tempnam(sys_get_temp_dir(), 'tamio-update-cookie-');
+[$status, $body] = http('GET', $base . '/admin/login', null, $updateJar);
+$ut = csrf($body);
+[$status, $body, $location] = http('POST', $base . '/admin/login', ['_token' => $ut, 'username' => 'admin', 'password' => 'GucluSifre!2026'], $updateJar);
+check($status === 302 && str_contains($location, '/admin'), 'Güncelleme testi için panele giriş yapılır');
+[$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
+$updateToken = csrf($body);
+check($status === 200 && str_contains($body, 'Zip dosyasından güncelle') && str_contains($body, 'GitHub sürümlerini denetle'), 'Güncelleme sayfası zip yükleme ve sürüm denetimi gösterir');
+
+// Kullanıcı verileri: yapılandırma, yükleme, özel tema ve özel eklenti değişikliği korunmalı.
+file_put_contents($mainSite . '/storage/config.php', "\n// KORUNAN-AYAR\n", FILE_APPEND);
+file_put_contents($mainSite . '/public/uploads/kullanici-dosyasi.txt', 'KULLANICI-GORSEL');
+@mkdir($mainSite . '/public/themes/kullanici-tema', 0775, true);
+file_put_contents($mainSite . '/public/themes/kullanici-tema/style.css', "/*\nTheme Name: Kullanici\n*/\n/* KULLANICI-TEMA */\n");
+file_put_contents($mainSite . '/plugins/hello/plugin.php', "\n// KULLANICI-EKLENTI\n", FILE_APPEND);
+
+$siteCssSource = (string) file_get_contents($root . '/public/assets/css/site.css');
+$updateZip = $work . '/update-1.0.1.zip';
+$built = build_update_zip($zipPath, $updateZip, '1.0.1', [
+    'public/assets/css/site.css' => $siteCssSource . "\n/* GUNCELLEME-TESTI */\n",
+    'plugins/hello/plugin.php' => "<?php\n// YENI-SURUM-EKLENTI\n",
+    'public/themes/kullanici-tema/style.css' => "/* KOTU-GUNCELLEME */\n",
+]);
+check($built && is_file($updateZip), 'Güncelleme testi zip paketi hazırlanır');
+[$status, $body, $location] = http('POST', $base . '/admin/guncelleme/yukle', [
+    '_token' => $updateToken,
+    'update_zip' => new CURLFile($updateZip, 'application/zip', 'tamio-1.0.1.zip'),
+], $updateJar, true);
+check($status === 302 && str_contains($location, '/admin/guncelleme'), 'Zip güncellemesi yönlendirir');
+[$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
+check(str_contains($body, 'Güncelleme tamamlandı: 1.0.0 → 1.0.1'), 'Başarılı güncelleme panelde bildirilir');
+check(trim((string) file_get_contents($mainSite . '/VERSION')) === '1.0.1', 'Güncelleme sonrası VERSION yeni sürüme döner');
+check(str_contains((string) file_get_contents($mainSite . '/public/assets/css/site.css'), 'GUNCELLEME-TESTI'), 'Güncelleme uygulama dosyalarını günceller');
+check(str_contains((string) file_get_contents($mainSite . '/storage/config.php'), 'KORUNAN-AYAR'), 'Güncelleme storage/config.php yapılandırmasını korur');
+check((string) @file_get_contents($mainSite . '/public/uploads/kullanici-dosyasi.txt') === 'KULLANICI-GORSEL' && is_file($uploadFile), 'Güncelleme yüklenen görselleri korur');
+check(str_contains((string) file_get_contents($mainSite . '/public/themes/kullanici-tema/style.css'), 'KULLANICI-TEMA'), 'Güncelleme kullanıcının temasını korur');
+check(str_contains((string) file_get_contents($mainSite . '/plugins/hello/plugin.php'), 'KULLANICI-EKLENTI') && !str_contains((string) file_get_contents($mainSite . '/plugins/hello/plugin.php'), 'YENI-SURUM-EKLENTI'), 'Güncelleme mevcut eklenti dosyasını korur');
+check(!is_file($mainSite . '/storage/maintenance.flag'), 'Başarılı güncellemeden sonra bakım modu kapanır');
+check((glob($mainSite . '/storage/backups/tamio-pre-update-*.sqlite') ?: []) !== [], 'Güncelleme öncesi veritabanı yedeği alınır');
+check((glob($mainSite . '/storage/backups/tamio-code-pre-update-*.zip') ?: []) !== [], 'Güncelleme öncesi kod yedeği alınır');
+
+// Bozuk zip: hiçbir dosya değişmez, bakım modu kapanır.
+$badZip = $work . '/bozuk.zip';
+file_put_contents($badZip, str_repeat('bu bir zip degil ', 4));
+[$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
+$uploadToken = csrf($body);
+[$status, $body, $location] = http('POST', $base . '/admin/guncelleme/yukle', [
+    '_token' => $uploadToken,
+    'update_zip' => new CURLFile($badZip, 'application/zip', 'bozuk.zip'),
+], $updateJar, true);
+[$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
+check(str_contains($body, 'Güncelleme yapılamadı') && str_contains($body, 'bozuk'), 'Bozuk zip reddedilir ve hata panelde görünür');
+check(trim((string) file_get_contents($mainSite . '/VERSION')) === '1.0.1' && !is_file($mainSite . '/storage/maintenance.flag'), 'Bozuk zip mevcut sürümü değiştirmez ve bakım modu bırakmaz');
+
+// Zip içinde yol kaçışı reddedilir.
+$evilZip = $work . '/kacis.zip';
+$ez = new ZipArchive();
+if ($ez->open($evilZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
+    $ez->addFromString('../kacis.txt', 'kotu');
+    $ez->addFromString('VERSION', "2.0.0\n");
+    $ez->close();
+}
+[$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
+$evilToken = csrf($body);
+http('POST', $base . '/admin/guncelleme/yukle', [
+    '_token' => $evilToken,
+    'update_zip' => new CURLFile($evilZip, 'application/zip', 'kacis.zip'),
+], $updateJar, true);
+check(!is_file($mainSite . '/kacis.txt') && !is_file(dirname($mainSite) . '/kacis.txt') && trim((string) file_get_contents($mainSite . '/VERSION')) === '1.0.1', 'Zip içindeki yol kaçışı reddedilir');
+
+// Yarıda kesilme: etkin güncellemede site bakım modunda; süreç ölünce otomatik geri alma.
+@mkdir($mainSite . '/storage/updates/test-crash/backup/public', 0775, true);
+$lockFp = fopen($mainSite . '/storage/updates/update.lock', 'c+');
+flock($lockFp, LOCK_EX);
+file_put_contents($mainSite . '/storage/maintenance.flag', json_encode(['update_id' => 'test-active', 'started_at' => date('c')]));
+[$status, $body] = http('GET', $base . '/');
+check($status === 503 && str_contains($body, 'Kısa bir bakım var'), 'Güncelleme sırasında ziyaretçiler bakım sayfası görür');
+flock($lockFp, LOCK_UN);
+fclose($lockFp);
+[$status, $body] = http('GET', $base . '/');
+check($status === 200 && !is_file($mainSite . '/storage/maintenance.flag'), 'Etkin olmayan bakım işareti sonraki istekte temizlenir');
+$rollbackTarget = $mainSite . '/public/rollback-testi.txt';
+$rollbackNew = $mainSite . '/public/yarim-yeni.txt';
+file_put_contents($rollbackTarget, 'eski-icerik');
+file_put_contents($mainSite . '/storage/updates/test-crash/backup/public/rollback-testi.txt', 'eski-icerik');
+file_put_contents($mainSite . '/storage/updates/test-crash/journal.json', json_encode(['id' => 'test-crash', 'files' => [
+    ['path' => 'public/rollback-testi.txt', 'existed' => true],
+    ['path' => 'public/yarim-yeni.txt', 'existed' => false],
+]]));
+file_put_contents($rollbackTarget, 'yarim-icerik');
+file_put_contents($rollbackNew, 'yarim-yeni');
+file_put_contents($mainSite . '/storage/maintenance.flag', json_encode(['update_id' => 'test-crash', 'started_at' => date('c')]));
+[$status, $body] = http('GET', $base . '/');
+check($status === 200 && (string) @file_get_contents($rollbackTarget) === 'eski-icerik' && !is_file($rollbackNew) && !is_file($mainSite . '/storage/maintenance.flag'), 'Yarım kalan güncelleme otomatik geri alınır');
+@unlink($rollbackTarget);
 
 // Web cron gizli anahtar adresi
 $cronKey = (string) ($savedConfig['cron_key'] ?? '');

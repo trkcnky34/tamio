@@ -37,6 +37,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - SEO ve sağlık: SEO denetimi ve analizi, içerik sağlığı, medya erişilebilirliği (alt metin), bağlantı denetimi, 301 yönlendirmeleri
 - Ayarlar: site adı, slogan, açıklama, ana sayfa SEO başlığı, sayfa başına yazı, alt bilgi, sosyal medya, paylaşım görseli, Search Console ve Bing doğrulama kodları, SMTP e-posta ayarları (TLS/SSL, kullanıcı, maskeli şifre, test e-postası ve hata kaydı)
 - İçe/dışa aktarım (JSON), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
+- Güncelleme: panelden zip ile güncelleme, GitHub sürüm bildirimi (kendiliğinden kurulum yok), güncelleme öncesi veritabanı + kod yedeği, bakım modu, bütünlük denetimi ve hatalı güncellemede otomatik geri dönüş
 - Hesabım: şifre değiştirme, 2FA yönetimi
 - Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
 - Kenar çubuğu: grup başlıklarını aç/kapat ve simge moduna daraltma (tercih tarayıcıda saklanır)
@@ -211,6 +212,10 @@ php tests/bot.php
 - `tests/bot.php`: güvenlik yardımcıları (iframe, HTML temizleme, SSRF, CSP), bot ve AI davranışı, sayfa önbelleği gibi birim testlerini çalıştırır.
 
 Testler gerçek veritabanına dokunmaz; test verisi ayrı veritabanında ve geçici klasörlerde tutulur.
+
+## Güncelleme
+
+Yönetim → **Güncelleme** sayfası GitHub sürümlerini yalnızca denetler ve yeni sürüm varsa bildirir; kendiliğinden indirme veya kurulum yapmaz. Güncelleme paketini GitHub Releases sayfasından indirip aynı sayfadan zip olarak yükleyin. Güncelleme öncesi veritabanı yedeği (`tamio-pre-update-*.sqlite`) ve kod yedeği (`tamio-code-pre-update-*.zip`) `storage/backups` klasörüne alınır. İşlem sırasında site bakım modundadır; zip yolu ve bütünlük denetlenir, hata olursa değişiklikler otomatik geri alınır. `storage`, `public/uploads`, `.env`, yapılandırma, mevcut eklenti dosyaları ve kullanıcının eklediği temalar korunur.
 
 ## E-posta (SMTP)
 
