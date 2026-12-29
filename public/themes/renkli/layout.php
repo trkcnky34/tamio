@@ -66,7 +66,7 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         <script type="application/ld+json" nonce="<?= e($nonce) ?>"><?= json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     <?php endforeach; ?>
 
-    <?php if (adsense_active()): ?>
+    <?php if (adsense_active() && cookie_consent_accepted()): ?>
         <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= e(\App\Models\AdSlot::publisherId()) ?>" crossorigin="anonymous" nonce="<?= e($nonce) ?>"></script>
     <?php endif; ?>

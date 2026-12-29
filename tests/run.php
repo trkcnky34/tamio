@@ -1045,6 +1045,77 @@ if (is_resource($hookProc)) {
 @unlink($hookDir . '/redirect.php');
 @rmdir($hookDir);
 
+// ---- Güvenlik düzeltmeleri regresyon testleri ----
+// CSP frame-src temizleyici ile aynı gömme alan adlarını içerir.
+$fp = @fsockopen('127.0.0.1', $port);
+$cspResponse = '';
+if (is_resource($fp)) {
+    fwrite($fp, "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+    while (!feof($fp)) {
+        $cspResponse .= fgets($fp, 4096);
+    }
+    fclose($fp);
+}
+check(str_contains($cspResponse, 'frame-src') && str_contains($cspResponse, 'https://www.youtube.com') && str_contains($cspResponse, 'https://player.vimeo.com'), 'CSP frame-src izinli gömme alan adlarını içerir');
+
+// iframe gömme: izinli alan adı kabul, benzer ad ve http reddedilir.
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$embedToken = csrf_token($body);
+$embedTitle = 'Gomme Test ' . time();
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => $embedTitle,
+    'slug' => '',
+    'excerpt' => '',
+    'content' => '<iframe src="https://www.youtube.com/embed/abc" allow="fullscreen camera"></iframe><iframe src="https://youtube.com.ornek.com/embed/x"></iframe><iframe src="http://www.youtube.com/embed/http"></iframe>',
+    'status' => 'draft',
+    '_token' => $embedToken,
+]), $sessionCookie);
+check($status === 302, 'Gömme testi yazısı oluşturulur');
+if (is_string($loc) && preg_match('#/admin/posts/(\d+)/edit#', $loc, $em)) {
+    [$status, $body] = http_request('GET', $base . '/admin/posts/' . $em[1] . '/edit', null, $sessionCookie);
+    check(str_contains($body, 'youtube.com/embed/abc'), 'İzinli iframe src korunur');
+    check(!str_contains($body, 'youtube.com.ornek.com'), 'Benzer alan adlı iframe reddedilir');
+    check(!str_contains($body, 'camera'), 'İzin listesinde olmayan allow değeri reddedilir');
+    check(!str_contains($body, 'http://www.youtube.com/embed/http'), 'HTTP iframe src reddedilir');
+    http_request('POST', $base . '/admin/posts/' . $em[1] . '/delete', http_build_query(['_token' => csrf_token($body)]), $sessionCookie);
+} else {
+    check(false, 'Gömme testi yazısı kimliği alınamadı');
+}
+
+// Medya MIME kontrolü: görsel olmayan içerik reddedilir.
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$mediaToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/yukle/json', ['_token' => $mediaToken], 'featured_image', 'fake.png', 'this is not an image', $sessionCookie);
+$mediaResp = json_decode((string) $body, true);
+check($status === 422 && is_array($mediaResp) && ($mediaResp['ok'] ?? true) === false, 'Görsel olmayan dosya yükleme reddedilir');
+
+// İletişim formu IP tabanlı hız sınırı.
+[$status, $body] = http_request('GET', $base . '/iletisim', null, $sessionCookie);
+$contactToken = csrf_token($body);
+for ($i = 0; $i < 6; $i++) {
+    http_request('POST', $base . '/iletisim', http_build_query([
+        'name' => 'Iletisim Test ' . $i,
+        'email' => 'iletisim' . $i . '@example.com',
+        'message' => 'Mesaj ' . $i,
+        '_token' => $contactToken,
+    ]), $sessionCookie);
+}
+[$status, $body] = http_request('GET', $base . '/iletisim', null, $sessionCookie);
+check(str_contains($body, 'Çok hızlı'), 'İletişim formu IP tabanlı hız sınırına takılır');
+
+// Çerez banner'ı yalnızca zorunlu çerezleri anlatır ve onaysız AdSense betiği yüklemez.
+[$status, $body] = http_request('GET', $base . '/');
+check(str_contains($body, 'yalnızca oturum ve güvenlik için gerekli zorunlu çerezler'), 'Çerez banner metni zorunlu çerezleri anlatır');
+check(!str_contains($body, 'adsbygoogle.js'), 'Onay verilmeden AdSense betiği yüklenmez');
+
+// Web kökü public'dir; storage dosyaları adresle açılamaz.
+[$status] = http_request('GET', $base . '/storage/backups/test.sqlite');
+check($status === 404, 'Storage dosyası web üzerinden açılamaz');
+[$status] = http_request('GET', $base . '/.env');
+check(in_array($status, [403, 404], true), '.env web üzerinden açılamaz');
+[$status] = http_request('GET', $base . '/../storage/backups/test.sqlite');
+check(in_array($status, [400, 403, 404], true), 'Path traversal ile storage erişilemez');
+
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);
 $rlt = csrf_token($body);

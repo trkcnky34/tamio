@@ -135,6 +135,19 @@ if (is_resource($process)) {
 @unlink($feedDir . '/article.md');
 @rmdir($feedDir);
 
+// Security: iframe gömme alan adı ve izin listesi.
+$allowedEmbed = \App\Core\Security::sanitizeHtml('<iframe src="https://www.youtube.com/embed/x" allow="fullscreen picture-in-picture"></iframe>');
+check(str_contains($allowedEmbed, 'src="https://www.youtube.com/embed/x"'), 'İzinli iframe src korunur');
+check(str_contains($allowedEmbed, 'allow="fullscreen picture-in-picture"'), 'İzinli iframe izinleri korunur');
+$rejectedSimilar = \App\Core\Security::sanitizeHtml('<iframe src="https://youtube.com.ornek.com/embed/x"></iframe>');
+check(!str_contains($rejectedSimilar, 'youtube.com.ornek.com'), 'Benzer alan adlı iframe reddedilir');
+$rejectedHttp = \App\Core\Security::sanitizeHtml('<iframe src="http://www.youtube.com/embed/x"></iframe>');
+check(!str_contains($rejectedHttp, 'http://www.youtube.com/embed/x'), 'HTTP iframe src reddedilir');
+$rejectedAllow = \App\Core\Security::sanitizeHtml('<iframe src="https://www.youtube.com/embed/x" allow="camera"></iframe>');
+check(!str_contains($rejectedAllow, 'camera'), 'İzin listesinde olmayan allow reddedilir');
+check(\App\Core\Security::isAllowedEmbedHost('www.youtube.com') === true, 'İzinli host kabul edilir');
+check(\App\Core\Security::isAllowedEmbedHost('youtube.com.ornek.com') === false, 'Benzer host reddedilir');
+check(\App\Core\Security::isSafeIframeAllow('fullscreen; camera') === false, 'Karma izin listesi reddedilir');
 @unlink($tmpDb);
 echo "\n";
 exit($failures === 0 ? 0 : 1);

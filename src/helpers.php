@@ -280,6 +280,12 @@ function adsense_active(): bool
     return AdSlot::adsenseActive();
 }
 
+/** Ziyaretçi çerez onayı verdi mi? */
+function cookie_consent_accepted(): bool
+{
+    return isset($_COOKIE['cookie_consent']) && (string) $_COOKIE['cookie_consent'] === '1';
+}
+
 /** URL'yi tekrar eden kaynakları yakalamak için normalize eder. */
 function normalize_url(string $url): string
 {

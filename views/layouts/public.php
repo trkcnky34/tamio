@@ -75,7 +75,7 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         <script type="application/ld+json" nonce="<?= e($nonce) ?>"><?= json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     <?php endforeach; ?>
 
-    <?php if (adsense_active()): ?>
+    <?php if (adsense_active() && cookie_consent_accepted()): ?>
         <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin>
         <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= e(\App\Models\AdSlot::publisherId()) ?>" crossorigin="anonymous" nonce="<?= e($nonce) ?>"></script>
     <?php endif; ?>
@@ -214,9 +214,9 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <div class="reading-list-body" id="reading-list-body"></div>
 </aside>
 
-<div id="cookie-banner" class="cookie-banner" hidden>Bu site temel çerezler kullanır. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın. <button type="button" id="cookie-accept">Kabul et</button></div>
+<div id="cookie-banner" class="cookie-banner" hidden>Bu site yalnızca oturum ve güvenlik için gerekli zorunlu çerezler kullanır. Reklam veya analiz kodu onay verilmeden yüklenmez. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın. <button type="button" id="cookie-accept">Kabul et</button></div>
 <script nonce="<?= e($nonce) ?>">
-(function(){try{if(localStorage.getItem('cookie_consent'))return;var b=document.getElementById('cookie-banner');if(b)b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){localStorage.setItem('cookie_consent','1');if(b)b.hidden=true;});}catch(e){}})();
+(function(){try{if(localStorage.getItem('cookie_consent'))return;var b=document.getElementById('cookie-banner');if(b)b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){localStorage.setItem('cookie_consent','1');document.cookie='cookie_consent=1; path=/; SameSite=Lax';if(b)b.hidden=true;});}catch(e){}})();
 </script>
 <script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
 <?php App\Core\Plugin::doAction('footer'); ?>

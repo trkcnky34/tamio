@@ -37,6 +37,26 @@ final class Media
         $info = @getimagesize($tmpName);
         $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
         $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+
+        $detectedMime = '';
+        if (function_exists('finfo_open')) {
+            $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $detected = @finfo_file($finfo, $tmpName);
+                if (is_string($detected)) {
+                    $detectedMime = $detected;
+                }
+                @finfo_close($finfo);
+            }
+        } elseif (function_exists('mime_content_type')) {
+            $detected = @mime_content_type($tmpName);
+            if (is_string($detected)) {
+                $detectedMime = $detected;
+            }
+        }
+        if ($detectedMime !== '' && ($mime === '' || !isset($allowed[$detectedMime]) || $detectedMime !== $mime)) {
+            return [null, 'Desteklenmeyen görsel türü. JPEG, PNG, WebP veya GIF kullanın.'];
+        }
         $outputMime = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'image/webp' : $mime;
         $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
         if (!isset($allowed[$mime])) {

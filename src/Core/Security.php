@@ -21,6 +21,44 @@ final class Security
         return self::ALLOWED_TAGS;
     }
 
+    /** İzin verilen gömme alan adlarını dışarıya açar. */
+    public static function allowedEmbedHosts(): array
+    {
+        return self::ALLOWED_EMBED_HOSTS;
+    }
+
+    public static function isAllowedEmbedHost(string $host): bool
+    {
+        return in_array(strtolower(trim($host)), self::ALLOWED_EMBED_HOSTS, true);
+    }
+
+    /** İzin verilen iframe izinlerini dışarıya açar. */
+    public static function allowedIframePermissions(): array
+    {
+        return self::ALLOWED_IFRAME_PERMISSIONS;
+    }
+
+    public static function isSafeIframeAllow(string $value): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return true;
+        }
+        foreach (preg_split('/[\s;]+/', $value) ?: [] as $token) {
+            if ($token === '') {
+                continue;
+            }
+            $feature = $token;
+            if (str_contains($feature, '(')) {
+                $feature = trim((string) strstr($feature, '(', true));
+            }
+            if (!in_array(strtolower($feature), self::ALLOWED_IFRAME_PERMISSIONS, true)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** İzin verilen içerik etiketleri ve öznitelikleri. */
     private const ALLOWED_TAGS = [
         'p' => [], 'br' => [], 'hr' => [],
@@ -43,6 +81,12 @@ final class Security
         'www.dailymotion.com',
         'platform.twitter.com', 'twitter.com',
         'www.instagram.com',
+    ];
+
+    /** iframe allow özniteliğinde izin verilen sabit izinler. */
+    private const ALLOWED_IFRAME_PERMISSIONS = [
+        'fullscreen', 'picture-in-picture', 'accelerometer', 'gyroscope',
+        'autoplay', 'clipboard-write', 'encrypted-media', 'web-share',
     ];
 
     /** İçeriğiyle birlikte tamamen kaldırılacak etiketler. */
@@ -97,6 +141,10 @@ final class Security
     public static function sendHeaders(): void
     {
         $nonce = self::nonce();
+        $frameSrcHosts = implode(' ', array_map(
+            static fn (string $host): string => 'https://' . $host,
+            self::ALLOWED_EMBED_HOSTS
+        ));
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -108,7 +156,7 @@ final class Security
             . "img-src 'self' data: https:; "
             . "font-src 'self' data:; "
             . "connect-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://pagead2.googlesyndication.com; "
-            . "frame-src https://googleads.g.doubleclick.net https://*.googlesyndication.com https://*.doubleclick.net; "
+            . "frame-src https://googleads.g.doubleclick.net https://*.googlesyndication.com https://*.doubleclick.net {$frameSrcHosts}; "
             . "base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self'"
         );
     }
@@ -200,6 +248,17 @@ final class Security
     private static function isSafeAttribute(string $tag, string $name, string $value): bool
     {
         $value = trim($value);
+        if ($tag === 'iframe' && $name === 'src') {
+            $parts = parse_url($value);
+            if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https') {
+                return false;
+            }
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            if ($host === '' || !in_array($host, self::ALLOWED_EMBED_HOSTS, true)) {
+                return false;
+            }
+            return self::isSafeUrl($value, ['https'], false);
+        }
         if ($name === 'href') {
             return self::isSafeUrl($value, ['http', 'https', 'mailto', 'tel'], true);
         }
@@ -209,13 +268,10 @@ final class Security
         if ($name === 'width' || $name === 'height') {
             return $value === '' || ctype_digit($value);
         }
-        if ($tag === 'iframe' && $name === 'src') {
-            $parts = parse_url($value);
-            $host = strtolower((string) ($parts['host'] ?? ''));
-            return $host !== '' && in_array($host, self::ALLOWED_EMBED_HOSTS, true)
-                && self::isSafeUrl($value, ['https'], false);
+        if ($tag === 'iframe' && $name === 'allow') {
+            return self::isSafeIframeAllow($value);
         }
-        if ($tag === 'iframe' && in_array($name, ['title', 'allow', 'allowfullscreen', 'frameborder', 'loading'], true)) {
+        if ($tag === 'iframe' && in_array($name, ['title', 'allowfullscreen', 'frameborder', 'loading'], true)) {
             return true;
         }
         if (in_array($name, ['alt', 'title'], true)) {

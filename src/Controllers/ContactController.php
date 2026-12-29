@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Database;
+use App\Core\RateLimiter;
 
 final class ContactController
 {
@@ -24,8 +25,8 @@ final class ContactController
             redirect('/iletisim');
             return;
         }
-        $last = (int) ($_SESSION['_contact_last'] ?? 0);
-        if ($last > 0 && (time() - $last) < 30) {
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (!RateLimiter::attempt('contact.submit', $ip, 5, 600)) {
             flash('error', 'Çok hızlı gönderdiniz. Lütfen biraz bekleyin.');
             redirect('/iletisim');
             return;
@@ -58,7 +59,6 @@ final class ContactController
             ':ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
         ]);
 
-        $_SESSION['_contact_last'] = time();
         flash('success', 'Mesajınız alındı. En kısa sürede dönüş yapacağız.');
         redirect('/iletisim');
     }
