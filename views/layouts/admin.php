@@ -14,22 +14,74 @@ if ($basePrefix !== '' && str_starts_with($current, $basePrefix)) {
     $current = substr($current, strlen($basePrefix));
 }
 $user = Auth::user();
+$role = (string) ($user['role'] ?? 'author');
+$isAdmin = $role === 'admin';
+$isEditor = $isAdmin || $role === 'editor';
+$roleLabel = ['admin' => 'Yönetici', 'editor' => 'Editör', 'author' => 'Yazar'][$role] ?? 'Yazar';
 $flashes = flash();
-$isActive = static function (string $prefix) use ($current): string {
-    if ($prefix === '/admin') {
-        return $current === '/admin' ? ' active' : '';
+
+$matchesAny = static function (array $prefixes) use ($current): bool {
+    foreach ($prefixes as $prefix) {
+        if ($prefix === '/admin') {
+            if ($current === '/admin') {
+                return true;
+            }
+            continue;
+        }
+        if ($current === $prefix || str_starts_with($current, $prefix . '/') || str_starts_with($current, $prefix . '?')) {
+            return true;
+        }
     }
-    return str_starts_with($current, $prefix) ? ' active' : '';
+    return false;
 };
-$navLink = static function (string $label, string $path, string $icon) use ($isActive): void {
+
+$navLink = static function (string $label, string $path, string $icon, array $matchPrefixes = []) use ($matchesAny): void {
+    $prefixes = $matchPrefixes !== [] ? $matchPrefixes : [$path];
+    $active = $matchesAny($prefixes);
     printf(
-        '<a class="nav-item%s" href="%s"><span class="nav-icon" aria-hidden="true">%s</span><span>%s</span></a>',
-        $isActive($path),
+        '<a class="nav-item%s" href="%s"%s><span class="nav-icon" aria-hidden="true">%s</span><span>%s</span></a>',
+        $active ? ' active' : '',
         e(url($path)),
+        $active ? ' aria-current="page"' : '',
         $icon,
         e($label)
     );
 };
+
+$subnavTabs = [];
+if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar', '/admin/yonlendirmeler'])) {
+    $subnavTabs = [
+        ['label' => 'SEO Denetimi', 'path' => '/admin/seo'],
+        ['label' => 'İçerik Sağlığı', 'path' => '/admin/saglik/icerik'],
+        ['label' => 'Bağlantılar', 'path' => '/admin/baglantilar'],
+        ['label' => 'Medya Erişilebilirliği', 'path' => '/admin/saglik/medya'],
+    ];
+    if ($isAdmin) {
+        $subnavTabs[] = ['label' => 'Yönlendirmeler', 'path' => '/admin/yonlendirmeler'];
+    }
+} elseif ($isAdmin && $matchesAny(['/admin/temalar', '/admin/tema-ozellestir', '/admin/menuler'])) {
+    $subnavTabs = [
+        ['label' => 'Temalar', 'path' => '/admin/temalar'],
+        ['label' => 'Özelleştir', 'path' => '/admin/tema-ozellestir'],
+        ['label' => 'Menüler', 'path' => '/admin/menuler'],
+    ];
+} elseif ($isAdmin && $matchesAny(['/admin/bot'])) {
+    $subnavTabs = [
+        ['label' => 'Çalıştır', 'path' => '/admin/bot', 'exact' => true],
+        ['label' => 'Kaynaklar', 'path' => '/admin/bot/kaynaklar'],
+        ['label' => 'Yazarlar', 'path' => '/admin/bot/yazarlar'],
+    ];
+} elseif ($isAdmin && $matchesAny(['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler'])) {
+    $subnavTabs = [
+        ['label' => 'Genel', 'path' => '/admin/ayarlar'],
+        ['label' => 'İçe / Dışa Aktar', 'path' => '/admin/icerik'],
+        ['label' => 'Yedekler', 'path' => '/admin/yedekler'],
+        ['label' => 'Denetim', 'path' => '/admin/denetim'],
+        ['label' => 'API Tokenler', 'path' => '/admin/api-tokenler'],
+        ['label' => 'Webhooks', 'path' => '/admin/webhooks'],
+        ['label' => 'Eklentiler', 'path' => '/admin/eklentiler'],
+    ];
+}
 ?>
 <!DOCTYPE html>
 <html lang="tr">
@@ -42,6 +94,7 @@ $navLink = static function (string $label, string $path, string $icon) use ($isA
     <link rel="stylesheet" href="<?= e(asset('assets/css/admin.css')) ?>">
 </head>
 <body class="admin">
+<a class="skip-link" href="#admin-main">Ana içeriğe geç</a>
 <div class="admin-shell">
     <aside class="admin-sidebar">
         <a class="admin-brand" href="<?= e(url('/admin')) ?>">
@@ -51,42 +104,38 @@ $navLink = static function (string $label, string $path, string $icon) use ($isA
         <nav class="admin-nav" aria-label="Yönetim menüsü">
             <span class="nav-group-label">Çalışma alanı</span>
             <?php $navLink('Genel bakış', '/admin', '⌂'); ?>
-            <?php $navLink('İçerik ara', '/admin/ara', '⌕'); ?>
 
             <span class="nav-group-label">Yayın</span>
             <?php $navLink('Yazılar', '/admin/posts', '▤'); ?>
-            <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
-            <?php $navLink('Medya kütüphanesi', '/admin/medya', '▧'); ?>
-            <?php $navLink('Kategoriler', '/admin/kategoriler', '◇'); ?>
-            <?php $navLink('Yorumlar', '/admin/yorumlar', '◌'); ?>
-            <?php $navLink('İçerik botu', '/admin/bot', '✳'); ?>
-            <?php if (Auth::hasRole('admin')): ?>
-                <?php $navLink('İçe / dışa aktar', '/admin/icerik', '⇄'); ?>
+            <?php if ($isEditor): ?>
+                <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
+                <?php $navLink('Medya', '/admin/medya', '◫'); ?>
+                <?php $navLink('Kategoriler', '/admin/kategoriler', '◇'); ?>
+                <?php $navLink('Yorumlar', '/admin/yorumlar', '◌'); ?>
+            <?php endif; ?>
+            <?php if ($isAdmin): ?>
+                <?php $navLink('Mesajlar', '/admin/mesajlar', '✉'); ?>
+                <?php $navLink('İçerik botu', '/admin/bot', '✳', ['/admin/bot']); ?>
             <?php endif; ?>
 
-            <span class="nav-group-label">Büyüme ve kalite</span>
-            <?php $navLink('SEO denetimi', '/admin/seo', '↗'); ?>
-            <?php $navLink('Bağlantı denetimi', '/admin/baglantilar', '↗'); ?>
-            <?php $navLink('İçerik sağlığı', '/admin/saglik/icerik', '✓'); ?>
-            <?php $navLink('Medya erişilebilirliği', '/admin/saglik/medya', '◉'); ?>
+            <?php if ($isEditor): ?>
+                <span class="nav-group-label">Kalite ve SEO</span>
+                <?php $navLink('SEO ve Sağlık', '/admin/seo', '↗', ['/admin/seo', '/admin/saglik', '/admin/baglantilar', '/admin/yonlendirmeler']); ?>
+            <?php endif; ?>
 
-            <span class="nav-group-label">Site ve sistem</span>
-            <?php $navLink('Menüler', '/admin/menuler', '☰'); ?>
-            <?php $navLink('Temalar', '/admin/temalar', '▦'); ?>
-            <?php $navLink('Tema özelleştir', '/admin/tema-ozellestir', '✎'); ?>
-            <?php $navLink('Reklam alanları', '/admin/reklamlar', '▱'); ?>
-            <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙'); ?>
-            <?php if (Auth::hasRole('admin')): ?>
+            <?php if ($isAdmin): ?>
+                <span class="nav-group-label">Site ve sistem</span>
+                <?php $navLink('Görünüm', '/admin/temalar', '▦', ['/admin/temalar', '/admin/tema-ozellestir', '/admin/menuler']); ?>
+                <?php $navLink('Reklamlar', '/admin/reklamlar', '▱'); ?>
                 <?php $navLink('Kullanıcılar', '/admin/kullanicilar', '♙'); ?>
-                <?php $navLink('Denetim günlüğü', '/admin/denetim', '≡'); ?>
-                <?php $navLink('Yedekler', '/admin/yedekler', '⤓'); ?>
+                <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙', ['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler']); ?>
             <?php endif; ?>
-            <?php $navLink('Eklentiler', '/admin/eklentiler', '⊞'); ?>
-            <?php $navLink('Hesabım', '/admin/hesap', '◉'); ?>
         </nav>
         <div class="admin-sidebar-footer">
-            <span class="user-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) ($user['username'] ?? 'Y'), 0, 1, 'UTF-8'), 'UTF-8')) ?></span>
-            <span class="user-copy"><strong><?= e((string) ($user['username'] ?? '')) ?></strong><small><?= Auth::hasRole('admin') ? 'Yönetici' : 'Editör' ?></small></span>
+            <a class="sidebar-user-link<?= $matchesAny(['/admin/hesap']) ? ' active' : '' ?>" href="<?= e(url('/admin/hesap')) ?>" title="Hesabım"<?= $matchesAny(['/admin/hesap']) ? ' aria-current="page"' : '' ?>>
+                <span class="user-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string) ($user['username'] ?? 'Y'), 0, 1, 'UTF-8'), 'UTF-8')) ?></span>
+                <span class="user-copy"><strong><?= e((string) ($user['username'] ?? '')) ?></strong><small><?= e($roleLabel) ?></small></span>
+            </a>
             <form action="<?= e(url('/admin/logout')) ?>" method="post">
                 <?= csrf_field() ?>
                 <button type="submit" class="logout-button" aria-label="Çıkış yap" title="Çıkış yap">↪</button>
@@ -97,11 +146,29 @@ $navLink = static function (string $label, string $path, string $icon) use ($isA
         <header class="admin-topbar">
             <div class="topbar-context"><span class="topbar-eyebrow">Yönetim</span><h1><?= e($pageTitle) ?></h1></div>
             <div class="topbar-actions">
+                <?php if ($isEditor): ?>
+                    <form class="topbar-search" action="<?= e(url('/admin/ara')) ?>" method="get" role="search">
+                        <label class="sr-only" for="admin-quick-search">İçerik ara</label>
+                        <input id="admin-quick-search" type="search" name="q" maxlength="100" placeholder="İçerik ara…" value="<?= e($current === '/admin/ara' && is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>">
+                    </form>
+                <?php endif; ?>
                 <a class="topbar-site-link" href="<?= e(url('/')) ?>" target="_blank" rel="noopener"><span aria-hidden="true">↗</span> Siteyi görüntüle</a>
                 <a class="btn btn-primary topbar-create" href="<?= e(url('/admin/posts/new')) ?>"><span aria-hidden="true">＋</span> Yeni yazı</a>
             </div>
         </header>
-        <main class="admin-content">
+        <main id="admin-main" class="admin-content" tabindex="-1">
+            <?php if ($subnavTabs !== []): ?>
+                <nav class="subnav-tabs" aria-label="Bölüm sekmeleri">
+                    <?php foreach ($subnavTabs as $tab): ?>
+                        <?php
+                        $tabActive = !empty($tab['exact'])
+                            ? $current === $tab['path']
+                            : $matchesAny([$tab['path']]);
+                        ?>
+                        <a class="subnav-tab<?= $tabActive ? ' active' : '' ?>" href="<?= e(url($tab['path'])) ?>"<?= $tabActive ? ' aria-current="page"' : '' ?>><?= e($tab['label']) ?></a>
+                    <?php endforeach; ?>
+                </nav>
+            <?php endif; ?>
             <?php foreach ($flashes as $item): ?>
                 <div class="alert alert-<?= e($item['type']) ?>" role="status"><?= e($item['message']) ?></div>
             <?php endforeach; ?>

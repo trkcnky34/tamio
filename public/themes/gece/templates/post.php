@@ -73,6 +73,19 @@ if ($inlineAd !== '') {
     </section>
 <?php endif; ?>
 
+<?php
+$shareUrl = url('/' . $post['slug']);
+$shareTitle = (string) $post['title'];
+?>
+<section class="share-buttons" aria-label="Paylaş">
+    <h2>Paylaş</h2>
+    <a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?url=<?= urlencode($shareUrl) ?>&text=<?= urlencode($shareTitle) ?>">X</a>
+    <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=<?= urlencode($shareUrl) ?>">Facebook</a>
+    <a target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url=<?= urlencode($shareUrl) ?>">LinkedIn</a>
+    <a target="_blank" rel="noopener" href="https://wa.me/?text=<?= urlencode($shareTitle . ' ' . $shareUrl) ?>">WhatsApp</a>
+    <a href="mailto:?subject=<?= urlencode($shareTitle) ?>&body=<?= urlencode($shareUrl) ?>">E-posta</a>
+</section>
+
 <section class="comments" id="yorumlar" aria-labelledby="yorumlar-baslik">
     <h2 id="yorumlar-baslik">Yorumlar</h2>
     <?php if (empty($comments)): ?>

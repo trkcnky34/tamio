@@ -30,7 +30,7 @@ final class AiClient
 
         if ($isGemini) {
             $geminiBase = str_contains($rawBase, 'generativelanguage.googleapis.com') ? $rawBase : 'https://generativelanguage.googleapis.com/v1beta';
-            $geminiModel = str_starts_with(strtolower($rawModel), 'gemini') ? $rawModel : 'gemini-3.5-flash';
+            $geminiModel = str_starts_with(strtolower($rawModel), 'gemini') ? $rawModel : 'gemini-2.5-flash';
             return [
                 'provider' => 'gemini',
                 'apiKey' => $apiKey,
@@ -50,34 +50,40 @@ final class AiClient
     public static function requestJson(array $config, string $system, string $user, float $temperature = 0.7, int $timeout = 120): ?string
     {
         if ($config['provider'] === 'gemini') {
-            return self::callGemini($config, $system, $user, $timeout);
+            return self::callGemini($config, $system, $user, $temperature, $timeout);
         }
         return self::callOpenAi($config, $system, $user, $temperature, $timeout);
     }
 
-    private static function callGemini(array $config, string $system, string $user, int $timeout): ?string
+    private static function callGemini(array $config, string $system, string $user, float $temperature, int $timeout): ?string
     {
-        $url = $config['baseUrl'] . '/interactions';
+        $url = $config['baseUrl'] . '/models/' . rawurlencode((string) $config['model']) . ':generateContent';
         $raw = HttpClient::postJson($url, [
             'x-goog-api-key' => $config['apiKey'],
         ], [
-            'model' => $config['model'],
-            'system_instruction' => $system,
-            'input' => $user,
-            'store' => false,
-            'response_format' => ['type' => 'text', 'mime_type' => 'application/json'],
+            'systemInstruction' => [
+                'parts' => [['text' => $system]],
+            ],
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [['text' => $user]],
+            ]],
+            'generationConfig' => [
+                'temperature' => $temperature,
+                'responseMimeType' => 'application/json',
+            ],
         ], $timeout);
         if ($raw === null) {
+            error_log('AiClient Gemini isteği yanıt vermedi.');
             return null;
         }
         $payload = json_decode($raw, true);
         if (!is_array($payload) || isset($payload['error'])) {
+            error_log('AiClient Gemini hata yanıtı döndü.');
             return null;
         }
-        $outputSteps = array_filter($payload['steps'] ?? [], static fn ($s) => is_array($s) && ($s['type'] ?? '') === 'model_output');
-        $last = end($outputSteps);
         $text = '';
-        foreach (($last['content'] ?? []) as $part) {
+        foreach (($payload['candidates'][0]['content']['parts'] ?? []) as $part) {
             if (is_array($part) && isset($part['text'])) {
                 $text .= (string) $part['text'];
             }

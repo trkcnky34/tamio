@@ -43,12 +43,27 @@ final class PluginManager
         return $plugins;
     }
 
+    private static function isSafeSlug(string $slug): bool
+    {
+        return preg_match('/^[a-z0-9][a-z0-9-]*$/', $slug) === 1;
+    }
+
     public static function loadActive(): void
     {
+        $base = realpath(self::baseDir());
+        if ($base === false) {
+            return;
+        }
+        $prefix = rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
         foreach (self::activeSlugs() as $slug) {
+            if (!self::isSafeSlug($slug)) {
+                error_log('Geçersiz eklenti adı atlandı: ' . $slug);
+                continue;
+            }
             $path = self::baseDir() . '/' . $slug;
             $file = $path . '/plugin.php';
-            if (!is_file($file)) {
+            $realFile = realpath($file);
+            if ($realFile === false || !is_file($realFile) || !str_starts_with($realFile, $prefix)) {
                 continue;
             }
             $meta = self::readMeta($path);
@@ -57,7 +72,7 @@ final class PluginManager
                 continue;
             }
             try {
-                require $file;
+                require $realFile;
             } catch (\Throwable $e) {
                 error_log('Plugin yüklenemedi: ' . $slug . ' - ' . $e->getMessage());
             }
@@ -81,6 +96,14 @@ final class PluginManager
 
     public static function activate(string $slug): void
     {
+        if (!self::isSafeSlug($slug)) {
+            return;
+        }
+        $base = realpath(self::baseDir());
+        $realFile = realpath(self::baseDir() . '/' . $slug . '/plugin.php');
+        if ($base === false || $realFile === false || !is_file($realFile) || !str_starts_with($realFile, rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+            return;
+        }
         $active = self::activeSlugs();
         if (!in_array($slug, $active, true)) {
             $active[] = $slug;

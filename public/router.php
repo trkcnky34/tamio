@@ -20,7 +20,12 @@ if (str_contains($uri, '..') || str_contains($uri, "\0") || str_contains($uri, '
 
 $file = realpath(__DIR__ . $uri);
 $publicRoot = realpath(__DIR__);
-if ($uri !== '/' && $file !== false && $publicRoot !== false && str_starts_with($file, $publicRoot) && is_file($file)) {
+if ($uri !== '/' && $file !== false && $publicRoot !== false && str_starts_with($file, $publicRoot . DIRECTORY_SEPARATOR) && is_file($file)) {
+    $base = basename($file);
+    if (str_starts_with($base, '.') || preg_match('/\.(php|php3|php4|php5|phtml|phar|pl|py|jsp|asp|sh|cgi)$/i', $base) === 1) {
+        http_response_code(403);
+        exit('Forbidden');
+    }
     if (!headers_sent()) {
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');

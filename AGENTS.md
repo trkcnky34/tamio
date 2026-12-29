@@ -40,7 +40,15 @@ React/Next/Vue/Nuxt/Angular, Laravel/Django/FastAPI/Spring/Quarkus/Rails, Go/Rus
 
 ## 4. Yerel doğrulama komutları
 
-Yerel PHP kurulumunda `pdo_sqlite`, `mbstring`, `gd` için geçici ini gerekir:
+macOS / Linux:
+
+```bash
+find src views public database tests bin config plugins -name '*.php' -print0 | xargs -0 -n1 php -l
+php tests/run.php
+php tests/bot.php
+```
+
+Windows (yerel PHP kurulumunda `pdo_sqlite`, `mbstring`, `gd` için geçici ini gerekirse):
 
 ```powershell
 $env:PHP_INI_SCAN_DIR="$env:TEMP\tamio-php-ini"
@@ -48,10 +56,8 @@ php tests/run.php
 php tests/bot.php
 ```
 
-Tüm PHP dosyaları için `php -l` kontrolü ve test sonrası artakalan `php.exe` süreci olup olmadığı doğrulanır.
-
 ## 5. Güvenlik notu (proje bağlamı)
 
-- `git remote get-url origin` içinde gömülü GitHub PAT bulunuyor: token iptal/yenileme ve token'sız remote kullanımı şart. Commit/push öncesi `@` içerip içermediği kontrol edilir.
+- `git remote get-url origin` token'sız HTTPS/SSH adresi olarak kalmalıdır. Commit/push öncesi `@` (gömülü token) içerip içermediği kontrol edilir.
 - Zorunlu güvenlik tabanı: CSRF (`verify_csrf()`), çıktı kaçışı (`e()` / `json_encode` bayrakları), HTML beyaz listesi (`Security::sanitizeHtml()`), path doğrulama, SSRF koruması (`Security::isSafeExternalUrl()`).
-- Önemli alanlar: tema yönetimi, içerik botu, okuma listesi, yazı boyutu, SEO/LLM çıktıları.
+- Önemli alanlar: tema yönetimi, içerik botu, okuma listesi, yazı boyutu, SEO/LLM çıktıları, iletişim mesajları ve 2FA.

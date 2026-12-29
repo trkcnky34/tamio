@@ -22,8 +22,11 @@ final class Auth
         $user = User::findByUsername($username);
         if ($user !== null) {
             $lockedUntil = (string) ($user['locked_until'] ?? '');
-            if ($lockedUntil !== '' && strtotime($lockedUntil) !== false && strtotime($lockedUntil) > time()) {
-                return false;
+            if ($lockedUntil !== '') {
+                $lockTs = strtotime($lockedUntil . ' UTC');
+                if ($lockTs !== false && $lockTs > time()) {
+                    return false;
+                }
             }
         }
 

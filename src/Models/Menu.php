@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\PageCache;
 
 final class Menu
 {
@@ -19,6 +20,7 @@ final class Menu
     {
         $stmt = Database::pdo()->prepare('INSERT INTO menu_items (menu, label, url, parent_id, sort_order) VALUES (:menu,:label,:url,:parent,:sort)');
         $stmt->execute([':menu'=>$menu,':label'=>$label,':url'=>$url,':parent'=>$parentId,':sort'=>$sort]);
+        PageCache::clearAll();
         return (int) Database::pdo()->lastInsertId();
     }
 
@@ -26,11 +28,13 @@ final class Menu
     {
         $stmt = Database::pdo()->prepare('DELETE FROM menu_items WHERE id = :id');
         $stmt->execute([':id' => $id]);
+        PageCache::clearAll();
     }
 
     public static function update(int $id, string $label, string $url): void
     {
         $stmt = Database::pdo()->prepare('UPDATE menu_items SET label = :label, url = :url WHERE id = :id');
         $stmt->execute([':label'=>$label,':url'=>$url,':id'=>$id]);
+        PageCache::clearAll();
     }
 }

@@ -2,12 +2,11 @@
 declare(strict_types=1);
 /** @var list<array<string,mixed>> $rows */
 $rows = $rows ?? [];
+$statusLabels = ['published' => 'Yayında', 'draft' => 'Taslak', 'pending' => 'Onay bekliyor'];
 ?>
 <div class="panel">
-    <h1 class="page-title">SEO Denetimi</h1>
+    <h2 class="panel-title">SEO Denetimi</h2>
     <p class="hint">Puan düşükten yükseğe sıralanır. Eksik alanları yazı düzenleme ekranından tamamlayın.</p>
-</div>
-<div class="panel">
     <?php if ($rows === []): ?>
         <p class="muted">Denetlenecek içerik yok.</p>
     <?php else: ?>
@@ -31,11 +30,12 @@ $rows = $rows ?? [];
                             $issues[] = $check['message'] ?? '';
                         }
                     }
+                    $rawStatus = (string) ($row['status'] ?? '');
                     ?>
                     <tr>
                         <td><a href="<?= e(url('/admin/' . ($row['type'] === 'page' ? 'pages' : 'posts') . '/' . $row['id'] . '/edit')) ?>"><?= e($row['title'] ?? '') ?></a></td>
                         <td><?= e(($row['type'] ?? '') === 'page' ? 'Sayfa' : 'Yazı') ?></td>
-                        <td><?= e($row['status'] ?? '') ?></td>
+                        <td><?= e($statusLabels[$rawStatus] ?? $rawStatus) ?></td>
                         <td><strong><?= (int) ($row['score'] ?? 0) ?></strong>/100</td>
                         <td><?= e(implode(' ', array_slice($issues, 0, 3))) ?></td>
                     </tr>

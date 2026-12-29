@@ -6,6 +6,8 @@ namespace App\Core;
 
 final class HttpClient
 {
+    private const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
     /** @return string|null */
     public static function get(string $url, int $timeout = 30, int $retries = 1): ?string
     {
@@ -73,9 +75,13 @@ final class HttpClient
                         'verify_peer_name' => true,
                     ],
                 ]);
-                $result = @file_get_contents($url, false, $context);
+                $result = @file_get_contents($url, false, $context, 0, self::MAX_RESPONSE_BYTES + 1);
                 $responseHeaders = $http_response_header ?? [];
                 if (is_string($result)) {
+                    if (strlen($result) > self::MAX_RESPONSE_BYTES) {
+                        error_log('HttpClient yanıt boyut sınırı aşıldı: ' . $url);
+                        return null;
+                    }
                     $status = self::statusCode($responseHeaders);
                     if ($status >= 300 && $status < 400) {
                         if ($hop >= $maxRedirects) {

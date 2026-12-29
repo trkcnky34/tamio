@@ -9,7 +9,6 @@ use App\Core\PageCache;
 use App\Core\Security;
 use App\Core\Settings;
 use App\Models\Post;
-use PDO;
 
 final class Media
 {
@@ -46,7 +45,6 @@ final class Media
                 if (is_string($detected)) {
                     $detectedMime = $detected;
                 }
-                @finfo_close($finfo);
             }
         } elseif (function_exists('mime_content_type')) {
             $detected = @mime_content_type($tmpName);
@@ -57,16 +55,19 @@ final class Media
         if ($detectedMime !== '' && ($mime === '' || !isset($allowed[$detectedMime]) || $detectedMime !== $mime)) {
             return [null, 'Desteklenmeyen görsel türü. JPEG, PNG, WebP veya GIF kullanın.'];
         }
-        $outputMime = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'image/webp' : $mime;
-        $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
         if (!isset($allowed[$mime])) {
             return [null, 'Desteklenmeyen görsel türü. JPEG, PNG, WebP veya GIF kullanın.'];
         }
+        $formatFunctions = ['image/jpeg' => 'imagejpeg', 'image/png' => 'imagepng', 'image/webp' => 'imagewebp', 'image/gif' => 'imagegif'];
+        $outputMime = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'image/webp' : $mime;
+        if ($outputMime === 'image/webp' && !function_exists('imagewebp')) {
+            $outputMime = $mime;
+        }
+        $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
         if ((int) $info[0] * (int) $info[1] > 40_000_000) {
             return [null, 'Görsel çözünürlüğü çok büyük.'];
         }
-        $formatFunctions = ['image/jpeg' => 'imagejpeg', 'image/png' => 'imagepng', 'image/webp' => 'imagewebp', 'image/gif' => 'imagegif'];
-        if (!function_exists('imagecreatefromstring') || !function_exists($formatFunctions[$mime])) {
+        if (!function_exists('imagecreatefromstring') || !function_exists($formatFunctions[$outputMime])) {
             return [null, 'Sunucuda bu görsel türü için GD desteği yok. Görsel URL alanını kullanın.'];
         }
         $data = file_get_contents($tmpName);
@@ -142,7 +143,10 @@ final class Media
             \RecursiveIteratorIterator::LEAVES_ONLY
         );
         foreach ($iterator as $file) {
-            if (!$file instanceof \SplFileInfo || !$file->isFile()) {
+            if (!$file instanceof \SplFileInfo || !$file->isFile() || $file->isLink()) {
+                continue;
+            }
+            if (preg_match('/-\d+w\.[a-z0-9]+$/i', $file->getFilename()) === 1) {
                 continue;
             }
             $full = $file->getPathname();
@@ -206,7 +210,8 @@ final class Media
             \RecursiveIteratorIterator::LEAVES_ONLY
         );
         foreach ($iterator as $file) {
-            if (!$file instanceof \SplFileInfo || !$file->isFile()
+            if (!$file instanceof \SplFileInfo || !$file->isFile() || $file->isLink()
+                || preg_match('/-\d+w\.[a-z0-9]+$/i', $file->getFilename()) === 1
                 || mb_stripos($file->getFilename(), $query, 0, 'UTF-8') === false) {
                 continue;
             }
@@ -436,7 +441,7 @@ final class Media
         if ($postId <= 0) {
             return 'Yazı seçilmelidir.';
         }
-        if (!str_starts_with($path, '/uploads/')) {
+        if (!self::isStoredPath($path)) {
             return 'Geçersiz görsel yolu.';
         }
         $post = Post::find($postId);
@@ -455,6 +460,8 @@ final class Media
             'featured_image' => (string) ($post['featured_image'] ?? ''),
             'seo_title' => (string) $post['seo_title'],
             'seo_description' => (string) $post['seo_description'],
+            'focus_keyword' => (string) ($post['focus_keyword'] ?? ''),
+            'robots' => (string) ($post['robots'] ?? ''),
             'published_at' => $post['published_at'] !== null ? (string) $post['published_at'] : null,
         ];
 

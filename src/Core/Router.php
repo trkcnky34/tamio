@@ -63,11 +63,17 @@ final class Router
             }
             $params = array_filter($matches, static fn ($key): bool => is_string($key), ARRAY_FILTER_USE_KEY);
             [$class, $action] = $route['handler'];
+            if ($method === 'POST' && str_starts_with($path, '/admin/')) {
+                $auditPath = $path;
+                register_shutdown_function(static function () use ($method, $auditPath): void {
+                    $code = http_response_code();
+                    if (($code === false || $code < 400) && Auth::user() !== null) {
+                        AuditLog::record('admin.post', 'route', null, $method . ' ' . $auditPath);
+                    }
+                });
+            }
             $controller = new $class();
             $controller->$action(...array_values($params));
-            if ($method === 'POST' && str_starts_with($path, '/admin/')) {
-                \App\Core\AuditLog::record('admin.post', 'route', null, $method . ' ' . $path);
-            }
             return;
         }
 

@@ -22,10 +22,22 @@ final class MediaAdminController extends AdminController
         $contents = array_merge($posts, $pages);
         usort($contents, static fn (array $a, array $b): int => strcasecmp((string) $a['title'], (string) $b['title']));
 
+        $filter = (string) ($_GET['filtre'] ?? '');
+        $items = Media::all();
+        if ($filter === 'alt-eksik') {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $item): bool => trim((string) ($item['alt'] ?? '')) === ''
+            ));
+        } else {
+            $filter = '';
+        }
+
         $this->render('admin/media/index', [
             'pageTitle' => 'Medya Kütüphanesi',
-            'items' => Media::all(),
+            'items' => $items,
             'contents' => $contents,
+            'filter' => $filter,
         ]);
     }
 
@@ -47,10 +59,12 @@ final class MediaAdminController extends AdminController
         verify_csrf();
         $path = trim((string) ($_POST['path'] ?? ''));
         $source = trim((string) ($_POST['source'] ?? ''));
-        if ($path !== '') {
-            Media::setSource($path, $source);
-            flash('success', 'Görsel kaynağı güncellendi.');
+        if (!Media::isStoredPath($path)) {
+            flash('error', 'Geçersiz görsel yolu.');
+            redirect('/admin/medya');
         }
+        Media::setSource($path, $source);
+        flash('success', 'Görsel kaynağı güncellendi.');
         redirect('/admin/medya');
     }
 
@@ -60,6 +74,8 @@ final class MediaAdminController extends AdminController
         [$path, $error] = Media::handleUpload();
         if ($error !== null) {
             flash('error', $error);
+        } elseif ($path === null) {
+            flash('error', 'Görsel seçilmedi.');
         } else {
             flash('success', 'Görsel yüklendi: ' . (string) $path);
         }
@@ -133,10 +149,12 @@ final class MediaAdminController extends AdminController
         verify_csrf();
         $path = trim((string) ($_POST['path'] ?? ''));
         $alt = trim((string) ($_POST['alt'] ?? ''));
-        if ($path !== '') {
-            \App\Models\Media::setAlt($path, $alt);
-            flash('success', 'Alt metin güncellendi.');
+        if (!Media::isStoredPath($path)) {
+            flash('error', 'Geçersiz görsel yolu.');
+            redirect('/admin/medya');
         }
+        Media::setAlt($path, $alt);
+        flash('success', 'Alt metin güncellendi.');
         redirect('/admin/medya');
     }
 

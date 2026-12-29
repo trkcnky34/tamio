@@ -7,45 +7,6 @@ declare(strict_types=1);
 ?>
 <?php $themes = $themes ?? []; $active = $active ?? 'default'; ?>
 <div class="panel">
-    <h2 class="panel-title">Yeni tema oluştur</h2>
-    <form method="post" action="<?= e(url('/admin/temalar/yeni')) ?>" class="form-row">
-        <?= csrf_field() ?>
-        <label class="field-label" for="theme_name">Tema adı</label>
-        <input id="theme_name" type="text" name="name" maxlength="60" placeholder="Örn. Koyu Dergi" required>
-        <button type="submit" class="btn btn-primary">Tema oluştur</button>
-    </form>
-    <p class="hint">
-        Tema bir klasör olarak oluşturulur: <code>style.css</code>, <code>theme.json</code>,
-        <code>layout.php</code> ve <code>templates/</code> altında çekirdek şablonların kopyaları.
-        Şablonları ve CSS dosyasını panelden düzenleyebilirsiniz.
-    </p>
-</div>
-
-<div class="panel">
-    <h2 class="panel-title">Tema yükle (zip)</h2>
-    <form method="post" action="<?= e(url('/admin/temalar/ice-aktar')) ?>" enctype="multipart/form-data" class="form-stack">
-        <?= csrf_field() ?>
-        <div class="field-row">
-            <div class="field">
-                <label class="field-label" for="import_name">Tema adı (isteğe bağlı)</label>
-                <input id="import_name" type="text" name="name" maxlength="60" placeholder="Boşsa style.css içindeki Theme Name kullanılır">
-            </div>
-            <div class="field">
-                <label class="field-label" for="import_zip">Tema zip dosyası</label>
-                <input id="import_zip" type="file" name="theme_zip" accept=".zip,application/zip" required>
-            </div>
-        </div>
-        <p class="hint">
-            Zip içinde en fazla 400 dosya ve 8 MB açılmış içerik olabilir. <code>style.css</code> zorunludur.
-            Zip dosyasının en üstünde tek bir tema klasörü olabilir. Yükleme sonrası tema otomatik etkinleşmez.
-        </p>
-        <div class="form-buttons">
-            <button type="submit" class="btn btn-primary">İçe aktar</button>
-        </div>
-    </form>
-</div>
-
-<div class="panel">
     <h2 class="panel-title">Temalar</h2>
     <p class="hint">Etkin tema: <strong><?= e($active) ?></strong>. Önizleme, tema etkinleştirilmeden giriş yapmış yöneticiye açılır.</p>
     <?php if ($themes === []): ?>
@@ -60,7 +21,7 @@ declare(strict_types=1);
                 <th>Bilgi</th>
                 <th>Boyut</th>
                 <th>Durum</th>
-                <th></th>
+                <th><span class="sr-only">İşlemler</span></th>
             </tr>
             </thead>
             <tbody>
@@ -125,3 +86,42 @@ declare(strict_types=1);
     </div>
     <?php endif; ?>
 </div>
+
+<details class="panel panel-collapsible">
+    <summary class="panel-title">Yeni tema oluştur</summary>
+    <form method="post" action="<?= e(url('/admin/temalar/yeni')) ?>" class="form-row">
+        <?= csrf_field() ?>
+        <label class="field-label" for="theme_name">Tema adı</label>
+        <input id="theme_name" type="text" name="name" maxlength="60" placeholder="Örn. Koyu Dergi" required>
+        <button type="submit" class="btn btn-primary">Tema oluştur</button>
+    </form>
+    <p class="hint">
+        Tema bir klasör olarak oluşturulur: <code>style.css</code>, <code>theme.json</code>,
+        <code>layout.php</code> ve <code>templates/</code> altında çekirdek şablonların kopyaları.
+        Şablonları ve CSS dosyasını panelden düzenleyebilirsiniz.
+    </p>
+</details>
+
+<details class="panel panel-collapsible">
+    <summary class="panel-title">Tema yükle (zip)</summary>
+    <form method="post" action="<?= e(url('/admin/temalar/ice-aktar')) ?>" enctype="multipart/form-data" class="form-stack">
+        <?= csrf_field() ?>
+        <div class="field-row">
+            <div class="field">
+                <label class="field-label" for="import_name">Tema adı (isteğe bağlı)</label>
+                <input id="import_name" type="text" name="name" maxlength="60" placeholder="Boşsa style.css içindeki Theme Name kullanılır">
+            </div>
+            <div class="field">
+                <label class="field-label" for="import_zip">Tema zip dosyası</label>
+                <input id="import_zip" type="file" name="theme_zip" accept=".zip,application/zip" required>
+            </div>
+        </div>
+        <p class="hint">
+            Zip içinde en fazla 400 dosya ve 8 MB açılmış içerik olabilir. <code>style.css</code> zorunludur.
+            Zip dosyasının en üstünde tek bir tema klasörü olabilir. Yükleme sonrası tema otomatik etkinleşmez.
+        </p>
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-primary">İçe aktar</button>
+        </div>
+    </form>
+</details>

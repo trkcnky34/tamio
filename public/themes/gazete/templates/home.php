@@ -24,7 +24,7 @@ $rest = array_slice($posts, 1);
             <?php if (!empty($lead['category_slug'])): ?>
                 <a class="badge" href="<?= e(url('/kategori/' . $lead['category_slug'])) ?>"><?= e($lead['category_name']) ?></a>
             <?php endif; ?>
-            <h2><a href="<?= e(url('/' . $lead['slug'])) ?>"><?= e($lead['title']) ?></a></h2>
+            <h1><a href="<?= e(url('/' . $lead['slug'])) ?>"><?= e($lead['title']) ?></a></h1>
             <p class="gazete-lead-lead"><?= e($lead['excerpt'] !== '' ? $lead['excerpt'] : excerpt_text((string) $lead['content'], 240)) ?></p>
             <div class="gazete-meta">
                 <time datetime="<?= e(iso_date((string) ($lead['published_at'] ?? $lead['created_at']))) ?>"><?= e(format_date((string) ($lead['published_at'] ?? $lead['created_at']))) ?></time>

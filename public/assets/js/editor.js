@@ -568,12 +568,6 @@
         else mediaDialog.removeAttribute('open');
     }
 
-    function closeMediaDialog() {
-        if (!mediaDialog) return;
-        if (typeof mediaDialog.close === 'function') mediaDialog.close();
-        else mediaDialog.removeAttribute('open');
-    }
-
     if (mediaDialog) {
         if (mediaClose) mediaClose.addEventListener('click', function () { mediaHandled = true; closeMediaDialog(); });
         mediaDialog.addEventListener('close', function () {
@@ -816,22 +810,29 @@
         if (!publishSummary || !statusSelect) return;
         const status = statusSelect.value;
         const scheduled = scheduleInput ? scheduleInput.value : '';
+        const publishBar = publishSummary.closest('.publish-bar');
+        let state = 'draft';
         if (status === 'published') {
             if (scheduled) {
                 const t = new Date(scheduled);
                 if (isNaN(t.getTime())) {
+                    state = 'published';
                     publishSummary.textContent = 'Yayında (geçersiz tarih; derhal yayına girer).';
+                } else if (t.getTime() > Date.now()) {
+                    state = 'scheduled';
+                    publishSummary.textContent = t.toLocaleString() + ' tarihinde otomatik yayına girecek.';
                 } else {
-                    publishSummary.textContent = t.getTime() > Date.now()
-                        ? t.toLocaleString() + ' tarihinde otomatik yayına girecek.'
-                        : 'Yayında (geçmiş tarih; derhal yayında).';
+                    state = 'published';
+                    publishSummary.textContent = 'Yayında (geçmiş tarih; derhal yayında).';
                 }
             } else {
+                state = 'published';
                 publishSummary.textContent = 'Kaydedildiğinde hemen yayına girecek.';
             }
         } else {
             publishSummary.textContent = 'Taslak olarak kaydedilecek, yayına girmeyecek.';
         }
+        if (publishBar) publishBar.setAttribute('data-state', state);
     }
     if (statusSelect) {
         statusSelect.addEventListener('change', updatePublishSummary);
@@ -873,20 +874,6 @@
         const words = text === '' ? 0 : text.split(/\s+/).length;
         const minutes = words === 0 ? 0 : Math.max(1, Math.ceil(words / 200));
         el.textContent = words + ' kelime · ~' + minutes + ' dk okuma';
-
-        // SEO title counter (from SEO metabox)
-        const seoTitleInput = document.getElementById('seo_title');
-        const seoTitleCount = document.getElementById('seo_title_count');
-        if (seoTitleInput && seoTitleCount) {
-            seoTitleCount.textContent = seoTitleInput.value.length + '/120';
-        }
-
-        // SEO description counter (from SEO metabox)
-        const seoDescInput = document.getElementById('seo_description');
-        const seoDescCount = document.getElementById('seo_description_count');
-        if (seoDescInput && seoDescCount) {
-            seoDescCount.textContent = seoDescInput.value.length + '/320';
-        }
     }
 
     function updatePreviews() {

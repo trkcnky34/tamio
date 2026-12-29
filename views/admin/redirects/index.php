@@ -4,9 +4,7 @@ declare(strict_types=1);
 $redirects = $redirects ?? [];
 ?>
 <div class="panel">
-    <h1 class="page-title">Yönlendirmeler</h1>
-</div>
-<div class="panel">
+    <h2 class="panel-title">Yeni yönlendirme</h2>
     <form method="post" action="<?= e(url('/admin/yonlendirmeler')) ?>">
         <?= csrf_field() ?>
         <div class="field-row">
@@ -19,24 +17,27 @@ $redirects = $redirects ?? [];
                 <input id="new_path" type="text" name="new_path" placeholder="/yeni-yazi veya https://..." required>
             </div>
         </div>
-        <button type="submit" class="btn btn-primary">Ekle</button>
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-primary">Ekle</button>
+        </div>
     </form>
 </div>
 <div class="panel">
+    <h2 class="panel-title">Yönlendirmeler</h2>
     <?php if ($redirects === []): ?>
         <p class="muted">Henüz yönlendirme yok.</p>
     <?php else: ?>
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>Eski</th><th>Yeni</th><th>Kod</th><th></th></tr></thead>
+                <thead><tr><th>Eski</th><th>Yeni</th><th>Kod</th><th><span class="sr-only">İşlem</span></th></tr></thead>
                 <tbody>
                 <?php foreach ($redirects as $redirect): ?>
                     <tr>
                         <td><?= e($redirect['old_path']) ?></td>
                         <td><?= e($redirect['new_path']) ?></td>
                         <td><?= (int) $redirect['status_code'] ?></td>
-                        <td>
-                            <form method="post" action="<?= e(url('/admin/yonlendirmeler/' . $redirect['id'] . '/sil')) ?>">
+                        <td class="table-actions">
+                            <form method="post" action="<?= e(url('/admin/yonlendirmeler/' . $redirect['id'] . '/sil')) ?>" data-confirm="Bu yönlendirme silinsin mi?">
                                 <?= csrf_field() ?>
                                 <button type="submit" class="table-action danger">Sil</button>
                             </form>

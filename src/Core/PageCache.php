@@ -5,7 +5,6 @@ namespace App\Core;
 
 final class PageCache
 {
-    private const NONCE_MARKER = '__TAMIO_CSP_NONCE__';
     private static string $dir = '';
 
     private static function dir(): string
@@ -22,7 +21,8 @@ final class PageCache
 
     public static function key(): string
     {
-        return md5((string) config('base_url') . "\n" . (string) ($_SERVER['REQUEST_URI'] ?? '/'));
+        $consent = cookie_consent_accepted() ? '1' : '0';
+        return md5((string) config('base_url') . "\n" . $consent . "\n" . (string) ($_SERVER['REQUEST_URI'] ?? '/'));
     }
 
     /** @return string|null */
@@ -40,8 +40,8 @@ final class PageCache
         if (count($parts) !== 2) {
             return null;
         }
-        [$expires, $body] = $parts;
-        if (preg_match('/^v2:(\d+)$/', $expires, $match) !== 1) {
+        [$header, $body] = $parts;
+        if (preg_match('/^v3:(\d+):(__TAMIO_NONCE_[a-f0-9]{32}__)$/', $header, $match) !== 1) {
             @unlink($file);
             return null;
         }
@@ -49,14 +49,15 @@ final class PageCache
             @unlink($file);
             return null;
         }
-        return str_replace(self::NONCE_MARKER, Security::nonce(), $body);
+        return str_replace($match[2], Security::nonce(), $body);
     }
 
     public static function set(string $key, string $body, int $ttl = 300): void
     {
         $file = self::dir() . '/' . $key . '.html';
-        $body = str_replace(Security::nonce(), self::NONCE_MARKER, $body);
-        @file_put_contents($file, 'v2:' . (time() + $ttl) . "\n\n" . $body, LOCK_EX);
+        $marker = '__TAMIO_NONCE_' . bin2hex(random_bytes(16)) . '__';
+        $body = str_replace(Security::nonce(), $marker, $body);
+        @file_put_contents($file, 'v3:' . (time() + $ttl) . ':' . $marker . "\n\n" . $body, LOCK_EX);
     }
 
     public static function forgetUrl(string $url): void
@@ -69,9 +70,11 @@ final class PageCache
         if (isset($parts['query'])) {
             $requestUri .= '?' . $parts['query'];
         }
-        $file = self::dir() . '/' . md5((string) config('base_url') . "\n" . $requestUri) . '.html';
-        if (is_file($file)) {
-            @unlink($file);
+        foreach (['0', '1'] as $consent) {
+            $file = self::dir() . '/' . md5((string) config('base_url') . "\n" . $consent . "\n" . $requestUri) . '.html';
+            if (is_file($file)) {
+                @unlink($file);
+            }
         }
     }
 

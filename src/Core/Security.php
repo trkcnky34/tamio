@@ -291,14 +291,14 @@ final class Security
     public static function isSafeUrl(string $url, array $schemes = ['http', 'https'], bool $allowRelative = false): bool
     {
         $url = trim($url);
-        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+        if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url) || str_contains($url, '\\')) {
             return false;
         }
         if ($allowRelative && (str_starts_with($url, '/') || str_starts_with($url, '#') || str_starts_with($url, '?'))) {
-            return !str_starts_with($url, '//') && !str_contains($url, '\\');
+            return !str_starts_with($url, '//');
         }
         $parts = parse_url($url);
-        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+        if ($parts === false || empty($parts['scheme']) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
             return false;
         }
         return in_array(strtolower($parts['scheme']), $schemes, true);

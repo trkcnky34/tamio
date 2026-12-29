@@ -83,7 +83,6 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
     <?php theme_head(); ?>
 </head>
-<a href="#icerik" class="skip-link">İçeriğe atla</a>
 <body>
 <a class="skip-link" href="#icerik">İçeriğe geç</a>
 
@@ -99,7 +98,8 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         <nav class="site-nav" aria-label="Ana menü">
             <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
             <?php foreach ($navItems as $navItem): ?>
-                <a href="<?= e(url((string) $navItem['url'])) ?>"><?= e((string) $navItem['label']) ?></a>
+                <?php $navUrl = (string) $navItem['url']; $navHref = preg_match('#^https?://#i', $navUrl) === 1 ? $navUrl : url($navUrl); ?>
+                <a href="<?= e($navHref) ?>"><?= e((string) $navItem['label']) ?></a>
             <?php endforeach; ?>
         </nav>
         <form class="header-search" action="<?= e(url('/ara')) ?>" method="get" role="search">

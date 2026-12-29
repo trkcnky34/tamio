@@ -148,6 +148,22 @@ check(!str_contains($rejectedAllow, 'camera'), 'İzin listesinde olmayan allow r
 check(\App\Core\Security::isAllowedEmbedHost('www.youtube.com') === true, 'İzinli host kabul edilir');
 check(\App\Core\Security::isAllowedEmbedHost('youtube.com.ornek.com') === false, 'Benzer host reddedilir');
 check(\App\Core\Security::isSafeIframeAllow('fullscreen; camera') === false, 'Karma izin listesi reddedilir');
+$rejectedBackslash = \App\Core\Security::sanitizeHtml('<iframe src="https://evil.com\\@www.youtube.com/embed/x"></iframe>');
+check(!str_contains($rejectedBackslash, 'evil.com') && !str_contains($rejectedBackslash, 'youtube.com'), 'Ters egik cizgili ve @ iceren iframe src reddedilir');
+
+// PageCache: statik __TAMIO_CSP_NONCE__ degistirilmez ve cookie_consent cache anahtarini ayirir.
+unset($_COOKIE['cookie_consent']);
+$_SERVER['REQUEST_URI'] = '/cache-consent-test';
+$cacheKeyOff = \App\Core\PageCache::key();
+$_COOKIE['cookie_consent'] = '1';
+$cacheKeyOn = \App\Core\PageCache::key();
+unset($_COOKIE['cookie_consent']);
+check($cacheKeyOff !== $cacheKeyOn, 'PageCache anahtari cookie_consent durumunu ayirir');
+$liveNonce = \App\Core\Security::nonce();
+\App\Core\PageCache::set($cacheKeyOff, '<script nonce="' . $liveNonce . '">ok()</script><span>__TAMIO_CSP_NONCE__</span>', 60);
+$cachedOut = \App\Core\PageCache::get($cacheKeyOff);
+check(is_string($cachedOut) && str_contains($cachedOut, 'nonce="' . $liveNonce . '"') && str_contains($cachedOut, '<span>__TAMIO_CSP_NONCE__</span>'), 'PageCache statik __TAMIO_CSP_NONCE__ ifadesini canli nonce ile degistirmez');
+\App\Core\PageCache::forgetUrl('/cache-consent-test');
 @unlink($tmpDb);
 echo "\n";
 exit($failures === 0 ? 0 : 1);

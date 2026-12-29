@@ -5,27 +5,40 @@ declare(strict_types=1);
 /** @var array{posts:int, pages:int, drafts:int, published:int} $counts */
 /** @var array{total:int, today:int, topPosts:list<array<string,mixed>>} $analytics */
 /** @var list<array<string, mixed>> $latest */
+/** @var int $scheduledCount */
+/** @var int $pendingComments */
+/** @var bool $isEditor */
 $counts = $counts ?? ['posts' => 0, 'pages' => 0, 'drafts' => 0, 'published' => 0];
 $latest = $latest ?? [];
 $analytics = $analytics ?? ['total' => 0, 'today' => 0, 'topPosts' => []];
+$scheduledCount = (int) ($scheduledCount ?? 0);
+$pendingComments = (int) ($pendingComments ?? 0);
+$isEditor = !empty($isEditor);
+
 $statCards = [
     ['label' => 'Yazı', 'value' => (int) $counts['posts'], 'href' => '/admin/posts', 'tone' => 'mint', 'icon' => '▤'],
     ['label' => 'Yayında', 'value' => (int) $counts['published'], 'href' => '/admin/posts?durum=published', 'tone' => 'blue', 'icon' => '↗'],
     ['label' => 'Taslak', 'value' => (int) $counts['drafts'], 'href' => '/admin/posts?durum=draft', 'tone' => 'amber', 'icon' => '✎'],
-    ['label' => 'Sayfa', 'value' => (int) $counts['pages'], 'href' => '/admin/pages', 'tone' => 'lilac', 'icon' => '▧'],
 ];
-?>
-<section class="dashboard-welcome">
-    <div class="welcome-copy">
-        <span class="section-kicker"><span class="kicker-dot" aria-hidden="true"></span> YAYIN MASASI</span>
-        <h2>İçeriğinizin kontrolü sizde.</h2>
-        <p>Yayın akışınızı takip edin, taslakları tamamlayın ya da sitenizin sağlığını gözden geçirin.</p>
-        <div class="welcome-actions">
-            <a class="welcome-secondary" href="<?= e(url('/admin/posts?durum=draft')) ?>">Taslakları gözden geçir <span aria-hidden="true">→</span></a>
-        </div>
-    </div>
-</section>
+if ($isEditor) {
+    $statCards[] = ['label' => 'Sayfa', 'value' => (int) $counts['pages'], 'href' => '/admin/pages', 'tone' => 'lilac', 'icon' => '▧'];
+}
 
+$statusBadge = static function (array $post): array {
+    $raw = (string) ($post['status'] ?? 'draft');
+    if ($raw === 'published') {
+        $ts = !empty($post['published_at']) ? strtotime((string) $post['published_at']) : false;
+        if ($ts !== false && $ts > time()) {
+            return ['pending', 'Zamanlanmış'];
+        }
+        return ['published', 'Yayında'];
+    }
+    if ($raw === 'pending') {
+        return ['pending', 'Onay bekliyor'];
+    }
+    return ['draft', 'Taslak'];
+};
+?>
 <section class="dashboard-stats" aria-label="İçerik özeti">
     <?php foreach ($statCards as $stat): ?>
         <a class="dashboard-stat <?= e($stat['tone']) ?>" href="<?= e(url($stat['href'])) ?>">
@@ -36,19 +49,16 @@ $statCards = [
     <?php endforeach; ?>
 </section>
 
-<section class="panel dashboard-alerts">
-    <h2>Uyarılar ve bekleyenler</h2>
-    <ul>
-        <li>Zamanlanmış yazı: <?= (int) ($scheduledCount ?? 0) ?></li>
-        <li>Onay bekleyen yorum: <?= (int) ($pendingComments ?? 0) ?></li>
-        <?php foreach (($warnings ?? []) as $warning): ?>
-            <li><?= e($warning) ?></li>
-        <?php endforeach; ?>
-        <?php if (($scheduledCount ?? 0) === 0 && ($pendingComments ?? 0) === 0 && empty($warnings)): ?>
-            <li>Şu an uyarı yok.</li>
-        <?php endif; ?>
-    </ul>
+<?php if ($scheduledCount > 0 || ($isEditor && $pendingComments > 0)): ?>
+<section class="panel dashboard-alerts" aria-label="Bekleyen işler">
+    <?php if ($scheduledCount > 0): ?>
+        <a class="alert-pill" href="<?= e(url('/admin/posts?durum=scheduled')) ?>">Zamanlanmış yazı: <strong><?= $scheduledCount ?></strong></a>
+    <?php endif; ?>
+    <?php if ($isEditor && $pendingComments > 0): ?>
+        <a class="alert-pill alert-pill-warn" href="<?= e(url('/admin/yorumlar?durum=pending')) ?>">Onay bekleyen yorum: <strong><?= $pendingComments ?></strong></a>
+    <?php endif; ?>
 </section>
+<?php endif; ?>
 
 <div class="dashboard-columns">
     <section class="panel dashboard-recent">
@@ -61,12 +71,13 @@ $statCards = [
         <?php else: ?>
             <div class="table-wrap">
                 <table class="table dashboard-table">
-                    <thead><tr><th>Yazı</th><th>Durum</th><th>Kategori</th><th>Güncelleme</th><th></th></tr></thead>
+                    <thead><tr><th>Yazı</th><th>Durum</th><th>Kategori</th><th>Güncelleme</th><th><span class="sr-only">İşlem</span></th></tr></thead>
                     <tbody>
                     <?php foreach ($latest as $post): ?>
+                        <?php [$badgeClass, $badgeLabel] = $statusBadge($post); ?>
                         <tr>
                             <td><a class="dashboard-post-title" href="<?= e(url('/admin/posts/' . $post['id'] . '/edit')) ?>"><?= e($post['title']) ?></a></td>
-                            <td><span class="status status-<?= e($post['status']) ?>"><?= $post['status'] === 'published' ? 'Yayında' : 'Taslak' ?></span></td>
+                            <td><span class="status status-<?= e($badgeClass) ?>"><?= e($badgeLabel) ?></span></td>
                             <td class="dashboard-category"><?= e($post['category_name'] ?? '—') ?></td>
                             <td class="dashboard-date"><?= e(format_date((string) ($post['published_at'] ?? $post['updated_at']), true)) ?></td>
                             <td><a class="row-edit" href="<?= e(url('/admin/posts/' . $post['id'] . '/edit')) ?>" aria-label="<?= e($post['title']) ?> yazısını düzenle">→</a></td>
@@ -78,7 +89,7 @@ $statCards = [
         <?php endif; ?>
     </section>
 
-    <aside class="dashboard-rail">
+    <aside class="dashboard-rail" aria-label="Özet paneller">
         <section class="panel traffic-panel">
             <div class="panel-head"><div><span class="section-kicker">OKUNMA</span><h2>Ziyaretler</h2></div><span class="traffic-icon" aria-hidden="true">⌁</span></div>
             <div class="traffic-total"><?= number_format((int) $analytics['total']) ?><span>Toplam görüntülenme</span></div>
@@ -86,16 +97,11 @@ $statCards = [
             <?php if (!empty($analytics['topPosts'])): ?>
                 <div class="top-content-list"><span class="mini-label">ÇOK OKUNANLAR</span>
                     <?php foreach (array_slice($analytics['topPosts'], 0, 3) as $index => $tp): ?>
-                        <a class="top-content-item" href="<?= e(url('/admin/posts/' . $tp['id'] . '/edit')) ?>"><span class="top-content-rank"><?= (int) $index + 1 ?></span><span class="top-content-title"><?= e($tp['title']) ?></span><strong><?= number_format((int) $tp['views']) ?></strong></a>
+                        <?php $tpHref = $isEditor ? url('/admin/posts/' . $tp['id'] . '/edit') : url('/' . $tp['slug']); ?>
+                        <a class="top-content-item" href="<?= e($tpHref) ?>"<?= $isEditor ? '' : ' target="_blank" rel="noopener"' ?>><span class="top-content-rank"><?= (int) $index + 1 ?></span><span class="top-content-title"><?= e($tp['title']) ?></span><strong><?= number_format((int) $tp['views']) ?></strong></a>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
-        </section>
-        <section class="panel dashboard-tools">
-            <div class="panel-head"><div><span class="section-kicker">SIRADAKİ ADIM</span><h2>Site araçları</h2></div></div>
-            <a class="tool-link" href="<?= e(url('/admin/seo')) ?>"><span class="tool-icon tool-seo" aria-hidden="true">↗</span><span><strong>SEO denetimi</strong><small>Arama görünürlüğünü incele</small></span><span class="tool-arrow" aria-hidden="true">→</span></a>
-            <a class="tool-link" href="<?= e(url('/admin/saglik/icerik')) ?>"><span class="tool-icon tool-health" aria-hidden="true">✓</span><span><strong>İçerik sağlığı</strong><small>Eksik ve sorunlu içerikleri bul</small></span><span class="tool-arrow" aria-hidden="true">→</span></a>
-            <a class="tool-link" href="<?= e(url('/admin/bot')) ?>"><span class="tool-icon tool-bot" aria-hidden="true">✳</span><span><strong>İçerik botu</strong><small>Kaynakları ve üretim akışını yönet</small></span><span class="tool-arrow" aria-hidden="true">→</span></a>
         </section>
     </aside>
 </div>

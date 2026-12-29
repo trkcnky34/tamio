@@ -39,9 +39,10 @@ $users = $users ?? [];
         <div class="table-wrap">
             <table class="table">
                 <thead>
-                <tr><th>Kullanıcı adı</th><th>E-posta</th><th>Rol</th><th>İşlem</th></tr>
+                <tr><th>Kullanıcı adı</th><th>E-posta</th><th>Rol</th><th>Kayıt tarihi</th></tr>
                 </thead>
                 <tbody>
+                <?php $roleLabels = ['author' => 'Yazar', 'editor' => 'Editör', 'admin' => 'Yönetici']; ?>
                 <?php foreach ($users as $u): ?>
                     <tr>
                         <td><?= e($u['username']) ?></td>
@@ -50,9 +51,9 @@ $users = $users ?? [];
                             <form method="post" action="<?= e(url('/admin/kullanicilar/rol')) ?>" class="inline-form">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="id" value="<?= (int) $u['id'] ?>">
-                                <select name="role">
-                                    <?php foreach (['author','editor','admin'] as $r): ?>
-                                        <option value="<?= e($r) ?>" <?= $r === $u['role'] ? 'selected' : '' ?>><?= e($r) ?></option>
+                                <select name="role" aria-label="<?= e($u['username']) ?> rolü">
+                                    <?php foreach ($roleLabels as $r => $rLabel): ?>
+                                        <option value="<?= e($r) ?>" <?= $r === $u['role'] ? 'selected' : '' ?>><?= e($rLabel) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <button type="submit" class="table-action">Güncelle</button>

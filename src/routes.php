@@ -73,6 +73,10 @@ $router->post('/{slug}/yorum', [App\Controllers\CommentController::class, 'submi
 $router->get('/admin/yorumlar', [App\Controllers\CommentController::class, 'adminIndex']);
 $router->post('/admin/yorumlar', [App\Controllers\CommentController::class, 'adminUpdate']);
 
+// İletişim mesajları
+$router->get('/admin/mesajlar', [App\Controllers\ContactAdminController::class, 'index']);
+$router->post('/admin/mesajlar/{id}/sil', [App\Controllers\ContactAdminController::class, 'delete']);
+
 // Medya kütüphanesi
 $router->get('/admin/medya', [App\Controllers\MediaAdminController::class, 'index']);
 $router->post('/admin/medya/yukle', [App\Controllers\MediaAdminController::class, 'upload']);
@@ -159,7 +163,6 @@ $router->post('/admin/webhooks/isle', [App\Controllers\WebhookAdminController::c
 $router->post('/admin/webhooks/test', [App\Controllers\WebhookAdminController::class, 'test']);
 $router->post('/admin/webhooks/yeniden-dene', [App\Controllers\WebhookAdminController::class, 'retry']);
 $router->post('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'update']);
-$router->post('/admin/yedek', [App\Controllers\SettingsAdminController::class, 'backup']);
 $router->get('/admin/yedekler', [App\Controllers\BackupAdminController::class, 'index']);
 $router->post('/admin/yedekler/olustur', [App\Controllers\BackupAdminController::class, 'create']);
 $router->post('/admin/yedekler/geri-yukle', [App\Controllers\BackupAdminController::class, 'restore']);

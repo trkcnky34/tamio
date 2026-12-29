@@ -98,19 +98,10 @@ final class AuthController
             flash('success', 'Eğer e-posta kayıtlıysa, sıfırlama bağlantısı gönderildi.');
             redirect('/admin/sifre-sifirla');
         }
-        $user = null;
-        // find by email
-        $users = \App\Models\User::all();
-        foreach ($users as $u) {
-            $full = \App\Models\User::find((int) $u['id']);
-            if ($full !== null && hash_equals((string) $full['email'], $email)) {
-                $user = $full;
-                break;
-            }
-        }
+        $user = \App\Models\User::findByEmail($email);
         if ($user !== null) {
             $token = bin2hex(random_bytes(32));
-            \App\Models\User::setResetToken((int) $user['id'], $token, date('Y-m-d H:i:s', time() + 3600));
+            \App\Models\User::setResetToken((int) $user['id'], $token, gmdate('Y-m-d H:i:s', time() + 3600));
             $link = url('/admin/sifre-yeni?token=' . $token);
             $from = trim(setting('contact_email', 'noreply@example.com'));
             if (filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
@@ -134,7 +125,7 @@ final class AuthController
         $token = (string) ($_POST['token'] ?? '');
         $password = (string) ($_POST['password'] ?? '');
         $user = \App\Models\User::findByResetToken($token);
-        if ($user === null || strlen($password) < 8) {
+        if ($user === null || strlen($password) < 8 || strlen($password) > 200) {
             flash('error', 'Geçersiz veya süresi dolmuş bağlantı.');
             redirect('/admin/sifre-sifirla');
         }

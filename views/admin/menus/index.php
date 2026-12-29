@@ -12,24 +12,26 @@
 </div>
 <div class="panel">
     <h2 class="panel-title">Ana menü</h2>
-    <table class="data-table">
-        <thead><tr><th>Etiket</th><th>Adres</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($items as $item): ?>
-            <tr>
-                <td><?= e((string)$item['label']) ?></td>
-                <td><?= e((string)$item['url']) ?></td>
-                <td>
-                    <form method="post" action="<?= e(url('/admin/menuler/' . $item['id'] . '/sil')) ?>">
-                        <?= csrf_field() ?>
-                        <button type="submit" class="btn btn-danger btn-sm">Sil</button>
-                    </form>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if ($items === []): ?>
-            <tr><td colspan="3" class="muted">Henüz menü öğesi yok; varsayılan sayfalar kullanılır.</td></tr>
-        <?php endif; ?>
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>Etiket</th><th>Adres</th><th><span class="sr-only">İşlem</span></th></tr></thead>
+            <tbody>
+            <?php foreach ($items as $item): ?>
+                <tr>
+                    <td><?= e((string) $item['label']) ?></td>
+                    <td><?= e((string) $item['url']) ?></td>
+                    <td class="table-actions">
+                        <form method="post" action="<?= e(url('/admin/menuler/' . $item['id'] . '/sil')) ?>" data-confirm="Bu menü öğesi silinsin mi?">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-danger btn-sm">Sil</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            <?php if ($items === []): ?>
+                <tr><td colspan="3" class="muted">Henüz menü öğesi yok; varsayılan sayfalar kullanılır.</td></tr>
+            <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
 </div>

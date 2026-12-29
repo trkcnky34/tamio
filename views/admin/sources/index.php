@@ -52,7 +52,6 @@
                 <thead>
                 <tr>
                     <th>Ad</th>
-                    <th>Tür</th>
                     <th>Adres</th>
                     <th>Kategori</th>
                     <th>Yazar</th>
@@ -64,7 +63,6 @@
                 <?php foreach ($sources as $source): ?>
                     <tr>
                         <td><strong><?= e($source['name']) ?></strong></td>
-                        <td><?= e(strtoupper((string) $source['kind'])) ?></td>
                         <td><code><?= e($source['url']) ?></code></td>
                         <td><?= e($source['category_name'] ?? '—') ?></td>
                         <td><?= e($source['author_name'] ?? '—') ?></td>

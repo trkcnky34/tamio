@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\HttpClient;
 use App\Core\Security;
 use App\Models\Author;
 use App\Models\BotRun;
-use App\Models\Category;
 use App\Models\Post;
 use App\Models\Source;
 use App\Models\Tag;
@@ -46,7 +44,6 @@ final class BotRunner
 
         // First scan.
         $selected = [];
-        $perSourceCount = [];
         $seenLinks = [];
         foreach ($sources as $source) {
             $items = [];
@@ -113,6 +110,9 @@ final class BotRunner
                 if ($content === '' && $link !== '') {
                     $content = ArticleExtractor::fetch($link);
                 }
+                if ($content !== '') {
+                    $item['content'] = $content;
+                }
                 $description = trim((string) ($item['description'] ?? ''));
                 $excerptSource = $description !== '' ? $description : $content;
                 $excerpt = excerpt_text($excerptSource, 220);
@@ -135,7 +135,7 @@ final class BotRunner
                             }
                         }
                     } catch (\Throwable $e) {
-                        // AI hatasında şablon moda düş.
+                        error_log('BotRunner AI hatası, şablon moda geçildi: ' . $e->getMessage());
                     }
                 }
 
@@ -157,11 +157,12 @@ final class BotRunner
                 $status = $autoPublish ? 'published' : 'draft';
                 $publishedAt = $autoPublish ? date('Y-m-d H:i:s') : null;
 
-                // Harici içerik ve AI çıktısı kaydedilmeden önce beyaz listeye göre temizlenir.
-                $body = Security::sanitizeHtml($body);
-                $sourceName = str_replace(['[', ']', "\n"], '', (string) $source['name']);
-                $authorName = str_replace(['[', ']', "\n"], '', (string) $author['name']);
-                $body .= "\n\n---\n\n*Kaynak: [" . $sourceName . "](" . $link . ") bağından " . $authorName . " ajansından üretilmiştir.*";
+                // Harici içerik ve AI çıktısı HTML'e çevrilip beyaz listeye göre temizlenir.
+                $bodyHtml = self::markdownToHtml($body);
+                $sourceName = trim((string) $source['name']);
+                $authorName = trim((string) $author['name']);
+                $attribution = '<hr><p><em>Kaynak: <a href="' . e($link) . '">' . e($sourceName) . '</a> — ' . e($authorName) . '</em></p>';
+                $body = Security::sanitizeHtml($bodyHtml . "\n" . $attribution);
 
                 $postId = Post::create([
                     'type' => 'post',
@@ -177,6 +178,9 @@ final class BotRunner
                     'source_url' => $link,
                     'published_at' => $publishedAt,
                 ]);
+                if ($autoPublish) {
+                    PublicationService::processPost($postId);
+                }
 
                 // Tags.
                 $tagIds = [];
@@ -248,14 +252,36 @@ final class BotRunner
 
     private static function buildSystemPrompt(array $author): string
     {
+        $siteTitle = setting('site_title', 'Tamio');
+        $siteUrl = rtrim(url('/'), '/');
         $name = (string) $author['name'];
         $style = (string) ($author['style'] ?? '');
         $bio = (string) ($author['bio'] ?? '');
-        return "Sen Genç Paylaşım (gencpaylasim.net) yazarı \"{$name}\" için çalışan bir editoryal ajansın.\n"
+        return "Sen {$siteTitle} ({$siteUrl}) yazarı \"{$name}\" için çalışan bir editoryal ajansın.\n"
             . "Tema: {$bio}\nTon: {$style}\n"
             . "Verilen haberi analiz edip özgün bir Türkçe makale üret. Çıktıyı SADECE JSON olarak ver: "
             . '{"title": string, "excerpt": string, "body": string, "tags": string[]}.' . "\n"
             . "body 350-550 kelime, markdown ile 2-4 başlık (##) ve kısa sonu. excerpt 150-250 karakter. tags en fazla 5 etiket.";
+    }
+
+    private static function markdownToHtml(string $text): string
+    {
+        $blocks = preg_split('/\R{2,}/', trim($text)) ?: [];
+        $html = [];
+        foreach ($blocks as $block) {
+            $block = trim($block);
+            if ($block === '') {
+                continue;
+            }
+            if (preg_match('/^###\s+(.+)$/', $block, $m) === 1) {
+                $html[] = '<h3>' . e(trim($m[1])) . '</h3>';
+            } elseif (preg_match('/^##\s+(.+)$/', $block, $m) === 1) {
+                $html[] = '<h2>' . e(trim($m[1])) . '</h2>';
+            } else {
+                $html[] = '<p>' . nl2br(e($block), false) . '</p>';
+            }
+        }
+        return implode("\n", $html);
     }
 
     private static function buildUserPrompt(array $item, array $source): string

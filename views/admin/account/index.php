@@ -31,37 +31,43 @@ declare(strict_types=1);
 
 <div class="panel narrow-panel">
     <h2 class="panel-title">İki faktörlü doğrulama (2FA)</h2>
+    <?php if (!empty($backupCodes)): ?>
+        <div class="alert alert-warning" role="status">
+            <strong>Yedek kodlar (bir kez gösterilir):</strong>
+            <ul>
+                <?php foreach ($backupCodes as $backupCode): ?>
+                    <li><code><?= e((string) $backupCode) ?></code></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
     <?php if (!empty($user['totp_enabled'])): ?>
         <p>2FA etkin.</p>
         <form method="post" action="<?= e(url('/admin/hesap/2fa/devre-disi')) ?>">
             <?= csrf_field() ?>
             <label class="field-label" for="cp">Mevcut şifre</label>
             <input id="cp" type="password" name="current_password" required maxlength="200">
-            <button type="submit" class="btn btn-danger">2FA'yı devre dışı bırak</button>
+            <div class="form-buttons">
+                <button type="submit" class="btn btn-danger">2FA'yı devre dışı bırak</button>
+            </div>
         </form>
     <?php else: ?>
         <?php if (!empty($_SESSION['_2fa_setup_secret'])): ?>
-            <p><strong>Secret:</strong> <?= e((string) $_SESSION['_2fa_setup_secret']) ?></p>
+            <p><strong>Gizli anahtar:</strong> <code><?= e((string) $_SESSION['_2fa_setup_secret']) ?></code></p>
             <p class="muted">otpauth: <?= e(\App\Core\Totp::otpauthUri((string) $_SESSION['_2fa_setup_secret'], (string) $user['username'])) ?></p>
             <form method="post" action="<?= e(url('/admin/hesap/2fa/etkinlestir')) ?>">
                 <?= csrf_field() ?>
                 <label class="field-label" for="code">6 haneli kod</label>
                 <input id="code" type="text" name="code" required maxlength="6" pattern="[0-9]{6}">
-                <button type="submit" class="btn btn-primary">Etkinleştir</button>
+                <div class="form-buttons">
+                    <button type="submit" class="btn btn-primary">Etkinleştir</button>
+                </div>
             </form>
         <?php else: ?>
             <form method="post" action="<?= e(url('/admin/hesap/2fa/baslat')) ?>">
                 <?= csrf_field() ?>
                 <button type="submit" class="btn btn-primary">2FA kurulumunu başlat</button>
             </form>
-        <?php endif; ?>
-        <?php if (!empty($backupCodes)): ?>
-            <p><strong>Yedek kodlar (bir kez gösterilir):</strong></p>
-            <ul>
-                <?php foreach ($backupCodes as $backupCode): ?>
-                    <li><code><?= e((string) $backupCode) ?></code></li>
-                <?php endforeach; ?>
-            </ul>
         <?php endif; ?>
     <?php endif; ?>
 </div>

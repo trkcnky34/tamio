@@ -39,6 +39,15 @@ final class User
         return $row === false ? null : $row;
     }
 
+    /** @return array<string, mixed>|null */
+    public static function findByEmail(string $email): ?array
+    {
+        $stmt = Database::pdo()->prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1');
+        $stmt->execute([':email' => $email]);
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
     public static function updatePassword(int $id, string $hash, bool $invalidateSessions = true): void
     {
         $sql = 'UPDATE users SET password_hash = :hash';
@@ -58,7 +67,7 @@ final class User
 
     public static function findByResetToken(string $token): ?array
     {
-        $stmt = Database::pdo()->prepare('SELECT * FROM users WHERE password_reset_token = :token AND password_reset_expires > datetime("now") LIMIT 1');
+        $stmt = Database::pdo()->prepare("SELECT * FROM users WHERE password_reset_token = :token AND password_reset_expires > datetime('now') LIMIT 1");
         $stmt->execute([':token' => hash('sha256', $token)]);
         $row = $stmt->fetch();
         return $row === false ? null : $row;
@@ -101,7 +110,7 @@ final class User
         $stmt->execute([':id' => $id]);
         $row = self::find($id);
         if ($row !== null && (int) ($row['failed_login_count'] ?? 0) >= 5) {
-            $stmt = Database::pdo()->prepare('UPDATE users SET locked_until = datetime("now", "+15 minutes") WHERE id = :id');
+            $stmt = Database::pdo()->prepare("UPDATE users SET locked_until = datetime('now', '+15 minutes') WHERE id = :id");
             $stmt->execute([':id' => $id]);
         }
     }

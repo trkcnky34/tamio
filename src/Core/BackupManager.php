@@ -45,6 +45,9 @@ final class BackupManager
             $source = new SQLite3($sourcePath, SQLITE3_OPEN_READONLY);
             $target = new SQLite3($targetPath);
             $ok = $source->backup($target);
+            if ($ok) {
+                $target->exec('PRAGMA journal_mode = DELETE');
+            }
         } catch (\Throwable $error) {
             error_log('SQLite backup creation failed: ' . $error->getMessage());
             $ok = false;
@@ -106,7 +109,11 @@ final class BackupManager
         rsort($files, SORT_STRING);
         $removed = 0;
         foreach (array_slice($files, max(1, $keep)) as $file) {
-            if (is_file($file) && @unlink($file)) { $removed++; }
+            if (is_file($file) && @unlink($file)) {
+                $removed++;
+                @unlink($file . '-wal');
+                @unlink($file . '-shm');
+            }
         }
         return $removed;
     }

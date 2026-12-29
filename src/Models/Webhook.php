@@ -60,7 +60,7 @@ final class Webhook
     /** @return array{processed:int,sent:int,failed:int} */
     public static function processQueue(int $limit = 20): array
     {
-        $now = date('Y-m-d H:i:s');
+        $now = gmdate('Y-m-d H:i:s');
         $pdo = Database::pdo();
         $recover = $pdo->prepare(
             "UPDATE webhook_queue SET status = CASE WHEN attempts >= :max THEN 'failed' ELSE 'pending' END
@@ -90,7 +90,7 @@ final class Webhook
                     AND attempts < :max AND next_retry_at <= :now"
             );
             $claim->execute([
-                ':lease_until' => date('Y-m-d H:i:s', time() + 300),
+                ':lease_until' => gmdate('Y-m-d H:i:s', time() + 300),
                 ':id' => (int) $row['id'],
                 ':status' => (string) $row['status'],
                 ':attempts' => (int) $row['attempts'],
@@ -121,7 +121,7 @@ final class Webhook
             }
             $status = $attempts >= self::MAX_ATTEMPTS ? 'failed' : 'pending';
             $minutes = min(60, (int) pow(2, $attempts));
-            $next = date('Y-m-d H:i:s', strtotime("+{$minutes} minutes"));
+            $next = gmdate('Y-m-d H:i:s', time() + ($minutes * 60));
             $upd = Database::pdo()->prepare(
                 "UPDATE webhook_queue SET status = :s, next_retry_at = :n, last_error = :e
                  WHERE id = :id AND status = 'processing'"

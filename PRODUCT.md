@@ -30,7 +30,8 @@ Content is managed through a web admin panel. The site runs on PHP with SQLite b
 - Media library with upload and reuse checks.
 - Ad slots with AdSense support.
 - SEO metadata, sitemap, robots.txt, llms.txt, Markdown output.
-- Theme CSS editing and activation.
+- Theme system with folder-based templates, 5 built-in themes, customizer, and ZIP import/export.
+- Content bot (RSS + AI/template writer), contact form with admin inbox, custom menus, redirects, webhooks, REST API tokens, backups, 2FA, and role-based access (`admin`, `editor`, `author`).
 - Plugin system with action/filter hooks.
 - No heavy framework; PDO with prepared statements.
 
@@ -52,4 +53,4 @@ No fixed brand assets or visual identity constraints are established yet.
 
 ## Accessibility & Inclusion
 
-No specific accessibility standard is established yet; basic semantic HTML and skip links are present.
+Targets WCAG 2.2 AA across the public site and admin panel (semantic landmarks, skip links, accessible contrast, keyboard navigation, and labeled form controls).

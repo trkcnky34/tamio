@@ -27,7 +27,8 @@ final class LinkCheckAdminController extends AdminController
     public function process(): void
     {
         verify_csrf();
-        LinkCheckService::process(25);
+        $summary = LinkCheckService::process(25);
+        flash('success', $summary['checked'] . ' bağlantı denetlendi, ' . $summary['failed'] . ' hatalı bulundu.');
         redirect('/admin/baglantilar');
     }
 }

@@ -58,7 +58,7 @@ CREATE INDEX IF NOT EXISTS idx_posts_source_url ON posts (source_url);
 CREATE VIRTUAL TABLE IF NOT EXISTS posts_fts USING fts5(title, content, excerpt, content='posts', content_rowid='id');
 CREATE TRIGGER IF NOT EXISTS posts_fts_ai AFTER INSERT ON posts BEGIN INSERT INTO posts_fts(rowid, title, content, excerpt) VALUES (new.id, new.title, new.content, new.excerpt); END;
 CREATE TRIGGER IF NOT EXISTS posts_fts_ad AFTER DELETE ON posts BEGIN INSERT INTO posts_fts(posts_fts, rowid, title, content, excerpt) VALUES ('delete', old.id, old.title, old.content, old.excerpt); END;
-CREATE TRIGGER IF NOT EXISTS posts_fts_au AFTER UPDATE ON posts BEGIN INSERT INTO posts_fts(posts_fts, rowid, title, content, excerpt) VALUES ('delete', old.id, old.title, old.content, old.excerpt); INSERT INTO posts_fts(rowid, title, content, excerpt) VALUES (new.id, new.title, new.content, new.excerpt); END;
+CREATE TRIGGER IF NOT EXISTS posts_fts_au AFTER UPDATE OF title, content, excerpt ON posts BEGIN INSERT INTO posts_fts(posts_fts, rowid, title, content, excerpt) VALUES ('delete', old.id, old.title, old.content, old.excerpt); INSERT INTO posts_fts(rowid, title, content, excerpt) VALUES (new.id, new.title, new.content, new.excerpt); END;
 
 CREATE TABLE IF NOT EXISTS post_revisions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,7 +77,6 @@ CREATE TABLE IF NOT EXISTS redirects (
     status_code INTEGER NOT NULL DEFAULT 301,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX IF NOT EXISTS idx_redirects_old_path ON redirects (old_path);
 CREATE INDEX IF NOT EXISTS idx_posts_category ON posts (category_id);
 
 CREATE TABLE IF NOT EXISTS comments (
@@ -236,9 +235,6 @@ CREATE INDEX IF NOT EXISTS idx_link_checks_checked ON link_checks (checked_at, q
 
 CREATE INDEX IF NOT EXISTS idx_posts_status_type ON posts(status, type);
 CREATE INDEX IF NOT EXISTS idx_posts_author ON posts(author_id);
-CREATE INDEX IF NOT EXISTS idx_comments_post_status ON comments(post_id, status);
-CREATE INDEX IF NOT EXISTS idx_page_views_post ON page_views(post_id);
-CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
 
 CREATE TABLE IF NOT EXISTS contact_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

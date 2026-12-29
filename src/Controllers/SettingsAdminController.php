@@ -6,7 +6,6 @@ namespace App\Controllers;
 
 use App\Core\Security;
 use App\Core\Settings;
-use App\Core\BackupManager;
 
 final class SettingsAdminController extends AdminController
 {
@@ -14,24 +13,6 @@ final class SettingsAdminController extends AdminController
     {
         parent::__construct();
         \App\Core\Auth::requireRole('admin');
-    }
-
-    public function backup(): void
-    {
-        verify_csrf();
-        \App\Core\Auth::requireLogin();
-        $backup = BackupManager::create('manual');
-        if ($backup === null) {
-            flash('error', 'Yedek oluşturulamadı.');
-            redirect('/admin/ayarlar');
-            return;
-        }
-        $file = ROOT_PATH . '/storage/backups/' . $backup['file'];
-        header('Content-Type: application/octet-stream');
-        header('Content-Disposition: attachment; filename="' . basename($file) . '"');
-        header('Content-Length: ' . filesize($file));
-        readfile($file);
-        exit;
     }
 
     public function index(): void

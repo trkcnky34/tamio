@@ -107,23 +107,3 @@ $get = static fn (string $key, string $default = ''): string => (string) ($setti
         <button type="submit" class="btn btn-primary">Ayarları kaydet</button>
     </div>
 </form>
-
-<div class="panel">
-    <h2 class="panel-title">Kayıtlı tüm ayarlar</h2>
-    <p class="hint">Gelişmiş veya eklenti ayarları dahil tüm anahtar-değer kayıtları.</p>
-    <table class="data-table">
-        <thead><tr><th>Anahtar</th><th>Değer</th></tr></thead>
-        <tbody>
-        <?php foreach ($settings as $key => $value): ?>
-            <?php
-            $sensitive = preg_match('/(key|token|secret|password)/i', (string) $key) === 1;
-            $display = $sensitive && (string) $value !== '' ? substr((string) $value, 0, 2) . str_repeat('*', max(4, strlen((string) $value) - 2)) : (string) $value;
-            ?>
-            <tr>
-                <td><?= e((string) $key) ?></td>
-                <td><?= e($display) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
-    </table>
-</div>

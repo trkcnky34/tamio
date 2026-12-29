@@ -23,9 +23,19 @@ final class PageView
     {
         $pdo = Database::pdo();
         $total = (int) $pdo->query('SELECT COUNT(*) FROM page_views')->fetchColumn();
-        $today = (int) $pdo->query("SELECT COUNT(*) FROM page_views WHERE date(created_at) = date('now')")->fetchColumn();
+        $today = (int) $pdo->query("SELECT COUNT(*) FROM page_views WHERE created_at >= date('now')")->fetchColumn();
         $stmt = $pdo->prepare(
-            'SELECT p.id, p.title, p.slug, COUNT(v.id) AS views FROM page_views v JOIN posts p ON p.id = v.post_id WHERE v.post_id IS NOT NULL GROUP BY p.id ORDER BY views DESC LIMIT :limit'
+            "SELECT p.id, p.title, p.slug, COUNT(v.id) AS views
+             FROM page_views v
+             JOIN posts p ON p.id = v.post_id
+             WHERE v.post_id IS NOT NULL
+               AND p.type = 'post'
+               AND p.status = 'published'
+               AND p.deleted_at IS NULL
+               AND (p.published_at IS NULL OR p.published_at <= tamio_now())
+             GROUP BY p.id
+             ORDER BY views DESC
+             LIMIT :limit"
         );
         $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
         $stmt->execute();

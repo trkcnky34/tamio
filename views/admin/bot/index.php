@@ -1,9 +1,10 @@
 <?php
 /** @var list<array<string, mixed>> $runs */
 /** @var list<array<string, mixed>> $sources */
+/** @var list<array<string, mixed>> $authors */
 /** @var bool $aiConfigured */
 ?>
-<?php $runs = $runs ?? []; $sources = $sources ?? []; ?>
+<?php $runs = $runs ?? []; $sources = $sources ?? []; $authors = $authors ?? []; ?>
 <div class="panel">
     <h2 class="panel-title">Bot çalıştır</h2>
     <p class="muted">AI <?= $aiConfigured ? 'yapılandırılmış' : 'yapılandırılmamış (şablon modu)' ?>.</p>
@@ -26,7 +27,7 @@
             <label for="run-author">Yazar (opsiyonel)</label>
             <select id="run-author" name="author_id">
                 <option value="">Otomatik</option>
-                <?php foreach (\App\Models\Author::all() as $author): ?>
+                <?php foreach ($authors as $author): ?>
                     <option value="<?= (int) $author['id'] ?>"><?= e($author['name']) ?></option>
                 <?php endforeach; ?>
             </select>
@@ -36,7 +37,6 @@
         </div>
         <button type="submit" class="btn btn-primary">Çalıştır</button>
     </form>
-    <p class="muted">Kaynak ve yazar yönetimi: <a href="<?= e(url('/admin/bot/kaynaklar')) ?>">Kaynaklar</a> · <a href="<?= e(url('/admin/bot/yazarlar')) ?>">Yazarlar</a></p>
 </div>
 
 <div class="panel">
@@ -57,10 +57,11 @@
                 </tr>
                 </thead>
                 <tbody>
+                <?php $runStatusLabels = ['ok' => 'Başarılı', 'error' => 'Hata', 'running' => 'Çalışıyor']; ?>
                 <?php foreach ($runs as $run): ?>
                     <tr>
                         <td><?= e($run['created_at']) ?></td>
-                        <td><?= e($run['status']) ?></td>
+                        <td><?= e($runStatusLabels[(string) $run['status']] ?? (string) $run['status']) ?></td>
                         <td><?= (int) $run['fetched'] ?></td>
                         <td><?= (int) $run['generated'] ?></td>
                         <td><?= (int) $run['skipped'] ?></td>

@@ -531,6 +531,7 @@ final class ThemeAdminController extends AdminController
             throw new \RuntimeException('Tema klasörü oluşturulamadı.');
         }
         $ok = true;
+        $actualTotal = 0;
         try {
             foreach ($files as $relative => $index) {
                 $target = $dir . '/' . $relative;
@@ -540,7 +541,12 @@ final class ThemeAdminController extends AdminController
                     break;
                 }
                 $content = $zip->getFromIndex($index);
-                if (!is_string($content) || file_put_contents($target, $content) === false) {
+                if (!is_string($content) || strlen($content) > Theme::MAX_FILE_BYTES) {
+                    $ok = false;
+                    break;
+                }
+                $actualTotal += strlen($content);
+                if ($actualTotal > self::MAX_ZIP_TOTAL_BYTES || file_put_contents($target, $content) === false) {
                     $ok = false;
                     break;
                 }

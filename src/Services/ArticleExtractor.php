@@ -29,7 +29,7 @@ final class ArticleExtractor
         $directMarkdown = self::directMarkdownUrl($url);
         if ($directMarkdown !== null) {
             $markdown = HttpClient::get($directMarkdown, 30);
-            if (is_string($markdown) && trim($markdown) !== '') {
+            if (is_string($markdown) && trim($markdown) !== '' && preg_match('/^\s*(?:<!doctype|<html\b)/i', $markdown) !== 1) {
                 return self::normalize($markdown);
             }
         }
@@ -41,7 +41,7 @@ final class ArticleExtractor
     {
         $previous = libxml_use_internal_errors(true);
         $doc = new \DOMDocument();
-        @$doc->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        @$doc->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
@@ -95,7 +95,7 @@ final class ArticleExtractor
     {
         $previous = libxml_use_internal_errors(true);
         $doc = new \DOMDocument();
-        @$doc->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        @$doc->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 

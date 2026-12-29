@@ -3,10 +3,18 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Auth;
+use App\Core\Security;
 use App\Models\Menu;
 
 final class MenuAdminController extends AdminController
 {
+    public function __construct()
+    {
+        parent::__construct();
+        Auth::requireRole('admin');
+    }
+
     public function index(): void
     {
         $this->render('admin/menus/index', [
@@ -22,6 +30,10 @@ final class MenuAdminController extends AdminController
         $url = trim((string) ($_POST['url'] ?? ''));
         if ($label === '' || $url === '') {
             flash('error', 'Etiket ve adres zorunludur.');
+            redirect('/admin/menuler');
+        }
+        if (!Security::isSafeUrl($url, ['http', 'https'], true)) {
+            flash('error', 'Geçersiz menü adresi.');
             redirect('/admin/menuler');
         }
         Menu::create('primary', $label, $url);

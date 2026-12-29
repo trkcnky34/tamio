@@ -25,6 +25,7 @@ final class PostAdminController extends AdminController
 
     public function pages(): void
     {
+        Auth::requireRole('editor');
         $this->listing('page');
     }
 
@@ -123,6 +124,7 @@ final class PostAdminController extends AdminController
 
     public function createPage(): void
     {
+        Auth::requireRole('editor');
         $this->showForm(null, 'page', [], [], '');
     }
 
@@ -133,6 +135,7 @@ final class PostAdminController extends AdminController
 
     public function editPage(string $id): void
     {
+        Auth::requireRole('editor');
         $this->edit((int) $id, 'page');
     }
 
@@ -218,6 +221,7 @@ final class PostAdminController extends AdminController
 
     public function storePage(): void
     {
+        Auth::requireRole('editor');
         $this->save(null, 'page');
     }
 
@@ -228,6 +232,7 @@ final class PostAdminController extends AdminController
 
     public function updatePage(string $id): void
     {
+        Auth::requireRole('editor');
         $this->save((int) $id, 'page');
     }
 
@@ -410,6 +415,7 @@ final class PostAdminController extends AdminController
 
     public function destroyPage(string $id): void
     {
+        Auth::requireRole('editor');
         $this->destroy((int) $id, 'page');
     }
 
@@ -420,6 +426,7 @@ final class PostAdminController extends AdminController
 
     public function restorePage(string $id): void
     {
+        Auth::requireRole('editor');
         $this->restore((int) $id, 'page');
     }
 
@@ -430,6 +437,7 @@ final class PostAdminController extends AdminController
 
     public function purgePage(string $id): void
     {
+        Auth::requireRole('editor');
         $this->purge((int) $id, 'page');
     }
 
@@ -459,6 +467,7 @@ final class PostAdminController extends AdminController
 
     public function bulkPage(): void
     {
+        Auth::requireRole('editor');
         $this->bulk('page');
     }
 

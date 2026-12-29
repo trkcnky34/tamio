@@ -37,13 +37,13 @@ final class AuditAdminController extends AdminController
             $first = ltrim($value, " \t\r\n");
             return preg_match('/^[=+\-@]/', $first) === 1 ? "'" . $value : $value;
         };
-        fputcsv($out, ['id', 'user_id', 'username', 'action', 'target_type', 'target_id', 'detail', 'created_at']);
+        fputcsv($out, ['id', 'user_id', 'username', 'action', 'target_type', 'target_id', 'detail', 'created_at'], ',', '"', '');
         foreach ($entries as $e) {
             fputcsv($out, [
                 $e['id'] ?? '', $e['user_id'] ?? '', $safeText($e['username'] ?? ''),
                 $safeText($e['action'] ?? ''), $safeText($e['target_type'] ?? ''), $e['target_id'] ?? '',
                 $safeText($e['detail'] ?? ''), $e['created_at'] ?? '',
-            ]);
+            ], ',', '"', '');
         }
         fclose($out);
         exit;

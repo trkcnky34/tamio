@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Models\Author;
 use App\Models\BotRun;
 use App\Models\Source;
 use App\Services\BotRunner;
@@ -22,6 +23,7 @@ final class BotAdminController extends AdminController
             'pageTitle' => 'İçerik Botu',
             'runs' => BotRun::latest(20),
             'sources' => Source::all(),
+            'authors' => Author::all(),
             'aiConfigured' => \App\Services\AiClient::resolveConfig() !== null,
         ]);
     }

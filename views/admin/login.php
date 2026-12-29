@@ -16,4 +16,4 @@ declare(strict_types=1);
     <input id="password" type="password" name="password" required autocomplete="current-password" maxlength="200">
     <button type="submit" class="btn btn-primary btn-block">Giriş yap</button>
 </form>
-<p class="login-help"><a href="<?= e(url('/')) ?>">← Siteye dön</a></p>
+<p class="login-help"><a href="<?= e(url('/admin/sifre-sifirla')) ?>">Şifremi unuttum</a> · <a href="<?= e(url('/')) ?>">← Siteye dön</a></p>

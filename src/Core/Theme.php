@@ -39,8 +39,8 @@ final class Theme
 
     /** Zip yüklemede kabul edilen uzantılar (metin + statik varlıklar). */
     public const ZIP_EXTENSIONS = [
-        'php', 'css', 'js', 'json', 'txt', 'md', 'html', 'htm', 'xml', 'csv', 'map', 'webmanifest',
-        'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'eot',
+        'php', 'css', 'js', 'json', 'txt', 'md', 'xml', 'csv', 'map', 'webmanifest',
+        'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'eot',
     ];
 
     public static function root(): string
@@ -88,7 +88,7 @@ final class Theme
     public static function previewSlug(): string
     {
         $preview = isset($_GET['theme_preview']) ? trim((string) $_GET['theme_preview']) : '';
-        if ($preview !== '' && self::exists($preview) && Auth::check()) {
+        if ($preview !== '' && self::exists($preview) && Auth::hasRole('admin')) {
             return $preview;
         }
         return '';

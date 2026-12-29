@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Security;
 use App\Models\Category;
+use App\Models\Menu;
 use App\Models\Post;
 
 /** @var string $content */
@@ -13,6 +14,12 @@ $siteTitle = setting('site_title', 'Tamio');
 $tagline = setting('tagline', '');
 $showSidebar = $showSidebar ?? true;
 $navPages = Post::publishedPages();
+$navItems = Menu::items('primary');
+if ($navItems === []) {
+    foreach ($navPages as $navPage) {
+        $navItems[] = ['label' => $navPage['title'], 'url' => '/' . $navPage['slug']];
+    }
+}
 $navCategories = Category::all();
 $sidebarCategories = $navCategories;
 $sidebarLatest = Post::latest(5);
@@ -84,8 +91,9 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         </a>
         <nav class="site-nav" aria-label="Ana menü">
             <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
-            <?php foreach ($navPages as $navPage): ?>
-                <a href="<?= e(url('/' . $navPage['slug'])) ?>"><?= e($navPage['title']) ?></a>
+            <?php foreach ($navItems as $navItem): ?>
+                <?php $navUrl = (string) $navItem['url']; $navHref = preg_match('#^https?://#i', $navUrl) === 1 ? $navUrl : url($navUrl); ?>
+                <a href="<?= e($navHref) ?>"><?= e((string) $navItem['label']) ?></a>
             <?php endforeach; ?>
         </nav>
         <form class="header-search" action="<?= e(url('/ara')) ?>" method="get" role="search">
@@ -126,6 +134,7 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
             <a href="<?= e(url('/feed.xml')) ?>">RSS</a>
             <a href="<?= e(url('/sitemap.xml')) ?>">Site haritası</a>
             <a href="<?= e(url('/llms.txt')) ?>">llms.txt</a>
+            <a href="<?= e(url('/kvkk')) ?>">KVKK</a>
         </nav>
     </div>
 </footer>
@@ -139,6 +148,10 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <div class="reading-list-body" id="reading-list-body"></div>
 </aside>
 
+<div id="cookie-banner" class="cookie-banner" hidden>Bu site yalnızca oturum ve güvenlik için gerekli zorunlu çerezler kullanır. Reklam veya analiz kodu onay verilmeden yüklenmez. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın. <button type="button" id="cookie-accept">Kabul et</button></div>
+<script nonce="<?= e($nonce) ?>">
+(function(){try{if(localStorage.getItem('cookie_consent'))return;var b=document.getElementById('cookie-banner');if(b)b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){localStorage.setItem('cookie_consent','1');document.cookie='cookie_consent=1; path=/; SameSite=Lax';if(b)b.hidden=true;});}catch(e){}})();
+</script>
 <script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
 <?php App\Core\Plugin::doAction('footer'); ?>
 </body>

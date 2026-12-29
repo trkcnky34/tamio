@@ -408,6 +408,8 @@ check($status === 200 && str_contains($body, 'Medya Erişilebilirliği'), 'Medya
 check($status === 200 && str_contains($body, 'cron ile yapılır'), 'Bağlantı denetimi kuyruğu arayüzü açılır');
 [$status, $body] = http_request('GET', $base . '/admin/yedekler', null, $sessionCookie);
 check($status === 200, 'Yedek yönetimi ekranı açılır');
+[$status, $body] = http_request('GET', $base . '/admin/mesajlar', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'İletişim Mesajları'), 'İletişim mesajları ekranı açılır');
 
 [$status, $body] = http_request('GET', $base . '/admin/icerik/disari-aktar', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'posts'), 'İçerik dışa aktarımı JSON döner');
@@ -438,6 +440,12 @@ check($status === 403, 'Author kullanıcısı ayarlar sayfasına erişemez (403)
 
 [$status, $body] = http_request('GET', $base . '/admin/posts', null, $authorCookie);
 check($status === 200, 'Author kullanıcısı yazı listesini görebilir');
+[$status, $body] = http_request('GET', $base . '/admin/menuler', null, $authorCookie);
+check($status === 403, 'Author kullanıcısı menü yönetimi sayfasına erişemez (403)');
+[$status, $body] = http_request('GET', $base . '/admin/pages', null, $authorCookie);
+check($status === 403, 'Author kullanıcısı sayfalar yönetimine erişemez (403)');
+[$status, $body] = http_request('GET', $base . '/admin/mesajlar', null, $authorCookie);
+check($status === 403, 'Author kullanıcısı iletişim mesajlarına erişemez (403)');
 
 
 // ---- Yorum, analitik ve içe aktarım testleri ----
@@ -1115,6 +1123,10 @@ check($status === 404, 'Storage dosyası web üzerinden açılamaz');
 check(in_array($status, [403, 404], true), '.env web üzerinden açılamaz');
 [$status] = http_request('GET', $base . '/../storage/backups/test.sqlite');
 check(in_array($status, [400, 403, 404], true), 'Path traversal ile storage erişilemez');
+[$status] = http_request('GET', $base . '/./themes/dergi/layout.php');
+check($status === 403, '/./ öneki ile tema PHP dosyası doğrudan çalıştırılamaz (403)');
+[$status] = http_request('GET', $base . '/.htaccess');
+check(in_array($status, [403, 404], true), 'Nokta dosyaları (.htaccess) doğrudan sunulamaz');
 
 // ---- Rate limiting duman testi ----
 [$status, $body] = http_request('GET', $base . '/' . $slug, null, $sessionCookie);
@@ -1162,7 +1174,11 @@ if ($backupFile !== '') {
 
 stop_process($serverProc);
 foreach (glob($backupDir . '/tamio-*.sqlite') ?: [] as $backupPath) {
-    if (!isset($backupsBefore[$backupPath])) { @unlink($backupPath); }
+    if (!isset($backupsBefore[$backupPath])) {
+        @unlink($backupPath);
+        @unlink($backupPath . '-wal');
+        @unlink($backupPath . '-shm');
+    }
 }
 
 @unlink($tmp . '/database.sqlite');
