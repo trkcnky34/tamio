@@ -4,6 +4,18 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 1 — E-posta
+
+- **Durum:** Tamamlandı.
+- **Commit:** `81a010f`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Yerel sahte SMTP sunucusuyla AUTH LOGIN, teslim, panelden test e-postası, maskeli şifre, hata kaydı ve başlık enjeksiyonu denendi. Ayarlar ekranı 390/1280 px kontrol edildi.
+- **Kararlar:**
+  - `App\Core\Mailer` eklendi: SMTP (STARTTLS/SSL/şifresiz, AUTH LOGIN) veya PHP `mail()` yedeği; hatalar `storage/mail-error.log` dosyasına yazılır, şifre yazılmaz.
+  - Ayarlardaki şifre alanı maskeli; boş bırakılırsa kayıtlı şifre korunur, temizleme seçeneği vardır.
+  - Şifre sıfırlama, yeni yorum bildirimi ve cron e-postası `Mailer` üzerinden gönderilir.
+  - Test e-postası `POST /admin/ayarlar/test-mail` ile CSRF korumalı çalışır.
+- **Denenmeyenler:** Gerçek SMTP sunucusu (Gmail/hosting), gerçek STARTTLS/SSL sertifikası ve gerçek `mail()` teslimi; sahte sunucu şifresiz yerel bağlantıyla denendi.
+
 ## Paket 0 — Birleştirme
 
 - **Durum:** Tamamlandı.
