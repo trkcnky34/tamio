@@ -4,6 +4,19 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 2 — Güncelleme
+
+- **Durum:** Tamamlandı.
+- **Commit:** `f8776f4`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. İzole kurulum kopyasında zip güncellemesi, VERSION 1.0.0 → 1.0.1, storage/config.php + uploads + özel tema + eklenti koruma, veritabanı/kod yedeği, bozuk zip, yol kaçışı, etkin bakım modu 503 ve yarım kalmış güncellemenin otomatik geri alınması denendi. GitHub bildirimi sahte yerel yayın akışıyla test edildi. Güncelleme ekranı 390/1280 px kontrol edildi.
+- **Kararlar:**
+  - `UpdateManager` eklendi: zip doğrulama (CRC, yol, sembolik bağlantı, boyut, zorunlu dosyalar, sürüm artışı), önce DB + kod yedeği, bakım işareti, dosya günlüğü ve otomatik geri dönüş.
+  - Korunanlar: `storage`, `public/uploads`, `.env`, mevcut eklenti dosyaları, yerleşik olmayan tema klasörleri, `tests`/geliştirme klasörleri.
+  - Yarım kalan işlemde sonraki istek dosya kilidini alıp günlükten geri alır; etkin işlemde ziyaretçiler 503 bakım sayfası görür, yönetim erişimi açık kalır.
+  - GitHub yalnızca bildirimdir; yeni sürüm kendiliğinden kurulmaz.
+  - `BackupManager` yedek klasörü artık `storage_dir` ayarına uyar; testler yedekleri geçici klasörde tutar.
+- **Denenmeyenler:** Gerçek GitHub API bağlantısı ve gerçek hostingde uzun süreli zip güncellemesi; yerel sahte akış ve izole kopya denendi.
+
 ## Paket 1 — E-posta
 
 - **Durum:** Tamamlandı.
