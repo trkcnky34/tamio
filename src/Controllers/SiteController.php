@@ -26,8 +26,10 @@ final class SiteController
         }
         $perPage = max(1, min(30, (int) setting('posts_per_page', '9')));
         $result = Post::paginate('post', $pageNumber, $perPage);
+        $headline = null;
         if ($pageNumber === 1) {
             PageView::record('/', null);
+            $headline = Post::headline();
         }
         if ($pageNumber > 1 && $result['items'] === []) {
             $this->notFound();
@@ -36,6 +38,7 @@ final class SiteController
 
         $this->cachedView('site/home', [
             'posts' => $result['items'],
+            'headline' => $headline,
             'total' => $result['total'],
             'page' => $pageNumber,
             'perPage' => $perPage,

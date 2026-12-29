@@ -164,6 +164,64 @@ $liveNonce = \App\Core\Security::nonce();
 $cachedOut = \App\Core\PageCache::get($cacheKeyOff);
 check(is_string($cachedOut) && str_contains($cachedOut, 'nonce="' . $liveNonce . '"') && str_contains($cachedOut, '<span>__TAMIO_CSP_NONCE__</span>'), 'PageCache statik __TAMIO_CSP_NONCE__ ifadesini canli nonce ile degistirmez');
 \App\Core\PageCache::forgetUrl('/cache-consent-test');
+
+// Post::counts yayındaki sayfaları 'published' yazı sayısına katmaz.
+$baseCounts = \App\Models\Post::counts();
+$pageBase = [
+    'type' => 'page',
+    'title' => 'Sayfa Sayılmaz',
+    'slug' => '',
+    'excerpt' => '',
+    'content' => '<p>Sayfa içeriği.</p>',
+    'category_id' => null,
+    'status' => 'published',
+    'featured_image' => '',
+    'seo_title' => '',
+    'seo_description' => '',
+    'source_url' => '',
+    'published_at' => date('Y-m-d H:i:s', time() - 120),
+];
+$pageBase['slug'] = \App\Models\Post::uniqueSlug('sayfa-sayilmaz');
+$countPageId = \App\Models\Post::create($pageBase);
+$afterPage = \App\Models\Post::counts();
+check($afterPage['published'] === $baseCounts['published'], 'Post::counts published sayfaları saymaz');
+$afterPageTotal = $afterPage['pages'];
+check($afterPageTotal === $baseCounts['pages'] + 1, 'Post::counts sayfa sayısını artırır');
+
+$postBase = $pageBase;
+$postBase['type'] = 'post';
+$postBase['title'] = 'Manşet Test Yazısı';
+$postBase['slug'] = \App\Models\Post::uniqueSlug('manset-test-yazisi');
+$postBase['featured_image'] = '/uploads/manset-test.jpg';
+$postBase['is_headline'] = 1;
+$headlineId = \App\Models\Post::create($postBase);
+$afterPost = \App\Models\Post::counts();
+check($afterPost['published'] === $baseCounts['published'] + 1, 'Post::counts published yazıyı sayar');
+$headline = \App\Models\Post::headline();
+check(is_array($headline) && (int) $headline['id'] === $headlineId, 'Manşet yazısı Post::headline ile döner');
+check((string) ($headline['featured_image'] ?? '') === '/uploads/manset-test.jpg', 'Manşet yazısının görseli döner');
+
+$draftBase = $postBase;
+$draftBase['title'] = 'Taslak Manşet';
+$draftBase['slug'] = \App\Models\Post::uniqueSlug('taslak-manset');
+$draftBase['status'] = 'draft';
+$draftHeadlineId = \App\Models\Post::create($draftBase);
+check((int) (\App\Models\Post::headline()['id'] ?? 0) === $headlineId, 'Taslaktaki manşet yazısı ana sayfada gösterilmez');
+
+$headlineRow = \App\Models\Post::find($headlineId);
+if (is_array($headlineRow)) {
+    $headlineRow['is_headline'] = 0;
+    \App\Models\Post::update($headlineId, $headlineRow);
+}
+check(\App\Models\Post::headline() === null, 'Manşet seçeneği kaldırılınca manşet kalmaz');
+
+// Deprecation regresyonları: PHP 8.3+ uyumlu çağrılar.
+$auditSrc = (string) file_get_contents(dirname(__DIR__) . '/src/Controllers/AuditAdminController.php');
+check(str_contains($auditSrc, ", ',', '\"', '')"), 'fputcsv açık escape parametresiyle çağrılır');
+$mediaSrc = (string) file_get_contents(dirname(__DIR__) . '/src/Models/Media.php');
+check(!str_contains($mediaSrc, 'imagedestroy('), 'Media.php imagedestroy kullanmaz');
+$dbSrc = (string) file_get_contents(dirname(__DIR__) . '/src/Core/Database.php');
+check(str_contains($dbSrc, "class_exists('Pdo") && str_contains($dbSrc, 'sqliteCreateFunction'), 'Database.php Pdo\\Sqlite varsa yeni APIyi, yoksa eski APIyi kullanır');
 @unlink($tmpDb);
 echo "\n";
 exit($failures === 0 ? 0 : 1);

@@ -23,6 +23,7 @@ $env = array_merge(getenv() ?: [], [
     'ADMIN_USERNAME' => 'admin',
     'ADMIN_PASSWORD' => 'admin123',
     'ADMIN_EMAIL' => 'admin@example.com',
+    'UPLOADS_DIR' => $uploads,
 ]);
 
 $failures = 0;
@@ -328,6 +329,15 @@ check($status === 419, 'CSRF belirteci olmayan istek reddedilir (419)');
 
 [$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
 $formToken = csrf_token($body);
+$editorTitlePos = strpos($body, 'id="title"');
+$editorContentPos = strpos($body, 'id="content"');
+$editorPublishPos = strpos($body, 'class="publish-bar"');
+$editorAiPos = strpos($body, 'ai-writer-panel');
+check($editorTitlePos !== false && $editorContentPos !== false && $editorPublishPos !== false
+    && $editorTitlePos < $editorPublishPos && $editorContentPos < $editorPublishPos,
+    'Editörde başlık ve içerik yayın ayarlarından önce gelir');
+check($editorAiPos === false || $editorAiPos > $editorContentPos, 'AI kutusu başlık ve içerikten sonra gelir');
+check(str_contains($body, 'name="is_headline"'), 'Yazı formunda manşet seçeneği vardır');
 $title = 'Otomatik Test Yazısı ' . time();
 [$status, $body, $c, $location] = http_request('POST', $base . '/admin/posts', http_build_query([
     'title' => $title,
@@ -708,6 +718,9 @@ $upload2 = json_decode((string) $body, true);
 check($status === 200 && is_array($upload2) && ($upload2['ok'] ?? false) === true && isset($upload2['path']), 'Medya yükleme ikinci görseli döner');
 $newPath = is_array($upload2) ? (string) ($upload2['path'] ?? '') : '';
 check($oldPath !== '' && $newPath !== '' && $oldPath !== $newPath, 'Yüklenen iki görselin yolu farklıdır');
+$uploadedFilePath = $uploads . preg_replace('#^/uploads#', '', $oldPath);
+check(is_file($uploadedFilePath), 'Test görseli geçici uploads klasörüne yazılır');
+check($oldPath === '' || !is_file($root . '/public' . $oldPath), 'Test görseli public/uploads içine yazılmaz');
 
 if ($oldPath !== '' && $newPath !== '') {
     [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/posts', http_build_query([
@@ -930,6 +943,81 @@ foreach ([$themeSlug, $dupSlug, $zipSlug] as $cleanupSlug) {
 }
 check(!is_dir($themeDir) && !is_dir($themesDir . '/' . $dupSlug), 'Test temaları silinir');
 
+// ---- Tema hiyerarşisi, functions.php, parça ve üst tema (child theme) testleri ----
+$parentSlug = 'ust-tema-' . time();
+$childSlug = 'alt-tema-' . time();
+$indexSlug = 'indeks-tema-' . time();
+$parentDir = $themesDir . '/' . $parentSlug;
+$childDir = $themesDir . '/' . $childSlug;
+$indexDir = $themesDir . '/' . $indexSlug;
+foreach ([$parentDir, $childDir, $indexDir] as $hDir) {
+    mkdir($hDir . '/templates', 0775, true);
+}
+file_put_contents($parentDir . '/style.css', "/*\nTheme Name: Ust Tema\n*/\n:root{--ust:1;}\n");
+file_put_contents($parentDir . '/theme.json', json_encode(['name' => 'Ust Tema', 'version' => '1.0.0']));
+file_put_contents($parentDir . '/layout.php', <<<'PHP'
+<?php declare(strict_types=1); ?><!DOCTYPE html>
+<html lang="tr"><head><title>Ust</title><?php theme_head(); ?></head>
+<body data-layout="UST-LAYOUT"><?= $content ?></body></html>
+PHP);
+file_put_contents($parentDir . '/functions.php', <<<'PHP'
+<?php
+declare(strict_types=1);
+function ust_tema_marker(): string { return 'PARENT-FN'; }
+PHP);
+file_put_contents($parentDir . '/templates/home.php', "<?php declare(strict_types=1); ?><div>PARENT-HOME-MARKER <?= ust_tema_marker() ?> <?= function_exists('alt_tema_marker') ? alt_tema_marker() : 'NO-CHILD-FN' ?><?php theme_part('kutu'); ?></div>\n");
+mkdir($parentDir . '/parts', 0775, true);
+file_put_contents($parentDir . '/parts/kutu.php', "<?php declare(strict_types=1); ?><span>PART-MARKER</span>\n");
+
+file_put_contents($childDir . '/style.css', "/*\nTheme Name: Alt Tema\n*/\n:root{--alt:1;}\n");
+file_put_contents($childDir . '/theme.json', json_encode(['name' => 'Alt Tema', 'version' => '1.0.0', 'template' => $parentSlug]));
+file_put_contents($childDir . '/functions.php', <<<'PHP'
+<?php
+declare(strict_types=1);
+function alt_tema_marker(): string { return 'CHILD-FN'; }
+PHP);
+
+file_put_contents($indexDir . '/style.css', "/*\nTheme Name: Indeks Tema\n*/\n");
+file_put_contents($indexDir . '/theme.json', json_encode(['name' => 'Indeks Tema']));
+file_put_contents($indexDir . '/templates/index.php', "<?php declare(strict_types=1); ?><div>INDEX-FALLBACK-MARKER</div>\n");
+
+[$status, $body] = http_request('GET', $base . '/admin/temalar', null, $sessionCookie);
+$hThemeToken = csrf_token($body);
+http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => $childSlug, '_token' => $hThemeToken]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/');
+$parentCss = strpos($body, '/themes/' . $parentSlug . '/style.css');
+$childCss = strpos($body, '/themes/' . $childSlug . '/style.css');
+check(
+    $status === 200
+        && str_contains($body, 'PARENT-HOME-MARKER')
+        && str_contains($body, 'PARENT-FN')
+        && str_contains($body, 'CHILD-FN')
+        && str_contains($body, 'PART-MARKER')
+        && str_contains($body, 'UST-LAYOUT'),
+    'Üst tema şablonları, layout, functions.php ve parts/ parçaları alt temada kullanılır'
+);
+check($parentCss !== false && $childCss !== false && $parentCss < $childCss, 'Üst tema stili alt temadan önce yüklenir');
+
+foreach (glob($root . '/storage/cache/pages/*.html') ?: [] as $cacheFile) {
+    @unlink($cacheFile);
+}
+file_put_contents($childDir . '/templates/front-page.php', "<?php declare(strict_types=1); ?><div>FRONT-PAGE-MARKER</div>\n");
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && str_contains($body, 'FRONT-PAGE-MARKER') && !str_contains($body, 'PARENT-HOME-MARKER'), 'front-page.php şablonu home.php ve üst tema şablonundan önce gelir');
+
+http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => $indexSlug, '_token' => $hThemeToken]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && str_contains($body, 'INDEX-FALLBACK-MARKER'), 'Tema şablonu yoksa index.php adayı kullanılır');
+[$status, $body] = http_request('GET', $base . '/ara');
+check($status === 200 && str_contains($body, 'INDEX-FALLBACK-MARKER'), 'search.php yoksa index.php adayı arama sayfasına düşer');
+
+http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => 'default', '_token' => $hThemeToken]), $sessionCookie);
+foreach ([$parentSlug, $childSlug, $indexSlug] as $cleanupSlug) {
+    $rmrf($themesDir . '/' . $cleanupSlug);
+    $rmrf($root . '/storage/theme-history/' . $cleanupSlug);
+}
+check(!is_dir($parentDir) && !is_dir($childDir) && !is_dir($indexDir), 'Hiyerarşi test temaları silinir');
+
 // ---- Webhook kuyruğu ve yeniden deneme testi ----
 // Ayrı bir alıcı sunucu kullanılır; tek iş parçacıklı yerleşik sunucu kendine istek atarken kilitlenir.
 $hookDir = $tmp . '/hooks';
@@ -1115,6 +1203,122 @@ check(str_contains($body, 'Çok hızlı'), 'İletişim formu IP tabanlı hız s�
 [$status, $body] = http_request('GET', $base . '/');
 check(str_contains($body, 'yalnızca oturum ve güvenlik için gerekli zorunlu çerezler'), 'Çerez banner metni zorunlu çerezleri anlatır');
 check(!str_contains($body, 'adsbygoogle.js'), 'Onay verilmeden AdSense betiği yüklenmez');
+check(str_contains($body, 'id="cookie-reject"') && str_contains($body, 'Reddet'), 'Çerez bannerında Reddet düğmesi vardır');
+check(str_contains($body, 'id="site-nav-toggle"') && str_contains($body, 'id="site-nav"'), 'Mobil üst menü açılır menü düğmesiyle gelir');
+$siteCss = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/site.css');
+check(str_contains($siteCss, '.site-nav.is-open') && str_contains($siteCss, '.nav-toggle'), 'Mobil menü açılır menü stilleri tanımlıdır');
+$minimalCss = (string) file_get_contents(dirname(__DIR__) . '/public/themes/minimal/style.css');
+check(
+    str_contains($siteCss, '.prose { max-width: 860px; margin-left: auto; margin-right: auto;')
+        && str_contains($siteCss, '.post-header { max-width: 860px; margin: 0 auto 28px;')
+        && str_contains($siteCss, '.post-featured { max-width: 860px; margin: 0 auto 32px;')
+        && str_contains($siteCss, '.breadcrumbs, .post-header, .post-featured, .prose, .post-tags, .share-buttons, .comments, .related {')
+        && $minimalCss !== '' && !str_contains($minimalCss, 'max-width: 66ch'),
+    'Yazı sayfası okunaklı ölçüde ortalanmış sütunda gösterilir'
+);
+$defaultHomeTpl = (string) file_get_contents(dirname(__DIR__) . '/views/site/home.php');
+$renkliCss = (string) file_get_contents(dirname(__DIR__) . '/public/themes/renkli/style.css');
+check(
+    !str_contains($defaultHomeTpl, 'class="hero"')
+        && str_contains($defaultHomeTpl, 'class="sr-only">Son yazılar')
+        && !str_contains((string) file_get_contents(dirname(__DIR__) . '/public/themes/dergi/templates/home.php'), 'setting(\'site_title\'')
+        && !str_contains($renkliCss, 'linear-gradient')
+        && !str_contains($renkliCss, '#7c3aed'),
+    'Ana sayfa açılışı tekrarlanan marka başlığı yerine içeriği öne alır; Renkli teması mor gradyan kullanmaz'
+);
+$siteJs = (string) file_get_contents(dirname(__DIR__) . '/public/assets/js/site.js');
+check(str_contains($siteJs, 'site-nav-toggle') && str_contains($siteJs, "classList.toggle('is-open')"), 'Mobil menü açılır menü betiği tanımlıdır');
+$adminCss = (string) file_get_contents(dirname(__DIR__) . '/public/assets/css/admin.css');
+check(str_contains($adminCss, '.admin-nav { display: flex; flex-direction: row; flex-wrap: wrap;')
+    && str_contains($adminCss, 'overflow: visible; padding: 2px 0 7px; }')
+    && str_contains($adminCss, '.nav-group, .nav-group-items { display: contents; }'),
+    'Mobil panel menüsü öğeleri üst üste binmeden sarılır');
+check(str_contains($adminCss, '.dashboard-table { min-width: 0; }')
+    && !str_contains($adminCss, '.dashboard-table { min-width: 590px; }'),
+    'Panel tablosu 390 px genişlikte yatay taşmaz');
+check(str_contains($adminCss, '.theme-table-wrap { overflow-x: visible; }')
+    && str_contains($adminCss, '.table-wrap > .themes-table { min-width: 0; }')
+    && str_contains($adminCss, '.themes-table thead { display: none; }'),
+    'Tema tablosu 390 px genişlikte kart düzenine geçer ve yatay taşmaz');
+$gazeteLayout = (string) file_get_contents(dirname(__DIR__) . '/public/themes/gazete/layout.php');
+$gazeteCss = (string) file_get_contents(dirname(__DIR__) . '/public/themes/gazete/style.css');
+check(
+    str_contains($gazeteLayout, 'class="site-nav gazete-nav"')
+        && str_contains($gazeteLayout, '<div class="container">')
+        && str_contains($gazeteCss, '.tpl-gazete .gazete-nav { margin: 0; padding: 9px 0;')
+        && !str_contains($gazeteCss, '.tpl-gazete .site-nav { margin: 0; padding: 9px 28px;'),
+    'Gazete masaüstü menü çizgisi içerikle hizalanır'
+);
+
+// Manşet yazısı ana sayfada en üstte görselle gösterilir.
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$headlineToken = csrf_token($body);
+$headlineTitle = 'Manşet Test Yazısı ' . time();
+[$status, $body, $c, $headlineLoc] = http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => $headlineTitle,
+    'slug' => '',
+    'excerpt' => 'Manşet özeti',
+    'content' => '<p>Manşet içeriği.</p>',
+    'status' => 'published',
+    'featured_image_url' => '/uploads/manset-test.jpg',
+    'is_headline' => '1',
+    '_token' => $headlineToken,
+]), $sessionCookie);
+check($status === 302, 'Manşet yazısı oluşturulur');
+[$status, $body] = http_request('GET', $base . '/');
+check(str_contains($body, 'class="headline-story"') && str_contains($body, $headlineTitle), 'Manşet yazısı ana sayfada en üstte gösterilir');
+check(str_contains($body, 'manset-test.jpg'), 'Manşet yazısının görseli ana sayfada gösterilir');
+$headlinePos = strpos($body, 'class="headline-story"');
+$heroPos = strpos($body, 'class="hero');
+check($headlinePos !== false && ($heroPos === false || $headlinePos < $heroPos), 'Manşet bloğu ana sayfa hero bölümünden önce gelir');
+
+// public/themes altındaki tüm temalarda manşet, mobil menü ve Reddet düğmesi bulunur.
+$allThemeDirs = glob($root . '/public/themes/*', GLOB_ONLYDIR) ?: [];
+check($allThemeDirs !== [], 'public/themes altında taranacak tema klasörleri vardır');
+foreach ($allThemeDirs as $allThemeDir) {
+    $previewTheme = basename($allThemeDir);
+    if (!is_file($allThemeDir . '/style.css')) {
+        continue;
+    }
+    [$pStatus, $pBody] = http_request('GET', $base . '/?theme_preview=' . rawurlencode($previewTheme), null, $sessionCookie);
+    check(
+        $pStatus === 200
+            && str_contains($pBody, 'class="headline-story"')
+            && str_contains($pBody, $headlineTitle)
+            && str_contains($pBody, 'id="site-nav-toggle"')
+            && str_contains($pBody, 'aria-controls="site-nav"')
+            && str_contains($pBody, 'id="site-nav"')
+            && str_contains($pBody, 'id="cookie-reject"')
+            && str_contains($pBody, 'Reddet')
+            && str_contains($pBody, 'cookie_consent=0'),
+        'Tema ' . $previewTheme . ' manşeti, mobil menü düğmesini ve çerezde Reddet seçeneğini içerir'
+    );
+}
+
+// Manşet göstermeyen bir temada manşet yazısı ana sayfa listesinden kaybolmaz.
+$noHeadlineSlug = 'mansetsiz-' . time();
+$noHeadlineDir = $themesDir . '/' . $noHeadlineSlug;
+mkdir($noHeadlineDir . '/templates', 0775, true);
+file_put_contents($noHeadlineDir . '/style.css', "/*\nTheme Name: Mansetsiz\n*/\n");
+file_put_contents($noHeadlineDir . '/theme.json', json_encode(['name' => 'Mansetsiz']));
+file_put_contents($noHeadlineDir . '/layout.php', "<?php declare(strict_types=1); ?><!DOCTYPE html><html><head><title>Mansetsiz</title></head><body><?= \$content ?></body></html>");
+file_put_contents($noHeadlineDir . '/templates/home.php', "<?php declare(strict_types=1); ?><main><?php foreach (\$posts as \$post) { echo '<a class=\"plain-post\">' . htmlspecialchars((string) \$post['title'], ENT_QUOTES, 'UTF-8') . '</a>'; } ?></main>");
+[$nStatus, $nBody] = http_request('GET', $base . '/?theme_preview=' . $noHeadlineSlug, null, $sessionCookie);
+check(
+    $nStatus === 200
+        && str_contains($nBody, 'plain-post')
+        && str_contains($nBody, $headlineTitle)
+        && !str_contains($nBody, 'class="headline-story"'),
+    'Manşet göstermeyen temada manşet yazısı listeden kaybolmaz'
+);
+$rmrf($noHeadlineDir);
+$rmrf($root . '/storage/theme-history/' . $noHeadlineSlug);
+
+if (preg_match('#/admin/posts/(\d+)/edit#', (string) $headlineLoc, $hm)) {
+    [$status, $body] = http_request('GET', $base . '/admin/posts/' . $hm[1] . '/edit', null, $sessionCookie);
+    $headlineDeleteToken = csrf_token($body);
+    http_request('POST', $base . '/admin/posts/' . $hm[1] . '/delete', http_build_query(['_token' => $headlineDeleteToken]), $sessionCookie);
+}
 
 // Web kökü public'dir; storage dosyaları adresle açılamaz.
 [$status] = http_request('GET', $base . '/storage/backups/test.sqlite');
@@ -1186,8 +1390,7 @@ foreach (glob($backupDir . '/tamio-*.sqlite') ?: [] as $backupPath) {
 @unlink($tmp . '/seed.err');
 @unlink($tmp . '/server.log');
 @unlink($tmp . '/server.err');
-@rmdir($tmp . '/uploads');
-@rmdir($tmp);
+$rmrf($tmp);
 
 echo "\n";
 if ($failures === 0) {

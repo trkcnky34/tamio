@@ -42,6 +42,6 @@ return [
     'timezone' => $env('APP_TIMEZONE', 'Europe/Istanbul'),
     'base_url' => $baseUrl,
     'db_path' => $env('DB_PATH', $root . '/storage/database.sqlite'),
-    'upload_dir' => $root . '/public/uploads',
+    'upload_dir' => $env('UPLOADS_DIR', $root . '/public/uploads'),
     'upload_max_bytes' => 5 * 1024 * 1024,
 ];

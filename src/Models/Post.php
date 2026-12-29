@@ -165,6 +165,17 @@ final class Post
         return $stmt->fetchAll();
     }
 
+    /** @return array<string, mixed>|null */
+    public static function headline(): ?array
+    {
+        $stmt = Database::pdo()->query(
+            self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND p.is_headline = 1 AND " . self::DUE
+            . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT 1'
+        );
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -212,7 +223,7 @@ final class Post
                 SUM(CASE WHEN type = 'post' THEN 1 ELSE 0 END) AS posts,
                 SUM(CASE WHEN type = 'page' THEN 1 ELSE 0 END) AS pages,
                 SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) AS drafts,
-                SUM(CASE WHEN status = 'published' AND (published_at IS NULL OR published_at <= tamio_now()) THEN 1 ELSE 0 END) AS published
+                SUM(CASE WHEN type = 'post' AND status = 'published' AND (published_at IS NULL OR published_at <= tamio_now()) THEN 1 ELSE 0 END) AS published
             FROM posts WHERE deleted_at IS NULL")->fetch();
         return [
             'posts' => (int) ($row['posts'] ?? 0),
@@ -265,9 +276,9 @@ final class Post
     {
         $now = date('Y-m-d H:i:s');
         $stmt = Database::pdo()->prepare(
-            'INSERT INTO posts (type, title, slug, excerpt, content, category_id, status, featured_image,
+            'INSERT INTO posts (type, title, slug, excerpt, content, category_id, status, featured_image, is_headline,
                 seo_title, seo_description, focus_keyword, robots, source_url, created_at, updated_at, published_at, author_id)
-             VALUES (:type, :title, :slug, :excerpt, :content, :category_id, :status, :featured_image,
+             VALUES (:type, :title, :slug, :excerpt, :content, :category_id, :status, :featured_image, :is_headline,
                 :seo_title, :seo_description, :focus_keyword, :robots, :source_url, :created_at, :updated_at, :published_at, :author_id)'
         );
         $stmt->execute([
@@ -279,6 +290,7 @@ final class Post
             ':category_id' => $data['category_id'],
             ':status' => $data['status'],
             ':featured_image' => $data['featured_image'],
+            ':is_headline' => (int) ($data['is_headline'] ?? 0),
             ':seo_title' => $data['seo_title'],
             ':seo_description' => $data['seo_description'],
             ':focus_keyword' => $data['focus_keyword'] ?? '',
@@ -301,7 +313,7 @@ final class Post
         $stmt = Database::pdo()->prepare(
             "UPDATE posts SET type = :type, title = :title, slug = :slug, excerpt = :excerpt,
                 content = :content, category_id = :category_id, status = :status,
-                featured_image = :featured_image, seo_title = :seo_title,
+                featured_image = :featured_image, is_headline = :is_headline, seo_title = :seo_title,
                 seo_description = :seo_description, focus_keyword = :focus_keyword,
                 robots = :robots, updated_at = :updated_at, published_at = :published_at,
                 published_notified_at = CASE
@@ -318,6 +330,7 @@ final class Post
             ':category_id' => $data['category_id'],
             ':status' => $data['status'],
             ':featured_image' => $data['featured_image'],
+            ':is_headline' => (int) ($data['is_headline'] ?? 0),
             ':seo_title' => $data['seo_title'],
             ':seo_description' => $data['seo_description'],
             ':focus_keyword' => $data['focus_keyword'] ?? '',
@@ -393,7 +406,7 @@ final class Post
     /** @return list<array<string, mixed>> */
     public static function allForExport(): array
     {
-        $rows = Database::pdo()->query('SELECT p.id, p.type, p.title, p.slug, p.excerpt, p.content, p.status, p.featured_image,
+        $rows = Database::pdo()->query('SELECT p.id, p.type, p.title, p.slug, p.excerpt, p.content, p.status, p.featured_image, p.is_headline,
             p.seo_title, p.seo_description, p.focus_keyword, p.robots, p.published_at, c.name AS category_name, u.username AS author_username
             FROM posts p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN users u ON u.id = p.author_id
             WHERE p.deleted_at IS NULL ORDER BY p.id ASC')->fetchAll();

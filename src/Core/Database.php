@@ -11,7 +11,7 @@ use PDO;
  */
 final class Database
 {
-    private const SCHEMA_VERSION = 1;
+    private const SCHEMA_VERSION = 2;
     private static ?PDO $pdo = null;
 
     public static function init(string $path, string $schemaFile): void
@@ -96,6 +96,9 @@ final class Database
                             AND (published_at IS NULL OR published_at <= tamio_now())"
                     );
                 }
+                if (!in_array('is_headline', $names, true)) {
+                    self::$pdo->exec('ALTER TABLE posts ADD COLUMN is_headline INTEGER NOT NULL DEFAULT 0');
+                }
             }
         } catch (\Throwable $e) {
             error_log('posts sütun göçü atlandı: ' . $e->getMessage());
@@ -130,6 +133,7 @@ final class Database
                         category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
                         status TEXT NOT NULL DEFAULT \'draft\' CHECK (status IN (\'draft\', \'pending\', \'published\')),
                         featured_image TEXT NOT NULL DEFAULT \'\',
+                        is_headline INTEGER NOT NULL DEFAULT 0,
                         seo_title TEXT NOT NULL DEFAULT \'\',
                         seo_description TEXT NOT NULL DEFAULT \'\',
                         focus_keyword TEXT NOT NULL DEFAULT \'\',
@@ -143,8 +147,8 @@ final class Database
                         author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
                         published_notified_at TEXT
                     )');
-                    self::$pdo->exec('INSERT INTO posts_new (id, type, title, slug, excerpt, content, category_id, status, featured_image, seo_title, seo_description, focus_keyword, robots, views, created_at, updated_at, published_at, source_url, deleted_at, author_id, published_notified_at)
-                        SELECT id, type, title, slug, excerpt, content, category_id, status, featured_image, seo_title, seo_description, focus_keyword, robots, views, created_at, updated_at, published_at, source_url, deleted_at, author_id, published_notified_at FROM posts');
+                    self::$pdo->exec('INSERT INTO posts_new (id, type, title, slug, excerpt, content, category_id, status, featured_image, is_headline, seo_title, seo_description, focus_keyword, robots, views, created_at, updated_at, published_at, source_url, deleted_at, author_id, published_notified_at)
+                        SELECT id, type, title, slug, excerpt, content, category_id, status, featured_image, is_headline, seo_title, seo_description, focus_keyword, robots, views, created_at, updated_at, published_at, source_url, deleted_at, author_id, published_notified_at FROM posts');
                     self::$pdo->exec('DROP TABLE posts');
                     self::$pdo->exec('ALTER TABLE posts_new RENAME TO posts');
                     self::$pdo->commit();

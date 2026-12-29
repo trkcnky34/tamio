@@ -363,7 +363,11 @@ final class Media
             return null;
         }
         $base = realpath((string) config('upload_dir'));
-        $full = realpath(ROOT_PATH . '/public' . $path);
+        $relative = substr($path, strlen('/uploads/'));
+        $candidate = $base !== false
+            ? $base . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative)
+            : ROOT_PATH . '/public' . $path;
+        $full = realpath($candidate);
         if ($base === false || $full === false || !is_file($full)) {
             return null;
         }
