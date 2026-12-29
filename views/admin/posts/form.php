@@ -43,61 +43,8 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
       data-allowed-tags="<?= e(json_encode(\App\Core\Security::allowedTags(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
     <?= csrf_field() ?>
 
-    <div class="publish-bar" role="region" aria-label="Yayın" data-state="<?= $publishState ?>">
-        <div class="publish-fields">
-            <div class="publish-field">
-                <label class="publish-field-label" for="status">Durum</label>
-                <select id="status" name="status"<?= $fieldAttrs('status', 'status') ?>>
-                    <option value="draft"<?= $post['status'] === 'draft' ? ' selected' : '' ?>>Taslak</option>
-                    <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>>Yayında</option>
-                </select>
-                <?= $errorHtml('status', 'status') ?>
-            </div>
-            <div class="publish-field">
-                <label class="publish-field-label" for="published_at">Yayın tarihi</label>
-                <input id="published_at" type="datetime-local" name="published_at"
-                       value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>"<?= $fieldAttrs('published_at', 'published_at', 'published_at_hint') ?>>
-                <p id="published_at_hint" class="hint">Gelecek bir tarih girerseniz o gün otomatik yayımlanır.</p>
-                <?= $errorHtml('published_at', 'published_at') ?>
-            </div>
-        </div>
-        <p id="publish-summary" class="publish-summary" role="status" aria-live="polite"></p>
-        <div class="publish-actions">
-            <button type="submit" class="btn btn-primary" data-editor-submit><?= $publishLabel ?></button>
-            <a class="btn btn-ghost" href="<?= e(url($basePath)) ?>">Vazgeç</a>
-        </div>
-    </div>
-
     <div class="editor-grid">
         <div class="editor-main">
-            <?php if ($type === 'post'): ?>
-                <details class="panel ai-writer-panel panel-collapsible">
-                    <summary class="ai-writer-summary">
-                        <span class="ai-writer-heading">
-                            <span class="ai-writer-heading-copy"><strong id="ai-writer-title">AI ile yazı oluştur</strong><small class="muted">Konu ve içerik briefini verin; taslak editöre aktarılsın.</small></span>
-                            <span class="ai-writer-mark" aria-hidden="true">✳</span>
-                        </span>
-                    </summary>
-                    <div class="ai-writer-fields">
-                        <label class="ai-writer-topic" for="writer-topic">Konu</label>
-                        <input id="writer-topic" type="text" maxlength="200" placeholder="Örn. Küçük işletmeler için teknik SEO başlangıç rehberi">
-                        <label for="writer-brief">Yazıda ele alınacak noktalar <span class="req" aria-hidden="true">*</span></label>
-                        <textarea id="writer-brief" rows="4" maxlength="6000" placeholder="Hangi sorular yanıtlanmalı? Önemli bilgiler, kapsam ve özellikle değinilmesini istediğiniz noktalar…"></textarea>
-                        <div class="ai-writer-options">
-                            <label for="writer-audience">Hedef okur</label>
-                            <input id="writer-audience" type="text" maxlength="160" placeholder="Genel okur">
-                            <label for="writer-tone">Ton</label>
-                            <input id="writer-tone" type="text" maxlength="160" placeholder="Açık ve profesyonel">
-                            <label for="writer-length">Uzunluk</label>
-                            <select id="writer-length"><option value="700">Kısa · 700 kelime</option><option value="1100" selected>Orta · 1100 kelime</option><option value="1700">Uzun · 1700 kelime</option></select>
-                        </div>
-                        <div class="ai-writer-footer">
-                            <button id="writer-generate" type="button" class="btn btn-primary">✳ Taslak oluştur</button>
-                            <p id="writer-status" class="ai-writer-status" role="status" aria-live="polite">Oluşturulan yazıyı gözden geçirip sonra kaydedebilirsiniz.</p>
-                        </div>
-                    </div>
-                </details>
-            <?php endif; ?>
             <div class="panel">
                 <label class="field-label" for="title">Başlık <span class="req" aria-hidden="true">*</span></label>
                 <input id="title" type="text" name="title" value="<?= e($post['title']) ?>" maxlength="200" required aria-required="true" class="input-lg" data-slug-source<?= $fieldAttrs('title', 'title') ?>>
@@ -233,6 +180,60 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 
 
         <div class="editor-side">
+            <div class="publish-bar" role="region" aria-label="Yayın" data-state="<?= $publishState ?>">
+                <div class="publish-fields">
+                    <div class="publish-field">
+                        <label class="publish-field-label" for="status">Durum</label>
+                        <select id="status" name="status"<?= $fieldAttrs('status', 'status') ?>>
+                            <option value="draft"<?= $post['status'] === 'draft' ? ' selected' : '' ?>>Taslak</option>
+                            <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>>Yayında</option>
+                        </select>
+                        <?= $errorHtml('status', 'status') ?>
+                    </div>
+                    <div class="publish-field">
+                        <label class="publish-field-label" for="published_at">Yayın tarihi</label>
+                        <input id="published_at" type="datetime-local" name="published_at"
+                               value="<?= e(!empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['published_at'])) : '') ?>"<?= $fieldAttrs('published_at', 'published_at', 'published_at_hint') ?>>
+                        <p id="published_at_hint" class="hint">Gelecek bir tarih girerseniz o gün otomatik yayımlanır.</p>
+                        <?= $errorHtml('published_at', 'published_at') ?>
+                    </div>
+                </div>
+                <p id="publish-summary" class="publish-summary" role="status" aria-live="polite"></p>
+                <div class="publish-actions">
+                    <button type="submit" class="btn btn-primary" data-editor-submit><?= $publishLabel ?></button>
+                    <a class="btn btn-ghost" href="<?= e(url($basePath)) ?>">Vazgeç</a>
+                </div>
+            </div>
+
+            <?php if ($type === 'post'): ?>
+                <details class="panel ai-writer-panel panel-collapsible">
+                    <summary class="ai-writer-summary">
+                        <span class="ai-writer-heading">
+                            <span class="ai-writer-heading-copy"><strong id="ai-writer-title">AI ile yazı oluştur</strong><small class="muted">Konu ve içerik briefini verin; taslak editöre aktarılsın.</small></span>
+                            <span class="ai-writer-mark" aria-hidden="true">✳</span>
+                        </span>
+                    </summary>
+                    <div class="ai-writer-fields">
+                        <label class="ai-writer-topic" for="writer-topic">Konu</label>
+                        <input id="writer-topic" type="text" maxlength="200" placeholder="Örn. Küçük işletmeler için teknik SEO başlangıç rehberi">
+                        <label for="writer-brief">Yazıda ele alınacak noktalar <span class="req" aria-hidden="true">*</span></label>
+                        <textarea id="writer-brief" rows="4" maxlength="6000" placeholder="Hangi sorular yanıtlanmalı? Önemli bilgiler, kapsam ve özellikle değinilmesini istediğiniz noktalar…"></textarea>
+                        <div class="ai-writer-options">
+                            <label for="writer-audience">Hedef okur</label>
+                            <input id="writer-audience" type="text" maxlength="160" placeholder="Genel okur">
+                            <label for="writer-tone">Ton</label>
+                            <input id="writer-tone" type="text" maxlength="160" placeholder="Açık ve profesyonel">
+                            <label for="writer-length">Uzunluk</label>
+                            <select id="writer-length"><option value="700">Kısa · 700 kelime</option><option value="1100" selected>Orta · 1100 kelime</option><option value="1700">Uzun · 1700 kelime</option></select>
+                        </div>
+                        <div class="ai-writer-footer">
+                            <button id="writer-generate" type="button" class="btn btn-primary">✳ Taslak oluştur</button>
+                            <p id="writer-status" class="ai-writer-status" role="status" aria-live="polite">Oluşturulan yazıyı gözden geçirip sonra kaydedebilirsiniz.</p>
+                        </div>
+                    </div>
+                </details>
+            <?php endif; ?>
+
             <div class="panel">
                 <h2 class="panel-title">Sınıflandırma</h2>
                 <?php if ($type === 'post'): ?>
@@ -246,6 +247,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                             <option value="<?= (int) $category['id'] ?>"<?= (int) ($post['category_id'] ?? 0) === (int) $category['id'] ? ' selected' : '' ?>><?= !empty($category['parent_id']) ? '↳ ' : '' ?><?= e($category['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <label class="check-row"><input type="checkbox" name="is_headline" value="1"<?= !empty($post['is_headline']) ? ' checked' : '' ?>> Manşet yazısı (ana sayfada en üstte gösterilir)</label>
                 <?php else: ?>
                     <p class="muted">Sayfalarda etiket ve kategori kullanılmaz.</p>
                 <?php endif; ?>

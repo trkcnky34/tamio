@@ -2,18 +2,24 @@
 
 declare(strict_types=1);
 
-/** @var list<array{slug:string,name:string,description:string,version:string,author:string,size:int,active:bool,type:string,files:int}> $themes */
+/** @var list<array{slug:string,name:string,description:string,version:string,author:string,size:int,active:bool,type:string,files:int,screenshot:string,parent:string}> $themes */
 /** @var string $active */
 ?>
 <?php $themes = $themes ?? []; $active = $active ?? 'default'; ?>
 <div class="panel">
     <h2 class="panel-title">Temalar</h2>
-    <p class="hint">Etkin tema: <strong><?= e($active) ?></strong>. Önizleme, tema etkinleştirilmeden giriş yapmış yöneticiye açılır.</p>
+    <p class="hint">
+        Etkin tema: <strong><?= e($active) ?></strong>. Önizleme, tema etkinleştirilmeden giriş yapmış yöneticiye açılır.
+        Klasör temaları WordPress düzenini izler: <code>style.css</code>, <code>functions.php</code>,
+        <code>layout.php</code>, <code>templates/</code> (hiyerarşi: <code>front-page.php</code>, <code>single-{slug}.php</code>,
+        <code>category-{slug}.php</code>, <code>archive.php</code>, <code>index.php</code> …) ve <code>parts/</code> parçaları.
+        <code>theme.json</code> içindeki <code>template</code> alanı bir üst tema belirtir.
+    </p>
     <?php if ($themes === []): ?>
         <p class="muted">Henüz tema yok.</p>
     <?php else: ?>
-    <div class="table-wrap">
-        <table class="table">
+    <div class="table-wrap theme-table-wrap">
+        <table class="table themes-table">
             <thead>
             <tr>
                 <th>Tema</th>
@@ -28,11 +34,21 @@ declare(strict_types=1);
             <?php foreach ($themes as $theme): ?>
                 <tr>
                     <td>
-                        <strong><?= e($theme['name']) ?></strong>
-                        <small class="slug"><?= e($theme['slug']) ?></small>
-                        <?php if ($theme['description'] !== ''): ?>
-                            <small class="slug"><?= e($theme['description']) ?></small>
-                        <?php endif; ?>
+                        <div class="theme-summary">
+                            <?php if ($theme['screenshot'] !== ''): ?>
+                                <img class="theme-shot" src="<?= e($theme['screenshot']) ?>" alt="" width="120" height="90" loading="lazy">
+                            <?php endif; ?>
+                            <div>
+                                <strong><?= e($theme['name']) ?></strong>
+                                <small class="slug"><?= e($theme['slug']) ?></small>
+                                <?php if ($theme['description'] !== ''): ?>
+                                    <small class="slug"><?= e($theme['description']) ?></small>
+                                <?php endif; ?>
+                                <?php if ($theme['parent'] !== ''): ?>
+                                    <small class="slug">Üst tema: <?= e($theme['parent']) ?></small>
+                                <?php endif; ?>
+                            </div>
+                        </div>
                     </td>
                     <td>
                         <?php if ($theme['type'] === 'folder'): ?>

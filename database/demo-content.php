@@ -19,6 +19,7 @@ return [
             'title' => 'PHP ile Hafif Bir CMS Nasıl Kurulur?',
             'slug' => 'php-ile-hafif-cms-nasil-kurulur',
             'category' => 'web-gelistirme',
+            'is_headline' => true,
             'days_ago' => 2,
             'seo_title' => '',
             'seo_description' => 'Çerçeve kullanmadan PHP 8, PDO ve SQLite ile güvenli bir içerik yönetim sisteminin temel katmanlarını kurun.',

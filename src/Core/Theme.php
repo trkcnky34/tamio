@@ -51,7 +51,7 @@ final class Theme
 
     private const CUSTOMIZE_SETTING_PREFIX = 'theme_customize_';
 
-    /** Çekirdek görünüm adı => tema klasöründeki karşılığı. */
+    /** Çekirdek görünüm adı => tema klasöründeki varsayılan karşılığı. */
     public const TEMPLATE_MAP = [
         'site/home' => 'templates/home.php',
         'site/post' => 'templates/post.php',
@@ -60,15 +60,20 @@ final class Theme
         'site/tag' => 'templates/tag.php',
         'site/search' => 'templates/search.php',
         'site/404' => 'templates/404.php',
+        'site/contact' => 'templates/contact.php',
+        'site/kvkk' => 'templates/kvkk.php',
         'layouts/public' => 'layout.php',
     ];
+
+    /** Zip yüklemede kabul edilen ekran görüntüsü adları. */
+    private const SCREENSHOT_NAMES = ['screenshot.png', 'screenshot.jpg', 'screenshot.jpeg', 'screenshot.webp', 'screenshot.svg'];
 
     /** Panelden düzenlenebilen metin dosyası uzantıları. */
     public const TEXT_EXTENSIONS = ['php', 'css', 'js', 'json', 'txt', 'md', 'html', 'htm', 'xml', 'svg', 'csv', 'map', 'webmanifest'];
 
     /** Zip yüklemede kabul edilen uzantılar (metin + statik varlıklar). */
     public const ZIP_EXTENSIONS = [
-        'php', 'css', 'js', 'json', 'txt', 'md', 'xml', 'csv', 'map', 'webmanifest',
+        'php', 'css', 'js', 'json', 'txt', 'md', 'xml', 'csv', 'map', 'webmanifest', 'svg',
         'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'woff', 'woff2', 'ttf', 'otf', 'eot',
     ];
 
@@ -317,35 +322,256 @@ final class Theme
         return self::customizeOverrides($slug)['custom_css'];
     }
 
-    /** Tema klasöründeki varlıklar için adres (assets/logo.png gibi). */
+    /** Tema klasöründeki varlıklar için adres (assets/logo.png gibi). Üst temadaki varlıklar da bulunur. */
     public static function assetUrl(string $path): string
     {
-        $slug = self::active();
         $relative = ltrim(str_replace('\\', '/', $path), '/');
-        if (!self::isFolder($slug) || $relative === '' || str_contains($relative, '..')) {
+        if ($relative === '' || str_contains($relative, '..')) {
             return '';
         }
-        $file = self::dir($slug) . '/' . $relative;
-        if (!is_file($file)) {
+        foreach (self::chain(self::active()) as $slug) {
+            $file = self::dir($slug) . '/' . $relative;
+            if (is_file($file)) {
+                return url('/themes/' . $slug . '/' . $relative) . '?v=' . (string) (filemtime($file) ?: 1);
+            }
+        }
+        return '';
+    }
+
+    /** theme.json "template" veya style.css "Template:" alanındaki üst tema slug'ı. */
+    private static function rawParent(string $slug): string
+    {
+        if (!self::isFolder($slug)) {
             return '';
         }
-        return url('/themes/' . $slug . '/' . $relative) . '?v=' . (string) (filemtime($file) ?: 1);
+        $jsonFile = self::dir($slug) . '/theme.json';
+        if (is_file($jsonFile)) {
+            $json = json_decode((string) @file_get_contents($jsonFile), true);
+            if (is_array($json) && is_string($json['template'] ?? null) && trim($json['template']) !== '') {
+                return trim($json['template']);
+            }
+        }
+        $meta = self::parseMeta((string) @file_get_contents(self::dir($slug) . '/style.css'), '');
+        return trim((string) ($meta['template'] ?? ''));
+    }
+
+    /** Doğrulanmış üst tema slug'ı (üst tema yoksa veya döngü varsa boş). */
+    public static function parentSlug(string $slug): string
+    {
+        if (!self::isFolder($slug)) {
+            return '';
+        }
+        $parent = self::rawParent($slug);
+        if ($parent === '' || $parent === $slug || !self::isFolder($parent)) {
+            return '';
+        }
+        $seen = [$slug => true, $parent => true];
+        $current = $parent;
+        while (($next = self::rawParent($current)) !== '') {
+            if (isset($seen[$next]) || !self::isFolder($next)) {
+                return '';
+            }
+            $seen[$next] = true;
+            $current = $next;
+        }
+        return $parent;
     }
 
     /**
-     * Etkin klasör temasındaki şablon dosyası (yoksa null; çekirdek görünüm kullanılır).
+     * Tema zinciri: etkin tema ilk, üst temalar sonra.
+     *
+     * @return list<string>
      */
-    public static function templatePath(string $template): ?string
+    public static function chain(string $slug): array
     {
-        if (!isset(self::TEMPLATE_MAP[$template])) {
+        $chain = [];
+        $seen = [];
+        $current = $slug;
+        while ($current !== '' && !isset($seen[$current]) && self::isFolder($current) && count($chain) < 6) {
+            $seen[$current] = true;
+            $chain[] = $current;
+            $current = self::parentSlug($current);
+        }
+        return $chain;
+    }
+
+    /**
+     * WordPress tarzı şablon hiyerarşisi: görünüm adına göre denenecek dosyalar.
+     *
+     * @param array<string, mixed> $data Görünüm verisi (slug için post, page, category, tag)
+     * @return list<string> tema köküne göre göreli yollar
+     */
+    public static function templateCandidates(string $template, array $data = []): array
+    {
+        $slugify = static function (mixed $value): string {
+            $value = strtolower(trim((string) $value));
+            $value = preg_replace('/[^a-z0-9-]+/', '-', $value) ?? '';
+            return trim($value, '-');
+        };
+        $slugOf = static function (string $key) use ($data, $slugify): string {
+            $item = $data[$key] ?? null;
+            return is_array($item) ? $slugify($item['slug'] ?? '') : '';
+        };
+        $files = [];
+        switch ($template) {
+            case 'site/home':
+                $files = ['front-page.php', 'home.php', 'index.php'];
+                break;
+            case 'site/post':
+                $postSlug = $slugOf('post');
+                if ($postSlug !== '') {
+                    $files[] = 'single-' . $postSlug . '.php';
+                }
+                $files[] = 'single.php';
+                $files[] = 'post.php';
+                $files[] = 'index.php';
+                break;
+            case 'site/page':
+                $pageSlug = $slugOf('page');
+                if ($pageSlug !== '') {
+                    $files[] = 'page-' . $pageSlug . '.php';
+                }
+                $files[] = 'page.php';
+                $files[] = 'index.php';
+                break;
+            case 'site/category':
+                $categorySlug = $slugOf('category');
+                if ($categorySlug !== '') {
+                    $files[] = 'category-' . $categorySlug . '.php';
+                }
+                $files[] = 'category.php';
+                $files[] = 'archive.php';
+                $files[] = 'index.php';
+                break;
+            case 'site/tag':
+                $tagSlug = $slugOf('tag');
+                if ($tagSlug !== '') {
+                    $files[] = 'tag-' . $tagSlug . '.php';
+                }
+                $files[] = 'tag.php';
+                $files[] = 'archive.php';
+                $files[] = 'index.php';
+                break;
+            case 'site/search':
+                $files = ['search.php', 'index.php'];
+                break;
+            case 'site/404':
+                $files = ['404.php', 'index.php'];
+                break;
+            case 'site/contact':
+                $files = ['contact.php'];
+                break;
+            case 'site/kvkk':
+                $files = ['kvkk.php'];
+                break;
+            case 'layouts/public':
+                return ['layout.php'];
+        }
+        return array_map(static fn (string $file): string => 'templates/' . $file, $files);
+    }
+
+    /**
+     * Etkin tema (veya üst teması) içindeki şablon dosyası (yoksa null; bir sonraki aday veya çekirdek görünüm kullanılır).
+     */
+    public static function templatePath(string $template, array $data = []): ?string
+    {
+        $candidates = self::templateCandidates($template, $data);
+        if ($candidates === []) {
             return null;
         }
+        foreach (self::chain(self::active()) as $slug) {
+            foreach ($candidates as $relative) {
+                $file = self::dir($slug) . '/' . $relative;
+                if (is_file($file)) {
+                    return $file;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tema parça dosyası: parts/<ad>.php veya <ad>.php. Örn. theme_part('kart') → parts/kart.php
+     */
+    public static function partPath(string $name): ?string
+    {
+        $name = trim(str_replace('\\', '/', $name), '/');
+        if ($name === '' || strlen($name) > 120) {
+            return null;
+        }
+        if (str_ends_with(strtolower($name), '.php')) {
+            $name = substr($name, 0, -4);
+        }
+        $segments = explode('/', $name);
+        if (count($segments) > 4) {
+            return null;
+        }
+        foreach ($segments as $segment) {
+            if ($segment === '' || preg_match('/^[A-Za-z0-9_-]+$/', $segment) !== 1) {
+                return null;
+            }
+        }
+        $candidates = str_contains($name, '/')
+            ? [$name . '.php']
+            : ['parts/' . $name . '.php', $name . '.php'];
+        foreach (self::chain(self::active()) as $slug) {
+            foreach ($candidates as $relative) {
+                $file = self::dir($slug) . '/' . $relative;
+                if (is_file($file)) {
+                    return $file;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Etkin temanın functions.php dosyasını (önce üst temanınkini) bir kez yükler.
+     */
+    public static function loadFunctions(): void
+    {
+        static $loaded = [];
         $slug = self::active();
-        if (!self::isFolder($slug)) {
-            return null;
+        if (!self::exists($slug) || isset($loaded[$slug])) {
+            return;
         }
-        $file = self::dir($slug) . '/' . self::TEMPLATE_MAP[$template];
-        return is_file($file) ? $file : null;
+        $loaded[$slug] = true;
+        foreach (array_reverse(self::chain($slug)) as $themeSlug) {
+            $file = self::dir($themeSlug) . '/functions.php';
+            if (is_file($file)) {
+                require_once $file;
+            }
+        }
+    }
+
+    /** Etkin temanın ekran görüntüsü adresi (screenshot.png/jpg/webp/svg; yoksa boş). */
+    public static function screenshotUrl(string $slug): string
+    {
+        if (!self::isFolder($slug)) {
+            return '';
+        }
+        foreach (self::SCREENSHOT_NAMES as $name) {
+            $file = self::dir($slug) . '/' . $name;
+            if (is_file($file)) {
+                return url('/themes/' . $slug . '/' . $name) . '?v=' . (string) (filemtime($file) ?: 1);
+            }
+        }
+        return '';
+    }
+
+    /**
+     * <head> içine sırayla eklenecek stil temaları (üst tema önce, etkin tema sonda).
+     *
+     * @return list<string>
+     */
+    public static function styleChain(): array
+    {
+        $slug = self::active();
+        if (!self::exists($slug)) {
+            return [];
+        }
+        $chain = self::chain($slug);
+        return $chain !== [] ? array_reverse($chain) : [$slug];
     }
 
     /**
@@ -361,6 +587,7 @@ final class Theme
             'version' => '',
             'author' => '',
             'tags' => '',
+            'template' => '',
         ];
         if (preg_match('/\/\*\s*(.*?)\*\//s', $css, $m) === 1) {
             foreach (preg_split('/\r\n|\r|\n/', $m[1]) ?: [] as $line) {
@@ -379,6 +606,8 @@ final class Theme
                     $meta['author'] = $value;
                 } elseif ($key === 'tags') {
                     $meta['tags'] = $value;
+                } elseif ($key === 'template') {
+                    $meta['template'] = $value;
                 }
             }
         }
@@ -386,7 +615,7 @@ final class Theme
     }
 
     /**
-     * @return array{name:string,description:string,version:string,author:string,tags:string,type:string}
+     * @return array{name:string,description:string,version:string,author:string,tags:string,template:string,type:string,parent:string}
      */
     public static function meta(string $slug): array
     {
@@ -401,7 +630,7 @@ final class Theme
             if (is_file($jsonFile)) {
                 $json = json_decode((string) @file_get_contents($jsonFile), true);
                 if (is_array($json)) {
-                    foreach (['name', 'description', 'version', 'author', 'tags'] as $key) {
+                    foreach (['name', 'description', 'version', 'author', 'tags', 'template'] as $key) {
                         if ($meta[$key] === '' && is_string($json[$key] ?? null)) {
                             $meta[$key] = trim($json[$key]);
                         }
@@ -415,13 +644,15 @@ final class Theme
             $meta['name'] = $fallback;
         }
         $meta['type'] = $type;
+        $meta['template'] = self::rawParent($slug);
+        $meta['parent'] = self::parentSlug($slug);
         return $meta;
     }
 
     /**
      * Tüm temalar (klasör + eski CSS). Etkin tema ilk sırada.
      *
-     * @return list<array{slug:string,name:string,description:string,version:string,author:string,size:int,active:bool,type:string,files:int}>
+     * @return list<array{slug:string,name:string,description:string,version:string,author:string,size:int,active:bool,type:string,files:int,screenshot:string,parent:string}>
      */
     public static function all(): array
     {
@@ -471,6 +702,8 @@ final class Theme
                 'active' => $slug === $active,
                 'type' => $meta['type'],
                 'files' => $fileCount,
+                'screenshot' => $isFolder ? self::screenshotUrl($slug) : '',
+                'parent' => $meta['parent'],
             ];
         }
         usort($themes, static function (array $a, array $b): int {
@@ -524,6 +757,7 @@ final class Theme
         foreach (glob(ROOT_PATH . '/views/site/*.php') ?: [] as $file) {
             $files['templates/' . basename($file)] = (string) file_get_contents($file);
         }
+        $files['functions.php'] = "<?php\n\ndeclare(strict_types=1);\n\n// Tema işlevleri. Site her açılışında bu dosyayı otomatik yükler.\n// Örnek: theme_part('parts/kart', ['post' => \$post]);\n";
         return $files;
     }
 
@@ -651,10 +885,12 @@ final class Theme
         } catch (\Throwable $e) {
             return [];
         }
-        $order = ['style.css' => 0, 'theme.json' => 1, 'layout.php' => 2];
+        $order = ['style.css' => 0, 'theme.json' => 1, 'functions.php' => 2, 'layout.php' => 3];
         usort($files, static function (array $a, array $b) use ($order): int {
-            $pa = $order[$a['path']] ?? (str_starts_with($a['path'], 'templates/') ? 3 : 4);
-            $pb = $order[$b['path']] ?? (str_starts_with($b['path'], 'templates/') ? 3 : 4);
+            $rank = static fn (string $path): int => $order[$path]
+                ?? (str_starts_with($path, 'templates/') ? 4 : (str_starts_with($path, 'parts/') ? 4 : 5));
+            $pa = $rank($a['path']);
+            $pb = $rank($b['path']);
             return $pa !== $pb ? $pa <=> $pb : strcmp($a['path'], $b['path']);
         });
         return $files;

@@ -14,6 +14,23 @@
         });
     }
 
+    // Mobil üst menü açılır/kapanır.
+    var navToggle = document.getElementById('site-nav-toggle');
+    var siteNav = document.getElementById('site-nav');
+    if (navToggle && siteNav) {
+        navToggle.addEventListener('click', function () {
+            var open = siteNav.classList.toggle('is-open');
+            navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && siteNav.classList.contains('is-open')) {
+                siteNav.classList.remove('is-open');
+                navToggle.setAttribute('aria-expanded', 'false');
+                navToggle.focus();
+            }
+        });
+    }
+
     var LIST_KEY = 'tamio_reading_list';
     var FONT_KEY = 'tamio_font_scale';
 

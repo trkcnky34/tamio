@@ -887,19 +887,26 @@ final class Installer
             $categoryIds[(string) $category['slug']] = (int) $idStmt->fetchColumn();
         }
 
+        $hasHeadline = false;
+        foreach ($pdo->query('PRAGMA table_info(posts)')->fetchAll(PDO::FETCH_ASSOC) as $column) {
+            if ((string) ($column['name'] ?? '') === 'is_headline') {
+                $hasHeadline = true;
+                break;
+            }
+        }
         $postStmt = $pdo->prepare(
             "INSERT OR IGNORE INTO posts
-                (type, title, slug, excerpt, content, category_id, status, featured_image,
+                (type, title, slug, excerpt, content, category_id, status, featured_image" . ($hasHeadline ? ', is_headline' : '') . ",
                  seo_title, seo_description, focus_keyword, robots, source_url, created_at, updated_at, published_at)
              VALUES
-                (:type, :title, :slug, :excerpt, :content, :category_id, 'published', '',
+                (:type, :title, :slug, :excerpt, :content, :category_id, 'published', ''" . ($hasHeadline ? ', :is_headline' : '') . ",
                  :seo_title, :seo_description, '', '', '', :created_at, :updated_at, :published_at)"
         );
         $count = 0;
         foreach ((array) ($demo['posts'] ?? []) as $post) {
             $published = date('Y-m-d H:i:s', strtotime('-' . (int) $post['days_ago'] . ' days'));
             $slug = (string) $post['slug'];
-            $postStmt->execute([
+            $postParams = [
                 ':type' => (string) $post['type'],
                 ':title' => (string) $post['title'],
                 ':slug' => $slug,
@@ -911,7 +918,11 @@ final class Installer
                 ':created_at' => $published,
                 ':updated_at' => $published,
                 ':published_at' => $published,
-            ]);
+            ];
+            if ($hasHeadline) {
+                $postParams[':is_headline'] = (!empty($post['is_headline']) && (string) $post['type'] === 'post') ? 1 : 0;
+            }
+            $postStmt->execute($postParams);
             if ($postStmt->rowCount() > 0) {
                 $count++;
             }

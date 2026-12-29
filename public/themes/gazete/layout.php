@@ -102,19 +102,22 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
                 <input id="site-search" type="search" name="q" maxlength="100" placeholder="Ara…" value="<?= e(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>">
                 <button type="submit">Ara</button>
             </form>
+            <button type="button" class="nav-toggle" id="site-nav-toggle" aria-controls="site-nav" aria-expanded="false"><span class="nav-toggle-icon" aria-hidden="true"><span></span><span></span><span></span></span>Menü</button>
             <button type="button" class="reading-list-trigger" id="reading-list-trigger" aria-haspopup="dialog" aria-expanded="false">
                 <span>Okuma listesi</span>
                 <span class="reading-list-count" id="reading-list-count" hidden></span>
             </button>
         </div>
     </div>
-    <nav class="site-nav container" aria-label="Ana menü">
-        <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
-        <?php foreach ($navItems as $navItem): ?>
-            <?php $navUrl = (string) $navItem['url']; $navHref = preg_match('#^https?://#i', $navUrl) === 1 ? $navUrl : url($navUrl); ?>
-            <a href="<?= e($navHref) ?>"><?= e((string) $navItem['label']) ?></a>
-        <?php endforeach; ?>
-    </nav>
+    <div class="container">
+        <nav class="site-nav gazete-nav" id="site-nav" aria-label="Ana menü">
+            <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
+            <?php foreach ($navItems as $navItem): ?>
+                <?php $navUrl = (string) $navItem['url']; $navHref = preg_match('#^https?://#i', $navUrl) === 1 ? $navUrl : url($navUrl); ?>
+                <a href="<?= e($navHref) ?>"><?= e((string) $navItem['label']) ?></a>
+            <?php endforeach; ?>
+        </nav>
+    </div>
 </header>
 
 <?php $headerAd = ad_slot('header'); ?>
@@ -165,9 +168,9 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <div class="reading-list-body" id="reading-list-body"></div>
 </aside>
 
-<div id="cookie-banner" class="cookie-banner" hidden><span>Bu site yalnızca oturum ve güvenlik için gerekli zorunlu çerezler kullanır. Reklam veya analiz kodu onay verilmeden yüklenmez. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın.</span> <button type="button" id="cookie-accept">Kabul et</button></div>
+<div id="cookie-banner" class="cookie-banner" hidden><span>Bu site yalnızca oturum ve güvenlik için gerekli zorunlu çerezler kullanır. Reklam veya analiz kodu onay verilmeden yüklenmez. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın.</span><div class="cookie-banner-actions"><button type="button" id="cookie-reject" class="cookie-reject">Reddet</button><button type="button" id="cookie-accept">Kabul et</button></div></div>
 <script nonce="<?= e($nonce) ?>">
-(function(){try{var b=document.getElementById('cookie-banner');if(!b)return;var accepted=document.cookie.split(';').some(function(c){return c.trim()==='cookie_consent=1';});if(accepted){b.hidden=true;return;}b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){document.cookie='cookie_consent=1; path=/; max-age=31536000; SameSite=Lax';b.hidden=true;});}catch(e){}})();
+(function(){try{var b=document.getElementById('cookie-banner');if(!b)return;var chosen=document.cookie.split(';').some(function(c){var v=c.trim();return v==='cookie_consent=1'||v==='cookie_consent=0';});if(chosen){b.hidden=true;return;}b.hidden=false;function set(v){document.cookie='cookie_consent='+v+'; path=/; max-age=31536000; SameSite=Lax';b.hidden=true;}var a=document.getElementById('cookie-accept');if(a)a.addEventListener('click',function(){set('1');});var r=document.getElementById('cookie-reject');if(r)r.addEventListener('click',function(){set('0');});}catch(e){}})();
 </script>
 <script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
 <?php App\Core\Plugin::doAction('footer'); ?>

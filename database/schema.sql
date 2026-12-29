@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS posts (
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'pending', 'published')),
     featured_image TEXT NOT NULL DEFAULT '',
+    is_headline INTEGER NOT NULL DEFAULT 0,
     seo_title TEXT NOT NULL DEFAULT '',
     seo_description TEXT NOT NULL DEFAULT '',
     focus_keyword TEXT NOT NULL DEFAULT '',

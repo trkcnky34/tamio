@@ -10,18 +10,18 @@ declare(strict_types=1);
 $totalPages = max(1, (int) ceil($total / $perPage));
 $pageUrl = static fn (int $n): string => $n <= 1 ? url('/') : url('/sayfa/' . $n);
 ?>
-<section class="hero">
-    <h1><?= e(setting('site_title', 'Tamio')) ?></h1>
-    <p class="hero-text"><?= e(setting('site_description', setting('tagline', ''))) ?></p>
-</section>
+<h1 class="sr-only">Son yazılar</h1>
+<?php require __DIR__ . '/_headline.php'; ?>
 
 <section aria-label="Yazılar">
     <?php if ($posts === []): ?>
-        <div class="empty-state">
-            <h2>Henüz yazı yok</h2>
-            <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
-            <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
-        </div>
+        <?php if (empty($headline)): ?>
+            <div class="empty-state">
+                <h2>Henüz yazı yok</h2>
+                <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
+                <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
+            </div>
+        <?php endif; ?>
     <?php else: ?>
         <div class="post-grid">
             <?php foreach ($posts as $index => $post): ?>

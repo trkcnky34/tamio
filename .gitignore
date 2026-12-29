@@ -13,3 +13,4 @@ tests/run.*.log
 .claude/
 .impeccable/
 dist/
+.agents/

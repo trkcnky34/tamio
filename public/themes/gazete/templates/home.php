@@ -9,16 +9,17 @@ declare(strict_types=1);
 
 $totalPages = max(1, (int) ceil($total / $perPage));
 $pageUrl = static fn (int $n): string => $n <= 1 ? url('/') : url('/sayfa/' . $n);
-$lead = $posts[0] ?? null;
-$rest = array_slice($posts, 1);
 ?>
-<?php if ($lead === null): ?>
+<?php require ROOT_PATH . '/views/site/_headline.php'; ?>
+<?php $lead = $posts[0] ?? null; $rest = array_slice($posts, 1); ?>
+<?php if ($lead === null && empty($headline)): ?>
     <div class="empty-state">
         <h2>Henüz yazı yok</h2>
         <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
         <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
     </div>
 <?php else: ?>
+    <?php if ($lead !== null): ?>
     <article class="gazete-lead">
         <div class="gazete-lead-body">
             <?php if (!empty($lead['category_slug'])): ?>
@@ -42,6 +43,7 @@ $rest = array_slice($posts, 1);
             </figure>
         <?php endif; ?>
     </article>
+    <?php endif; ?>
 
     <?php if ($rest !== []): ?>
         <h2 class="gazete-section-title"><span>Diğer yazılar</span><span>Sayfa <?= (int) $page ?></span></h2>

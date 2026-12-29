@@ -457,6 +457,7 @@ check($status === 303 && str_contains($location, 'step=4'), 'Güçlü şifreyle 
 // Tema ve demo içerik
 [$status, $body] = http('GET', $base . '/install.php?step=4', null, $jar);
 check($status === 200 && str_contains($body, 'Tema ve demo içerik') && str_contains($body, 'dergi') && str_contains($body, 'demo_content'), 'Tema seçimi ve demo içerik seçeneği gösterilir');
+check(str_contains($body, 'atlas') && str_contains($body, 'Atlas'), 'Tema seçiminde Atlas teması da listelenir');
 $token = csrf($body);
 [$status, $body, $location] = http('POST', $base . '/install.php?step=4', [
     '_token' => $token, 'theme' => 'dergi', 'demo_content' => '1',
@@ -481,6 +482,7 @@ $hash = (string) sqlite_value($mainSite . '/storage/database.sqlite', "SELECT pa
 check(password_verify('GucluSifre!2026', $hash) && !str_contains($hash, 'GucluSifre!2026'), 'Yönetici şifresi özetle saklanır');
 check((string) sqlite_value($mainSite . '/storage/database.sqlite', "SELECT value FROM settings WHERE key = 'active_theme'") === 'dergi', 'Seçilen tema etkin tema olarak kaydedilir');
 check((int) sqlite_value($mainSite . '/storage/database.sqlite', "SELECT COUNT(*) FROM posts") === 7, 'Demo içerik eklenir (4 yazı + 3 sayfa)');
+check((int) sqlite_value($mainSite . '/storage/database.sqlite', "SELECT COUNT(*) FROM posts WHERE is_headline = 1 AND type = 'post'") === 1, 'Demo içerikte bir manşet yazısı işaretlenir');
 
 // İkinci kurulum ve kilit silinmesi
 [$status, $body] = http('GET', $base . '/install.php');

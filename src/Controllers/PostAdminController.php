@@ -187,7 +187,7 @@ final class PostAdminController extends AdminController
         if ($old === []) {
             $old = $post ?? [
                 'id' => null, 'title' => '', 'slug' => '', 'excerpt' => '', 'content' => '',
-                'category_id' => null, 'status' => 'draft', 'featured_image' => '',
+                'category_id' => null, 'status' => 'draft', 'featured_image' => '', 'is_headline' => 0,
                 'seo_title' => '', 'seo_description' => '', 'focus_keyword' => '', 'robots' => '', 'published_at' => null,
             ];
         }
@@ -260,6 +260,7 @@ final class PostAdminController extends AdminController
             'category_id' => ($type === 'post' && ($_POST['category_id'] ?? '') !== '') ? (int) $_POST['category_id'] : null,
             'status' => (string) ($_POST['status'] ?? 'draft'),
             'featured_image' => trim((string) ($_POST['featured_image_url'] ?? '')),
+            'is_headline' => ($type === 'post' && !empty($_POST['is_headline'])) ? 1 : 0,
             'seo_title' => trim((string) ($_POST['seo_title'] ?? '')),
             'seo_description' => trim((string) ($_POST['seo_description'] ?? '')),
             'focus_keyword' => trim((string) ($_POST['focus_keyword'] ?? '')),
@@ -530,6 +531,7 @@ final class PostAdminController extends AdminController
             'category_id' => $post['category_id'],
             'status' => $post['status'],
             'featured_image' => $post['featured_image'],
+            'is_headline' => (int) ($post['is_headline'] ?? 0),
             'seo_title' => $post['seo_title'],
             'seo_description' => $post['seo_description'],
             'focus_keyword' => $post['focus_keyword'],
