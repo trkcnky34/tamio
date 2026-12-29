@@ -79,6 +79,7 @@ final class ThemeAdminController extends AdminController
             'content' => '',
             'history' => [],
             'legacy' => $meta['type'] !== 'folder',
+            'hierarchy' => Theme::templateCandidates('site/post'),
         ];
 
         if ($meta['type'] === 'folder') {
@@ -580,6 +581,9 @@ final class ThemeAdminController extends AdminController
         if (Theme::isFolder($slug)) {
             $ok = true;
             foreach (Theme::starterFiles() as $relative => $content) {
+                if ($relative === 'functions.php') {
+                    continue; // Tema işlevleri sıfırlamada korunur.
+                }
                 $existing = Theme::filePath($slug, $relative);
                 if ($existing !== null) {
                     $ok = Theme::writeFile($slug, $relative, $content) && $ok;

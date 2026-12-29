@@ -1,0 +1,8 @@
+{
+    "name": "Atlas",
+    "description": "Sakin yeşil tonlar, yapılandırılmış kart ızgarası ve şablon parçalarıyla modern dergi düzeni.",
+    "version": "1.0.0",
+    "author": "Tamio",
+    "tags": ["modern", "yeşil", "kart", "dergi"],
+    "generator": "Tamio"
+}

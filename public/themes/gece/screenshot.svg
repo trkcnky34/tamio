@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Gece teması önizlemesi">
+  <defs>
+    <radialGradient id="g" cx="85%" cy="-10%" r="80%">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#0b1220" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="900" fill="#0b1220"/>
+  <rect width="1200" height="900" fill="url(#g)"/>
+  <text x="60" y="150" font-family="Georgia, serif" font-size="80" fill="#e6edf7">Gece</text>
+  <rect x="60" y="180" width="520" height="14" rx="4" fill="#94a3b8"/>
+  <rect x="60" y="240" width="700" height="260" rx="16" fill="#111a2c" stroke="#22304a" stroke-width="2"/>
+  <rect x="790" y="240" width="350" height="260" rx="16" fill="#111a2c" stroke="#22304a" stroke-width="2"/>
+  <rect x="100" y="290" width="160" height="22" rx="11" fill="#17324a"/>
+  <rect x="100" y="330" width="560" height="26" rx="4" fill="#e6edf7"/>
+  <rect x="100" y="374" width="480" height="14" rx="4" fill="#94a3b8"/>
+  <rect x="830" y="280" width="270" height="120" rx="10" fill="#0f172a"/>
+  <rect x="830" y="420" width="200" height="20" rx="4" fill="#e6edf7"/>
+  <rect y="770" width="1200" height="130" fill="#070d18"/>
+</svg>

@@ -130,16 +130,53 @@ function theme_asset(string $path): string
     return \App\Core\Theme::assetUrl($path);
 }
 
+/** Etkin temanın ekran görüntüsü adresi (yoksa boş). */
+function theme_screenshot(): string
+{
+    return \App\Core\Theme::screenshotUrl(theme_active_slug());
+}
+
+/**
+ * Etkin temadan bir parça yükler (WordPress template part).
+ * Örn. theme_part('kart', ['post' => $post]) → tema/parts/kart.php
+ *
+ * @param array<string, mixed> $vars Parçaya aktarılacak değişkenler
+ */
+function theme_part(string $name, array $vars = []): void
+{
+    $__themePartFile = \App\Core\Theme::partPath($name);
+    if ($__themePartFile === null) {
+        return;
+    }
+    extract($vars, EXTR_SKIP);
+    require $__themePartFile;
+}
+
+/**
+ * WordPress tarzı parça yükleyici: get_template_part('parts/kart', 'buyuk').
+ *
+ * @param array<string, mixed> $vars Parçaya aktarılacak değişkenler
+ */
+function get_template_part(string $slug, ?string $name = null, array $vars = []): void
+{
+    $part = $slug;
+    if ($name !== null && $name !== '') {
+        $part .= '-' . $name;
+    }
+    theme_part($part, $vars);
+}
+
 /**
  * Etkin temanın stil dosyasını ve "Tema özelleştir" değişkenlerini <head> içine basar.
  * Tema şablonları bu işlevi kendi layout.php dosyalarında çağırabilir.
  */
 function theme_head(): void
 {
-    $slug = \App\Core\Theme::active();
-    $href = \App\Core\Theme::stylesheetUrl($slug);
-    if ($href !== '') {
-        echo '<link rel="stylesheet" href="' . e($href) . '">';
+    foreach (\App\Core\Theme::styleChain() as $themeSlug) {
+        $href = \App\Core\Theme::stylesheetUrl($themeSlug);
+        if ($href !== '') {
+            echo '<link rel="stylesheet" href="' . e($href) . '">';
+        }
     }
     $overrides = [];
     foreach (['theme_brand' => '--brand', 'theme_brand_dark' => '--brand-dark', 'theme_bg' => '--bg', 'theme_surface' => '--surface', 'theme_ink' => '--ink', 'theme_muted' => '--muted'] as $key => $var) {

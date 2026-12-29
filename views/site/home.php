@@ -10,13 +10,11 @@ declare(strict_types=1);
 $totalPages = max(1, (int) ceil($total / $perPage));
 $pageUrl = static fn (int $n): string => $n <= 1 ? url('/') : url('/sayfa/' . $n);
 ?>
-<section class="hero">
-    <h1><?= e(setting('site_title', 'Tamio')) ?></h1>
-    <p class="hero-text"><?= e(setting('site_description', setting('tagline', ''))) ?></p>
-</section>
+<h1 class="sr-only">Son yazılar</h1>
+<?php require __DIR__ . '/_headline.php'; ?>
 
 <section aria-label="Yazılar">
-    <?php if ($posts === []): ?>
+    <?php if ($posts === [] && empty($headline)): ?>
         <div class="empty-state">
             <h2>Henüz yazı yok</h2>
             <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>

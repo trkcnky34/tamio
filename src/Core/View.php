@@ -8,6 +8,10 @@ final class View
 {
     public static function render(string $template, array $data = [], string $layout = 'layouts/public'): void
     {
+        // Ön yüz görünümlerinde etkin temanın functions.php dosyası yüklenir.
+        if (str_starts_with($template, 'site/') || $layout === 'layouts/public') {
+            Theme::loadFunctions();
+        }
         $data['content'] = self::partial($template, $data);
         echo self::partial($layout, $data);
     }
@@ -16,7 +20,7 @@ final class View
     {
         // Etkin klasör teması aynı adlı bir şablon sunuyorsa o kullanılır; yoksa çekirdek görünüm.
         // Not: Yerel değişken adı $viewFile olmalı; $file adı görünüm verisindeki $file değerini gölgeler.
-        $viewFile = Theme::templatePath($template);
+        $viewFile = Theme::templatePath($template, $data);
         if ($viewFile === null) {
             $viewFile = ROOT_PATH . '/views/' . $template . '.php';
         }

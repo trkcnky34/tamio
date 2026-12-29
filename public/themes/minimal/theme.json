@@ -1,6 +1,7 @@
 {
     "name": "Minimal",
     "description": "Sade tipografi: bol boşluk, tek sütun ve monokrom renkler.",
-    "version": "1.0.0",
-    "author": "Tamio"
+    "version": "1.1.0",
+    "author": "Tamio",
+    "tags": ["minimal", "tipografi", "tek sütun", "sade"]
 }

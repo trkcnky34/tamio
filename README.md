@@ -15,7 +15,8 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Yazılarda yorum ve yanıt akışı
 - İletişim formu (honeypot, IP tabanlı hız sınırı, CSRF)
 - Çerez bildirimi ve KVKK taslağı; onay verilmeden AdSense betiği yüklenmez
-- 5 hazır tema: `dergi`, `gazete`, `gece`, `minimal`, `renkli` (klasör tabanlı şablonlar)
+- 6 hazır tema: `dergi`, `gazete`, `gece`, `minimal`, `renkli`, `atlas` (klasör tabanlı şablonlar)
+- WordPress tarzı tema sistemi: şablon hiyerarşisi, `functions.php`, `parts/` parçaları, üst tema (child theme) ve tema ekran görüntüsü
 
 **Yönetim paneli** (`/admin`)
 - Oturum açma, 5 hatalı denemede 10 dk kilit, oturum zaman aşımı, rol tabanlı erişim (`admin`, `editor`, `author`)
@@ -29,7 +30,8 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Yorum moderasyonu (onay, spam, çöp, yanıt)
 - İletişim mesajları kutusu (`/admin/mesajlar`)
 - Menüler: özel ana menü öğeleri
-- Temalar: etkinleştir, kopyala, düzenle, dosya ekle, ZIP içe/dışa aktar, sürüm geçmişinden geri al, özelleştir (renk, yazı tipi, yarıçap, özel CSS)
+- Temalar: etkinleştir, kopyala, düzenle, functions.php / şablon / parça düzenle, dosya ekle, ZIP içe/dışa aktar, sürüm geçmişinden geri al, özelleştir (renk, yazı tipi, yarıçap, özel CSS)
+- Tema listesinde ekran görüntüsü (`screenshot.png/jpg/webp/svg`) ve üst tema bilgisi
 - Reklam alanları: AdSense yayıncı kimliği, alan bazlı açma/kapatma, reklam birimi kimliği, en az yükseklik, özel reklam kodu, yer tutucu modu
 - İçerik botu: kaynak yönetimi (RSS/HTML), yazar profilleri, şablon veya AI ile içerik üretimi, otomatik yayın seçeneği, çalışma geçmişi
 - SEO ve sağlık: SEO denetimi ve analizi, içerik sağlığı, medya erişilebilirliği (alt metin), bağlantı denetimi, 301 yönlendirmeleri
@@ -226,6 +228,26 @@ Yayından sonra şu adresleri kontrol edin:
 - `/llms.txt`, `/llms-full.txt`, örnek: `/php-ile-hafif-cms-nasil-kurulur.md`
 - Yazı sayfası kaynak kodunda JSON-LD (`BlogPosting`, `BreadcrumbList`), canonical, Open Graph etiketleri
 - Google Search Console’a `/sitemap.xml` adresini ekleyin
+
+## Temalar
+
+Temalar `public/themes/<slug>/` klasörleridir. WordPress düzeni örnek alınır:
+
+```text
+public/themes/atlas/
+  style.css          zorunlu: WordPress tarzı başlık (Theme Name, Description, Version, Author, Tags, Template) + stiller
+  theme.json         tema bilgileri; "template": "ust-tema" alanı üst tema belirtir
+  functions.php      tema işlevleri; ön yüzde otomatik yüklenir (önce üst temanınki)
+  layout.php         sayfa iskeleti (header/footer); üst temada yoksa oradan gelir
+  templates/         front-page.php, home.php, index.php, single.php, single-{slug}.php,
+                     page.php, page-{slug}.php, category.php, category-{slug}.php,
+                     tag.php, tag-{slug}.php, archive.php, search.php, 404.php,
+                     contact.php, kvkk.php
+  parts/             theme_part('kart') / get_template_part('parts/kart') ile çağrılan parçalar
+  screenshot.svg     yönetim panelindeki tema önizlemesi (png, jpg, jpeg, webp de olur)
+```
+
+Şablon hiyerarşisi her görünüm için sırayla denenir; bulunan ilk dosya kullanılır, hiçbiri yoksa çekirdek görünüm (`views/site/`) devreye girer. Alt tema (child theme) kendi dosyalarıyla üst temayı geçersiz kılar; eksik dosyalar üst temadan alınır. Eski tip tek dosya CSS temaları (`public/themes/<slug>.css`) çalışmaya devam eder.
 
 ## Eklentiler
 

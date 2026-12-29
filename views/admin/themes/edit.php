@@ -140,7 +140,7 @@ $editUrl = static fn (string $path): string => url('/admin/temalar/duzenle?tema=
                 <input id="new_file" type="text" name="new_file" maxlength="120" placeholder="templates/ozel.php" required>
                 <button type="submit" class="btn">Oluştur</button>
             </form>
-            <p class="hint">Örn. <code>templates/ozel.php</code>, <code>assets/tema.css</code>. PHP dosyaları <code>&lt;?php</code> ile başlatılarak oluşturulur.</p>
+            <p class="hint">Örn. <code>templates/ozel.php</code>, <code>parts/kart.php</code>, <code>assets/tema.css</code>. PHP dosyaları <code>&lt;?php</code> ile başlatılarak oluşturulur.</p>
         </div>
 
         <div class="panel">
@@ -182,7 +182,7 @@ $editUrl = static fn (string $path): string => url('/admin/temalar/duzenle?tema=
                     <button type="submit" class="btn danger">Temayı sil</button>
                 </form>
             <?php endif; ?>
-            <p class="hint">Şablonlar: <code>layout.php</code> (header/footer), <code>templates/home.php</code>, <code>post.php</code>, <code>page.php</code>, <code>category.php</code>, <code>tag.php</code>, <code>search.php</code>, <code>404.php</code>. Tema dosyası olmayan görünümler çekirdekten gelir.</p>
+            <p class="hint">Şablonlar: <code>layout.php</code> (header/footer), <code>templates/front-page.php</code>, <code>home.php</code>, <code>index.php</code>, <code>single.php</code>, <code>single-{slug}.php</code>, <code>page.php</code>, <code>page-{slug}.php</code>, <code>category.php</code>, <code>category-{slug}.php</code>, <code>tag.php</code>, <code>archive.php</code>, <code>search.php</code>, <code>404.php</code>, <code>contact.php</code>, <code>kvkk.php</code>. Tema dosyası olmayan görünümler bir sonraki adaya veya çekirdeğe düşer. <code>functions.php</code> ön yüzde otomatik yüklenir; parçalar <code>parts/</code> altında <code>theme_part()</code> / <code>get_template_part()</code> ile çağrılır. <code>theme.json</code> içindeki <code>template</code> alanı üst tema belirtir.</p>
         </div>
     </aside>
 </div>

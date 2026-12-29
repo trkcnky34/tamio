@@ -1,6 +1,7 @@
 {
     "name": "Renkli",
-    "description": "Canlı ve oyuncu tasarım: gradyan başlık, yuvarlak kartlar ve parlak renkler.",
-    "version": "1.0.0",
-    "author": "Tamio"
+    "description": "Sıcak kâğıt zemini, kiremit vurgular ve canlı kart düzeni.",
+    "version": "1.2.0",
+    "author": "Tamio",
+    "tags": ["renkli", "sıcak", "kiremit", "kart"]
 }

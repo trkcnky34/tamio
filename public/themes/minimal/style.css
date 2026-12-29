@@ -71,12 +71,12 @@ body { background: var(--bg); color: var(--ink); line-height: 1.7; }
 .tpl-minimal .grid-ad { grid-column: 1 / -1; }
 
 .tpl-minimal .post-header { margin-bottom: 34px; }
-.tpl-minimal .post-header h1 { font-size: clamp(2rem, 4.6vw, 2.9rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.12; max-width: 24ch; }
+.tpl-minimal .post-header h1 { font-size: clamp(2rem, 4.6vw, 2.9rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.12; max-width: none; }
 .tpl-minimal .post-lead { font-size: 1.12rem; color: var(--muted); }
 .tpl-minimal .badge { border-radius: 0; background: transparent; color: var(--muted); padding: 0; font-weight: 600; letter-spacing: .12em; border-bottom: 1px solid var(--line); }
 .tpl-minimal .badge:hover { background: transparent; color: var(--ink); }
 .tpl-minimal .post-meta { letter-spacing: .02em; }
-.tpl-minimal .prose { max-width: 66ch; font-size: 1.06rem; line-height: 1.85; }
+.tpl-minimal .prose { max-width: none; font-size: 1.06rem; line-height: 1.85; }
 .tpl-minimal .prose h2, .tpl-minimal .prose h3 { font-weight: 600; letter-spacing: -.02em; }
 .tpl-minimal .prose blockquote { border-left: 1px solid var(--ink); font-style: normal; color: var(--ink); padding-left: 22px; }
 .tpl-minimal .prose pre { border-radius: 0; background: #111111; color: #f5f5f5; }
