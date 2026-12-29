@@ -110,13 +110,13 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         </div>
     </div>
     <div class="container">
-    <nav class="site-nav gazete-nav" id="site-nav" aria-label="Ana menü">
-        <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
-        <?php foreach ($navItems as $navItem): ?>
-            <?php $navUrl = (string) $navItem['url']; $navHref = preg_match('#^https?://#i', $navUrl) === 1 ? $navUrl : url($navUrl); ?>
-            <a href="<?= e($navHref) ?>"><?= e((string) $navItem['label']) ?></a>
-        <?php endforeach; ?>
-    </nav>
+        <nav class="site-nav gazete-nav" id="site-nav" aria-label="Ana menü">
+            <a href="<?= e(url('/')) ?>"<?= $currentPath === '/' ? ' aria-current="page"' : '' ?>>Ana Sayfa</a>
+            <?php foreach ($navItems as $navItem): ?>
+                <?php $navUrl = (string) $navItem['url']; $navHref = preg_match('#^https?://#i', $navUrl) === 1 ? $navUrl : url($navUrl); ?>
+                <a href="<?= e($navHref) ?>"><?= e((string) $navItem['label']) ?></a>
+            <?php endforeach; ?>
+        </nav>
     </div>
 </header>
 

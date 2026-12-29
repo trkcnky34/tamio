@@ -11,7 +11,7 @@ $totalPages = max(1, (int) ceil($total / $perPage));
 $pageUrl = static fn (int $n): string => $n <= 1 ? url('/') : url('/sayfa/' . $n);
 ?>
 <h1 class="sr-only">Son yazılar</h1>
-<?php require dirname(__DIR__, 4) . '/views/site/_headline.php'; ?>
+<?php require ROOT_PATH . '/views/site/_headline.php'; ?>
 <?php $lead = $posts[0] ?? null; $rest = array_slice($posts, 1); ?>
 
 <?php if ($lead === null && empty($headline)): ?>

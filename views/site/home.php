@@ -14,12 +14,14 @@ $pageUrl = static fn (int $n): string => $n <= 1 ? url('/') : url('/sayfa/' . $n
 <?php require __DIR__ . '/_headline.php'; ?>
 
 <section aria-label="Yazılar">
-    <?php if ($posts === [] && empty($headline)): ?>
-        <div class="empty-state">
-            <h2>Henüz yazı yok</h2>
-            <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
-            <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
-        </div>
+    <?php if ($posts === []): ?>
+        <?php if (empty($headline)): ?>
+            <div class="empty-state">
+                <h2>Henüz yazı yok</h2>
+                <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
+                <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
+            </div>
+        <?php endif; ?>
     <?php else: ?>
         <div class="post-grid">
             <?php foreach ($posts as $index => $post): ?>

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 /** @var array<string, mixed>|null $headline */
+// Manşet gösterildiğinde aynı yazıyı listeden çıkarır; çağıran şablon güncel $posts değerini kullanır.
 if (empty($headline)) {
     return;
 }

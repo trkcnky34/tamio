@@ -11,15 +11,17 @@ $totalPages = max(1, (int) ceil($total / $perPage));
 $pageUrl = static fn (int $n): string => $n <= 1 ? url('/') : url('/sayfa/' . $n);
 ?>
 <h1 class="sr-only">Son yazılar</h1>
-<?php require dirname(__DIR__, 4) . '/views/site/_headline.php'; ?>
+<?php require ROOT_PATH . '/views/site/_headline.php'; ?>
 
 <section aria-label="Yazılar">
-    <?php if ($posts === [] && empty($headline)): ?>
-        <div class="empty-state">
-            <h2>Henüz yazı yok</h2>
-            <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
-            <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
-        </div>
+    <?php if ($posts === []): ?>
+        <?php if (empty($headline)): ?>
+            <div class="empty-state">
+                <h2>Henüz yazı yok</h2>
+                <p>İlk yazınızı yönetim panelinden ekleyebilirsiniz.</p>
+                <a class="btn" href="<?= e(url('/admin/posts/new')) ?>">Yeni yazı ekle</a>
+            </div>
+        <?php endif; ?>
     <?php else: ?>
         <div class="atlas-section-head">
             <h2 class="atlas-section-title">Son yazılar</h2>
