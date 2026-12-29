@@ -66,7 +66,7 @@ function tamio_release_excluded(string $relative, array $skipDirs): bool
         }
     }
     $base = basename($relative);
-    if ($base === '.DS_Store' || $base === 'Thumbs.db' || $base === '.env' || $base === 'skills-lock.json') {
+    if ($base === '.DS_Store' || $base === 'Thumbs.db' || $base === '.env' || $base === 'skills-lock.json' || $relative === 'GECE.md') {
         return true;
     }
     if (str_starts_with($base, '.env.') && $base !== '.env.example') {
