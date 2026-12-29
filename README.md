@@ -68,9 +68,9 @@ php -S 127.0.0.1:8000 -t public public/router.php
 
 - Site: http://127.0.0.1:8000
 - Yönetim: http://127.0.0.1:8000/admin
-- İlk giriş: `admin` / `admin123` — **hemen Hesabım sayfasından değiştirin.**
+- İlk giriş: `admin` ve kurulumun ekrana yazdığı geçici şifre — **hemen Hesabım sayfasından yeni bir şifre belirleyin.**
 
-`ADMIN_PASSWORD` ortam değişkeniyle farklı bir ilk şifre belirleyebilirsiniz. Veritabanı `storage/database.sqlite` dosyasında oluşur; şema ilk çalıştırmada `database/schema.sql` dosyasından kurulur.
+`ADMIN_PASSWORD` ortam değişkeni boşsa `seed.php` rastgele bir geçici şifre üretir ve ekrana yazar. Kendi ilk şifrenizi belirlemek için kurulumdan önce `ADMIN_PASSWORD` değişkenini ayarlayın. Veritabanı `storage/database.sqlite` dosyasında oluşur; şema ilk çalıştırmada `database/schema.sql` dosyasından kurulur.
 
 ### macOS kurulumu
 
@@ -114,7 +114,7 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
 | `APP_ENV` | `production` veya `local` |
 | `APP_DEBUG` | Canlıda `0` |
 | `DB_PATH` | SQLite dosya yolu |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | İlk kurulum yönetici bilgileri |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_EMAIL` | İlk kurulum yönetici bilgileri (`ADMIN_PASSWORD` boşsa rastgele geçici şifre üretilir) |
 
 ## cPanel hosting kurulumu (adım adım)
 
@@ -143,7 +143,7 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
      php database/seed.php
      ```
    - Terminal yoksa aynı komutu tek seferlik **Cron Job** olarak ekleyip çalıştırın, sonra cron’u silin.
-   - Kurulumdan sonra yönetici şifresini **Hesabım** sayfasından değiştirin.
+   - Kurulum çıktısında yazılı geçici şifreyi not edin (`ADMIN_PASSWORD` ayarlıysa o şifre kullanılır). Kurulumdan sonra yönetici şifresini **Hesabım** sayfasından değiştirin.
 
 6. **APP_URL, HTTPS ve ortam değişkenleri**
    - cPanel’de **Environment Variables** (veya `.htaccess` içinde `SetEnv`) ile şu değişkenleri tanımlayın:
@@ -161,7 +161,7 @@ Belge kökünü (document root) `public/` klasörüne yönlendirin. `public/.hta
    - `APP_URL` değerini canlı adrese ayarlamazsanız canonical, sitemap ve llms.txt adresleri yanlış üretilir.
 
 7. **Kontrol**
-   - `/admin` adresinden `admin` / kurulum şifresiyle giriş yapın.
+   - `/admin` adresinden `admin` ve kurulumda belirlediğiniz veya ekrana yazılan geçici şifreyle giriş yapın.
    - `/sitemap.xml`, `/robots.txt`, `/llms.txt` adreslerini kontrol edin.
    - Görsel yükleme ve yazı oluşturma akışını test edin.
 
