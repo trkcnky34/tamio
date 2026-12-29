@@ -10,6 +10,7 @@ if (strip_tags($pageBody) === $pageBody) {
 } else {
     $pageBody = App\Core\Security::sanitizeHtml($pageBody);
 }
+$pageBody = (string) App\Core\Plugin::applyFilters('content', $pageBody, $page);
 ?>
 <nav class="breadcrumbs" aria-label="Sayfa yolu">
     <a href="<?= e(url('/')) ?>">Ana Sayfa</a>
@@ -29,7 +30,9 @@ if (strip_tags($pageBody) === $pageBody) {
             <img src="<?= e(image_url((string) $page['featured_image'])) ?>" alt="<?= e($page['title']) ?>" decoding="async">
         </figure>
     <?php endif; ?>
+    <?php App\Core\Plugin::doAction('before_content', $page); ?>
     <div class="prose">
         <?= $pageBody ?>
     </div>
+    <?php App\Core\Plugin::doAction('after_content', $page); ?>
 </article>

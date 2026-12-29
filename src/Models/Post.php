@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Core\Database;
 use App\Core\PageCache;
+use App\Core\Plugin;
 use PDO;
 
 final class Post
@@ -303,6 +304,10 @@ final class Post
         ]);
         $id = (int) Database::pdo()->lastInsertId();
         PageCache::clearAll();
+        Plugin::doAction('post_save', $id, $data, true);
+        if (($data['status'] ?? '') === 'published') {
+            Plugin::doAction('post_publish', $id, $data);
+        }
         return $id;
     }
     /**
@@ -310,6 +315,14 @@ final class Post
      */
     public static function update(int $id, array $data): void
     {
+        $oldStatus = null;
+        try {
+            $statusStmt = Database::pdo()->prepare('SELECT status FROM posts WHERE id = :id LIMIT 1');
+            $statusStmt->execute([':id' => $id]);
+            $oldStatus = $statusStmt->fetchColumn();
+        } catch (\Throwable $ignore) {
+            $oldStatus = null;
+        }
         $stmt = Database::pdo()->prepare(
             "UPDATE posts SET type = :type, title = :title, slug = :slug, excerpt = :excerpt,
                 content = :content, category_id = :category_id, status = :status,
@@ -341,6 +354,10 @@ final class Post
             ':id' => $id,
         ]);
         PageCache::clearAll();
+        Plugin::doAction('post_save', $id, $data, false);
+        if (($data['status'] ?? '') === 'published' && $oldStatus !== 'published') {
+            Plugin::doAction('post_publish', $id, $data);
+        }
     }
 
     public static function delete(int $id): void

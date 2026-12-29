@@ -19,6 +19,9 @@ final class CronService
     {
         $root = defined('ROOT_PATH') ? ROOT_PATH : dirname(__DIR__, 2);
 
+        // Eklentilerin zamanlanmış görev kancası; hatalı eklenti siteyi çökertmez.
+        \App\Core\Plugin::doAction('cron');
+
         $webhookResult = Webhook::processQueue(100);
         $prunedWebhooks = Webhook::pruneQueue();
         $publicationResult = PublicationService::processDue(100);

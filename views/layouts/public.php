@@ -82,6 +82,7 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
 
     <link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
     <?php theme_head(); ?>
+    <?php App\Core\Plugin::doAction('head'); ?>
 </head>
 <body>
 <a class="skip-link" href="#icerik">İçeriğe geç</a>

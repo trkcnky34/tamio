@@ -17,6 +17,7 @@ if (strip_tags($body) === $body) {
 if ($inlineAd !== '') {
     $body = inject_after_paragraph($body, $inlineAd, 2);
 }
+$body = (string) App\Core\Plugin::applyFilters('content', $body, $post);
 ?>
 <nav class="breadcrumbs" aria-label="Sayfa yolu">
     <a href="<?= e(url('/')) ?>">Ana Sayfa</a>
@@ -60,9 +61,11 @@ if ($inlineAd !== '') {
         </figure>
     <?php endif; ?>
 
+    <?php App\Core\Plugin::doAction('before_content', $post); ?>
     <div class="prose" itemprop="articleBody">
         <?= $body ?>
     </div>
+    <?php App\Core\Plugin::doAction('after_content', $post); ?>
 </article>
 
 <?php if (!empty($tags)): ?>

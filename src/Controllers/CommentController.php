@@ -74,6 +74,15 @@ final class CommentController
         if ($spamScore >= 5) {
             Comment::setStatus($commentId, 'spam');
         }
+        \App\Core\Plugin::doAction('comment_created', $commentId, [
+            'post_id' => (int) $post['id'],
+            'post_slug' => (string) $post['slug'],
+            'author_name' => $name,
+            'author_email' => $email,
+            'author_url' => $url,
+            'content' => $content,
+            'status' => $spamScore >= 5 ? 'spam' : 'pending',
+        ]);
         $adminEmail = setting('contact_email', '');
         if ($adminEmail !== '' && filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
             \App\Core\Mailer::send($adminEmail, 'Yeni yorum: ' . $post['title'], "Yazar: {$name}\nE-posta: {$email}\n\n{$content}\n\nYönetim: " . url('/admin/yorumlar'), ['reply_to' => $email]);
@@ -113,6 +122,7 @@ final class CommentController
         }
         if ($action === 'approve') {
             Comment::setStatus($id, 'approved');
+            \App\Core\Plugin::doAction('comment_approved', $id, $comment);
             \App\Models\Webhook::dispatch('comment.approved', ['id' => $id, 'post_id' => $comment['post_id']]);
         } elseif ($action === 'spam') {
             Comment::setStatus($id, 'spam');

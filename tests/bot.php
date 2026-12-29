@@ -21,6 +21,37 @@ function check(bool $condition, string $message): void
     }
 }
 
+// Eklenti kancası hata yalıtımı ve filtre zinciri.
+\App\Core\Plugin::reset();
+\App\Core\PluginManager::resetState();
+\App\Core\Plugin::setCurrentPlugin('bot-test-plugin');
+$botHookOrder = [];
+\App\Core\Plugin::addAction('bot_hook', static function () use (&$botHookOrder): void {
+    throw new RuntimeException('bot kanca hatasi');
+});
+\App\Core\Plugin::setCurrentPlugin('bot-other-plugin');
+\App\Core\Plugin::addAction('bot_hook', static function () use (&$botHookOrder): void {
+    $botHookOrder[] = 'ikinci';
+});
+\App\Core\Plugin::setCurrentPlugin('bot-good-filter');
+\App\Core\Plugin::addFilter('bot_filter', static function (string $value): string {
+    return $value . 'a';
+});
+\App\Core\Plugin::setCurrentPlugin('bot-bad-filter');
+\App\Core\Plugin::addFilter('bot_filter', static function (string $value): string {
+    throw new RuntimeException('bot filtre hatasi');
+});
+\App\Core\Plugin::setCurrentPlugin(null);
+\App\Core\Plugin::doAction('bot_hook');
+$botFilterValue = \App\Core\Plugin::applyFilters('bot_filter', 'x');
+$botWarnings = \App\Core\PluginManager::warnings();
+check($botHookOrder === ['ikinci'], 'Hatali eklenti kancasi diger kancalari engellemez');
+check($botFilterValue === 'xa', 'Hatali eklenti filtresi onceki degeri bozmaz');
+check(isset($botWarnings['bot-test-plugin']) && !in_array('bot-test-plugin', \App\Core\PluginManager::activeSlugs(), true), 'Hatali eklenti devre disi kalir ve uyari kaydi olusur');
+\App\Core\PluginManager::dismissWarning('bot-test-plugin');
+\App\Core\Plugin::reset();
+\App\Core\PluginManager::resetState();
+
 // RSS parse
 $rss = '<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>'
     . '<item><title>Ilk Haber</title><link>https://example.com/1</link><description>Ozet 1</description></item>'

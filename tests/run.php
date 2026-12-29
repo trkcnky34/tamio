@@ -25,6 +25,7 @@ $env = array_merge(getenv() ?: [], [
     'TAMIO_STORAGE_DIR' => $tmp,
     'ADMIN_EMAIL' => 'admin@example.com',
     'UPLOADS_DIR' => $uploads,
+    'CRON_KEY' => 'gece-test-cron-anahtari-2026',
 ]);
 
 $failures = 0;
@@ -564,6 +565,171 @@ http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query([
 ]), $sessionCookie);
 [$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
 check(!str_contains($body, '../config'), 'Eklenti slug path traversal reddedilir');
+
+// ---- Paket 3: eklenti kancaları, tüm temalar, ayar sayfası, hata yalıtımı ----
+$pluginRoot = $root . '/plugins';
+$removeDir = static function (string $dir) use (&$removeDir): void {
+    foreach (glob($dir . '/*') ?: [] as $item) {
+        if (is_dir($item)) {
+            $removeDir($item);
+        } else {
+            @unlink($item);
+        }
+    }
+    @rmdir($dir);
+};
+$testPluginDir = $pluginRoot . '/zz-gece-test';
+@mkdir($testPluginDir, 0775, true);
+file_put_contents($testPluginDir . '/plugin.json', json_encode(['name' => 'Gece Test Eklentisi', 'version' => '1.0', 'description' => 'Test', 'api_version' => '1']));
+file_put_contents($testPluginDir . '/plugin.php', <<<'PLUGIN'
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Plugin;
+use App\Core\Settings;
+
+$geceLog = static function (string $line): void {
+    @file_put_contents(rtrim((string) config('storage_dir'), '/') . '/plugin-events.log', $line . "\n", FILE_APPEND);
+};
+
+Plugin::addAction('head', static function (): void {
+    echo '<meta name="gece-test-head" content="1">' . "\n";
+});
+Plugin::addAction('before_content', static function (array $item): void {
+    echo '<div class="gece-before">ONCE</div>';
+});
+Plugin::addAction('after_content', static function (array $item): void {
+    echo '<div class="gece-after">SONRA</div>';
+});
+Plugin::addFilter('content', static function (string $content, array $item): string {
+    return $content . '<span class="gece-filter">FILTRE</span>';
+});
+Plugin::addAction('footer', static function (): void {
+    echo '<span class="gece-footer">ALT</span>';
+});
+Plugin::addAction('post_save', static function (int $id, array $data, bool $isNew) use ($geceLog): void {
+    $geceLog('post_save:' . $id . ':' . ($isNew ? '1' : '0'));
+});
+Plugin::addAction('post_publish', static function (int $id, array $data) use ($geceLog): void {
+    $geceLog('post_publish:' . $id);
+});
+Plugin::addAction('comment_created', static function (int $id, array $data) use ($geceLog): void {
+    $geceLog('comment_created:' . $id);
+});
+Plugin::addAction('cron', static function () use ($geceLog): void {
+    $geceLog('cron');
+});
+Plugin::addFilter('admin_menu', static function (array $menu): array {
+    $menu[] = ['title' => 'Gece Test Menüsü', 'path' => '/admin/eklentiler/ayarlar', 'icon' => '★'];
+    return $menu;
+});
+Plugin::addAction('plugin_settings', static function (): void {
+    echo '<div class="gece-ayar">AYAR_FORMU</div>';
+});
+Plugin::addAction('plugin_settings_save', static function (array $input): void {
+    Settings::set('gece_test_ayar', trim((string) ($input['gece_test_ayar'] ?? '')));
+});
+PLUGIN);
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$pt = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query(['slug' => 'zz-gece-test', '_token' => $pt]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Gece Test Eklentisi') && str_contains($body, 'Gece Test Menüsü'), 'Eklenti etkinleşir ve panel menüsü kancası görünür');
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler/ayarlar', null, $sessionCookie);
+$st = csrf_token($body);
+check($status === 200 && str_contains($body, 'AYAR_FORMU'), 'Eklenti ayar sayfası kancası çalışır');
+http_request('POST', $base . '/admin/eklentiler/ayarlar', http_build_query(['_token' => $st, 'gece_test_ayar' => 'YeniDeger']), $sessionCookie);
+$probe = new PDO('sqlite:' . $dbPath);
+check((string) $probe->query("SELECT value FROM settings WHERE key = 'gece_test_ayar'")->fetchColumn() === 'YeniDeger', 'Eklenti ayar kaydetme kancası çalışır');
+$postSlug = (string) $probe->query("SELECT slug FROM posts WHERE type = 'post' AND status = 'published' AND deleted_at IS NULL LIMIT 1")->fetchColumn();
+$pageSlug = (string) $probe->query("SELECT slug FROM posts WHERE type = 'page' AND status = 'published' AND deleted_at IS NULL LIMIT 1")->fetchColumn();
+$probe = null;
+foreach (['dergi', 'atlas', 'gazete', 'gece', 'minimal', 'renkli'] as $themeSlug) {
+    [$status, $body] = http_request('GET', $base . '/admin/temalar', null, $sessionCookie);
+    $tt = csrf_token($body);
+    http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => $themeSlug, '_token' => $tt]), $sessionCookie);
+    [$status, $body] = http_request('GET', $base . '/' . $postSlug);
+    check(
+        $status === 200
+        && str_contains($body, '<meta name="gece-test-head" content="1">')
+        && str_contains($body, 'gece-before') && str_contains($body, 'gece-after')
+        && str_contains($body, 'gece-filter') && str_contains($body, 'gece-footer'),
+        'Eklenti kancaları ' . $themeSlug . ' temasında çalışır'
+    );
+}
+[$status, $body] = http_request('GET', $base . '/' . $pageSlug);
+check($status === 200 && str_contains($body, 'gece-before') && str_contains($body, 'gece-after') && str_contains($body, 'gece-filter'), 'Eklenti içerik kancaları sayfa şablonunda çalışır');
+[$status, $body] = http_request('GET', $base . '/admin/temalar', null, $sessionCookie);
+$tt = csrf_token($body);
+http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => 'default', '_token' => $tt]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$newPostToken = csrf_token($body);
+[$status] = http_request('POST', $base . '/admin/posts', http_build_query([
+    '_token' => $newPostToken,
+    'title' => 'Eklenti Kanca Testi',
+    'slug' => 'eklenti-kanca-testi',
+    'excerpt' => 'Eklenti testi',
+    'content' => '<p>Eklenti kanca icerigi.</p>',
+    'status' => 'published',
+]), $sessionCookie);
+$eventLog = (string) @file_get_contents($tmp . '/plugin-events.log');
+check($status === 302 && str_contains($eventLog, 'post_save:') && str_contains($eventLog, 'post_publish:'), 'Yazı kaydetme ve yayınlama kancaları çalışır');
+[$status, $body, $commentSid] = http_request('GET', $base . '/eklenti-kanca-testi');
+$ct = csrf_token($body);
+[$status] = http_request('POST', $base . '/eklenti-kanca-testi/yorum', http_build_query([
+    '_token' => $ct,
+    'author_name' => 'Kanca Test',
+    'author_email' => 'kanca@example.com',
+    'content' => 'Kanca yorumu',
+]), 'tamio_session=' . $commentSid);
+$eventLog = (string) @file_get_contents($tmp . '/plugin-events.log');
+check(str_contains($eventLog, 'comment_created:'), 'Yorum kancası çalışır');
+[$status, $body] = http_request('GET', $base . '/cron/gece-test-cron-anahtari-2026');
+$eventLog = (string) @file_get_contents($tmp . '/plugin-events.log');
+check($status === 200 && str_contains($eventLog, "cron\n"), 'Zamanlanmış görev kancası çalışır');
+
+// Yüklenirken hata veren eklenti devre dışı kalır, uyarı panelde görünür.
+$badPluginDir = $pluginRoot . '/zz-gece-bozuk';
+@mkdir($badPluginDir, 0775, true);
+file_put_contents($badPluginDir . '/plugin.json', json_encode(['name' => 'Bozuk Eklenti', 'version' => '1.0', 'api_version' => '1']));
+file_put_contents($badPluginDir . '/plugin.php', "<?php\nthrow new RuntimeException('Bozuk eklenti denemesi');\n");
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$pt = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query(['slug' => 'zz-gece-bozuk', '_token' => $pt]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Eklenti devre dışı bırakıldı: zz-gece-bozuk') && str_contains($body, 'Bozuk eklenti denemesi'), 'Yüklenirken hata veren eklenti devre dışı kalır ve panelde uyarı verir');
+[$status, $body] = http_request('GET', $base . '/');
+$probe = new PDO('sqlite:' . $dbPath);
+$activeNow = (string) $probe->query("SELECT value FROM settings WHERE key = 'active_plugins'")->fetchColumn();
+$probe = null;
+check($status === 200 && !str_contains($activeNow, 'zz-gece-bozuk'), 'Hatalı eklenti siteyi çökertmez ve etkin listeden çıkar');
+
+// Çalışma anında kancada hata veren eklenti de yalıtılır.
+$runtimeDir = $pluginRoot . '/zz-gece-runtime';
+@mkdir($runtimeDir, 0775, true);
+file_put_contents($runtimeDir . '/plugin.json', json_encode(['name' => 'Kanca Hatası', 'version' => '1.0', 'api_version' => '1']));
+file_put_contents($runtimeDir . '/plugin.php', "<?php\nuse App\\Core\\Plugin;\nPlugin::addAction('head', static function (): void { throw new RuntimeException('Calisma aninda hata'); });\n");
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$pt = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query(['slug' => 'zz-gece-runtime', '_token' => $pt]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/' . $postSlug);
+check($status === 200 && str_contains($body, '<title>'), 'Kancada hata veren eklenti ön yüzü çökertmez');
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Eklenti devre dışı bırakıldı: zz-gece-runtime') && str_contains($body, 'Calisma aninda hata'), 'Kancada hata veren eklenti devre dışı kalır ve panelde uyarı verir');
+$pt = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/uyari-kapat', http_build_query(['slug' => 'zz-gece-bozuk', '_token' => $pt]), $sessionCookie);
+http_request('POST', $base . '/admin/eklentiler/uyari-kapat', http_build_query(['slug' => 'zz-gece-runtime', '_token' => $pt]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$et = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/devre-disi', http_build_query(['slug' => 'zz-gece-test', '_token' => $et]), $sessionCookie);
+$probe = new PDO('sqlite:' . $dbPath);
+$probe->exec("UPDATE settings SET value = '' WHERE key = 'active_plugins'");
+$probe = null;
+$removeDir($testPluginDir);
+$removeDir($badPluginDir);
+$removeDir($runtimeDir);
+check(!is_dir($testPluginDir) && !is_dir($badPluginDir) && !is_dir($runtimeDir), 'Geçici test eklentileri temizlenir');
 
 [$status, $body] = http_request('GET', $base . '/admin/webhooks', null, $sessionCookie);
 $wt = csrf_token($body);

@@ -38,6 +38,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Ayarlar: site adı, slogan, açıklama, ana sayfa SEO başlığı, sayfa başına yazı, alt bilgi, sosyal medya, paylaşım görseli, Search Console ve Bing doğrulama kodları, SMTP e-posta ayarları (TLS/SSL, kullanıcı, maskeli şifre, test e-postası ve hata kaydı)
 - İçe/dışa aktarım (JSON), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
 - Güncelleme: panelden zip ile güncelleme, GitHub sürüm bildirimi (kendiliğinden kurulum yok), güncelleme öncesi veritabanı + kod yedeği, bakım modu, bütünlük denetimi ve hatalı güncellemede otomatik geri dönüş
+- Eklenti altyapısı: head, içerik öncesi/sonrası, içerik filtresi, yazı kaydetme/yayınlama, yorum, panel menüsü, ayar sayfası ve zamanlanmış görev kancaları; hatalı eklenti otomatik devre dışı kalır ve panelde uyarı verir (bkz. `EKLENTI.md`)
 - Hesabım: şifre değiştirme, 2FA yönetimi
 - Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
 - Kenar çubuğu: grup başlıklarını aç/kapat ve simge moduna daraltma (tercih tarayıcıda saklanır)

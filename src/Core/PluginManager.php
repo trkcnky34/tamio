@@ -9,6 +9,12 @@ final class PluginManager
     /** Desteklenen eklenti API sürümü. */
     public const API_VERSION = '1';
 
+    /** @var array<string, bool> Bu istekte hata veren eklentiler. */
+    private static array $failed = [];
+
+    /** @var array<string, bool> Hata kaydı tekrarını önler. */
+    private static array $handled = [];
+
     public static function baseDir(): string
     {
         return ROOT_PATH . '/plugins';
@@ -48,6 +54,12 @@ final class PluginManager
         return preg_match('/^[a-z0-9][a-z0-9-]*$/', $slug) === 1;
     }
 
+    public static function resetState(): void
+    {
+        self::$failed = [];
+        self::$handled = [];
+    }
+
     public static function loadActive(): void
     {
         $base = realpath(self::baseDir());
@@ -71,11 +83,85 @@ final class PluginManager
                 error_log('Plugin API sürümü uyumsuz, atlandı: ' . $slug);
                 continue;
             }
+            Plugin::setCurrentPlugin($slug);
             try {
                 require $realFile;
-            } catch (\Throwable $e) {
-                error_log('Plugin yüklenemedi: ' . $slug . ' - ' . $e->getMessage());
+            } catch (\Throwable $error) {
+                self::handleError($slug, $error);
+            } finally {
+                Plugin::setCurrentPlugin(null);
             }
+        }
+    }
+
+    public static function handleError(?string $slug, \Throwable $error): void
+    {
+        $location = basename($error->getFile()) . ':' . $error->getLine();
+        $message = get_class($error) . ': ' . $error->getMessage() . ' (' . $location . ')';
+        error_log('Plugin error [' . ($slug ?? 'core') . ']: ' . $message);
+        if ($slug === null || $slug === '' || !self::isSafeSlug($slug)) {
+            return;
+        }
+        if (isset(self::$handled[$slug])) {
+            return;
+        }
+        self::$handled[$slug] = true;
+        self::$failed[$slug] = true;
+        try {
+            self::deactivate($slug);
+            $warnings = self::warnings();
+            $warnings[$slug] = [
+                'message' => mb_substr($message, 0, 600, 'UTF-8'),
+                'time' => time(),
+            ];
+            Settings::set('plugin_warnings', (string) json_encode($warnings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        } catch (\Throwable $ignore) {
+            error_log('Plugin error could not be recorded: ' . $ignore->getMessage());
+        }
+    }
+
+    public static function isFailed(string $slug): bool
+    {
+        return !empty(self::$failed[$slug]);
+    }
+
+    /** @return array<string, array{message:string,time:int}> */
+    public static function warnings(): array
+    {
+        $raw = trim(setting('plugin_warnings', ''));
+        if ($raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $warnings = [];
+        foreach ($decoded as $slug => $warning) {
+            if (!is_string($slug) || !is_array($warning)) {
+                continue;
+            }
+            $warnings[$slug] = [
+                'message' => (string) ($warning['message'] ?? ''),
+                'time' => (int) ($warning['time'] ?? 0),
+            ];
+        }
+        return $warnings;
+    }
+
+    public static function dismissWarning(string $slug): void
+    {
+        $warnings = self::warnings();
+        unset($warnings[$slug]);
+        Settings::set('plugin_warnings', $warnings === [] ? '' : (string) json_encode($warnings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    private static function clearWarning(string $slug): void
+    {
+        $warnings = self::warnings();
+        if (isset($warnings[$slug])) {
+            unset($warnings[$slug]);
+            Settings::set('plugin_warnings', $warnings === [] ? '' : (string) json_encode($warnings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
     }
 
@@ -108,6 +194,8 @@ final class PluginManager
         if (!in_array($slug, $active, true)) {
             $active[] = $slug;
         }
+        unset(self::$failed[$slug], self::$handled[$slug]);
+        self::clearWarning($slug);
         Settings::set('active_plugins', implode(',', $active));
     }
 

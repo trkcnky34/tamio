@@ -1,5 +1,6 @@
 {
   "name": "Merhaba Eklenti",
-  "version": "1.0",
-  "description": "Örnek Tamio eklentisi. Sayfa altına kısa bir not ekler."
+  "version": "1.1",
+  "api_version": "1",
+  "description": "Örnek Tamio eklentisi. Üst bilgiye işaret, alt bilgiye ayarlanabilir not ekler; ayar sayfası ve panel menüsü kancalarını gösterir."
 }

@@ -22,6 +22,7 @@ declare(strict_types=1);
             <img src="<?= e(image_url((string) $page['featured_image'])) ?>" alt="<?= e($page['title']) ?>" decoding="async">
         </figure>
     <?php endif; ?>
+    <?php App\Core\Plugin::doAction('before_content', $page); ?>
     <div class="prose">
         <?php
         $pageBody = (string) $page['content'];
@@ -30,7 +31,9 @@ declare(strict_types=1);
         } else {
             $pageBody = App\Core\Security::sanitizeHtml($pageBody);
         }
+        $pageBody = (string) App\Core\Plugin::applyFilters('content', $pageBody, $page);
         echo $pageBody;
         ?>
     </div>
+    <?php App\Core\Plugin::doAction('after_content', $page); ?>
 </article>

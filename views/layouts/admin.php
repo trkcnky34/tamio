@@ -82,6 +82,7 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
         ['label' => 'API Tokenler', 'path' => '/admin/api-tokenler'],
         ['label' => 'Webhooks', 'path' => '/admin/webhooks'],
         ['label' => 'Eklentiler', 'path' => '/admin/eklentiler'],
+        ['label' => 'Eklenti Ayarları', 'path' => '/admin/eklentiler/ayarlar'],
     ];
 }
 ?>
@@ -151,6 +152,17 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
                         <?php $navLink('Güncelleme', '/admin/guncelleme', '⇧'); ?>
                     </div>
                 </section>
+                <?php $pluginMenu = App\Core\Plugin::adminMenu(); ?>
+                <?php if ($pluginMenu !== []): ?>
+                    <section class="nav-group" data-group="plugins">
+                        <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Eklentiler</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
+                        <div class="nav-group-items">
+                            <?php foreach ($pluginMenu as $menuItem): ?>
+                                <?php $navLink($menuItem['title'], $menuItem['path'], $menuItem['icon']); ?>
+                            <?php endforeach; ?>
+                        </div>
+                    </section>
+                <?php endif; ?>
             <?php endif; ?>
         </nav>
         <div class="admin-sidebar-footer">

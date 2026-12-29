@@ -99,6 +99,9 @@ $router->post('/admin/reklamlar', [App\Controllers\AdAdminController::class, 'up
 $router->get('/admin/eklentiler', [App\Controllers\PluginAdminController::class, 'index']);
 $router->post('/admin/eklentiler/etkinlestir', [App\Controllers\PluginAdminController::class, 'activate']);
 $router->post('/admin/eklentiler/devre-disi', [App\Controllers\PluginAdminController::class, 'deactivate']);
+$router->post('/admin/eklentiler/uyari-kapat', [App\Controllers\PluginAdminController::class, 'dismissWarning']);
+$router->get('/admin/eklentiler/ayarlar', [App\Controllers\PluginAdminController::class, 'settings']);
+$router->post('/admin/eklentiler/ayarlar', [App\Controllers\PluginAdminController::class, 'saveSettings']);
 
 // Yönlendirmeler
 $router->get('/admin/yonlendirmeler', [App\Controllers\RedirectAdminController::class, 'index']);
