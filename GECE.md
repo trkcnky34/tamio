@@ -4,6 +4,18 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 3 — Eklenti altyapısı
+
+- **Durum:** Tamamlandı.
+- **Commit:** `53636f3`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Test eklentisiyle head, içerik öncesi/sonrası, içerik filtresi, footer, yazı kaydetme/yayınlama, yorum, cron, panel menüsü, ayar sayfası ve ayar kaydetme kancaları denendi. Kancalar dergi, atlas, gazete, gece, minimal ve renkli temalarında ayrı ayrı doğrulandı; sayfa şablonu da denendi. Yüklenirken ve çalışma anında hata veren eklentilerin siteyi çökertmediği, devre dışı kaldığı ve panelde uyarı gösterdiği test edildi. Eklenti ve ayar sayfaları 390/1280 px kontrol edildi.
+- **Kararlar:**
+  - `Plugin` kancaları eklenti adıyla ilişkilendirir; callback hatası `Throwable` ile yakalanır, tamponlanan çıktı atılır, eklenti devre dışı bırakılır ve `plugin_warnings` ayarına uyarı yazılır.
+  - `head` tüm ön yüz düzenlerine; `before_content`, `after_content` ve `content` filtreleri yazı/sayfa çekirdek ve tema şablonlarına eklendi. `post_save`/`post_publish` `Post` modelinde, yorum kancaları `CommentController` içinde, `cron` `CronService` içinde çağrılır.
+  - Yönetim menüsü `admin_menu` filtresiyle genişletilir; ayar sayfası `/admin/eklentiler/ayarlar` üzerinden `plugin_settings` ve `plugin_settings_save` kancalarını kullanır. Uyarılar panelden kapatılabilir.
+  - Örnek `plugins/hello` eklentisi ayar sayfası ve menü kancalarını gösterecek şekilde genişletildi; `EKLENTI.md` yazıldı.
+- **Denenmeyenler:** Üçüncü taraf gerçek eklenti paketleri ve çok büyük eklenti çıktılarında bellek kullanımı; yerel örnek ve test eklentileri denendi.
+
 ## Paket 2 — Güncelleme
 
 - **Durum:** Tamamlandı.
