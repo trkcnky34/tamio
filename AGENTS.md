@@ -1,46 +1,49 @@
-# Tamio CMS — Geliştirme Ekibi (Agent & Skill Sözleşmesi)
+# Tamio CMS — Geliştirme Kuralları
 
-ECC paketi (`.claude/agents` 68 ajan, `.claude/skills` 80+ skill, `.claude/commands` 94 komut, `.claude/.agents/skills` eski akışlar) içinden **Tamio'nun gerçek yığınına** (PHP 8.x, SQLite/PDO, framework yok, vanilla HTML/CSS/JS, SEO + içerik botu) uyan roller seçildi. Amaç: her iş için doğru rolü, doğru skill'i ve doğru kapıyı eşleştirmek; yığın dışı ajanlarla gürültüyü azaltmak.
+Tamio; PHP 8.1+, SQLite (PDO), çerçevesiz, vanilla HTML/CSS/JS kullanan hafif bir içerik yönetim sistemidir. Bu dosya, projede çalışan geliştiriciler ve kod ajanları için geçerli kuralları tanımlar.
 
-## 1. Ekip kadrosu
+## 1. Proje haritası
 
-| # | Rol | Ajan (`.claude/agents`) | Eşleşen skiller (`.claude/skills`) | Sorumluluk | Tetikleyici |
-|---|-----|------------------------|-----------------------------------|------------|-------------|
-| 1 | Planlamacı | `planner` | `coding-standards`, `backend-patterns` | Adımlı uygulama planı, bağımlılık ve risk çıkarımı | Yeni özellik, büyük refactor |
-| 2 | Mimari / Keşif | `architect`, `code-explorer` | `backend-patterns`, `api-design`, `hexagonal-architecture` | Veri modeli, rota/etki analizi, yürütme yolu haritası | Şema, rota veya katman kararı |
-| 3 | Test Rehberi | `tdd-guide` | `coding-standards`, (`tdd-workflow`*) | Önce test (RED→GREEN), `tests/run.php` / `tests/bot.php` genişletme | Her hata düzeltmesi ve yeni özellik |
-| 4 | PHP Geliştirici / İnceleyici | `php-reviewer` | `coding-standards`, `backend-patterns`, `api-design` | PSR-12, PHP 8 tip güvenliği, PDO kullanımı | Her PHP değişikliği (zorunlu) |
-| 5 | Kod İnceleyici | `code-reviewer`, `code-simplifier`, `comment-analyzer` | `coding-standards` | Kalite, sürdürülebilirlik, davranışı bozmadan sadeleştirme, yorum doğruluğu | Her kod değişikliğinden sonra |
-| 6 | Güvenlik Denetçisi | `security-reviewer`, `silent-failure-hunter` | — (`security-review`*) | CSRF, çıktı kaçışı, HTML temizleme, path doğrulama, SSRF, gizli bilgi, sessiz hatalar | **Her commit öncesi (zorunlu kapı)** |
-| 7 | Arayüz & Erişilebilirlik | `a11y-architect`, `impeccable-*` | `accessibility`, `frontend-a11y`, `impeccable`, `make-interfaces-feel-better`, `design-system` | WCAG 2.2 AA, klavye/focus, görsel tutarlılık, editör/panel UX | View, CSS, JS veya form değişikliği |
-| 8 | SEO & Bot Uzmanı | `seo-specialist` | `seo` | JSON-LD, canonical, sitemap/robots/llms.txt, meta ve anahtar kelime analizi, RSS/AI içerik kalitesi | SEO, `SiteController`, `Seo`, `BotRunner` |
-| 9 | Veri / Şema Danışmanı | `database-reviewer` | — | SQLite şema, indeks, FTS ve sorgu optimizasyonu (ajan PostgreSQL odaklıdır; **SQLite/PDO'ya uyarlanır**) | `database/schema.sql`, model sorguları |
-| 10 | Test & Performans | `pr-test-analyzer`, `performance-optimizer`, `e2e-runner` | `frontend-patterns` | Test kapsamı kalitesi, darboğaz, kritik akış doğrulaması | PR öncesi, yavaş sorgu/sayfa |
-| 11 | Dokümantasyon | `doc-updater` | — | `README.md`, `PRODUCT.md`, `SECURITY.md`, kod haritası ve agent sözleşmesi | Özellik veya mimari değişikliği |
+| Yol | İçerik |
+| --- | --- |
+| `public/index.php`, `public/router.php` | Giriş noktası ve yerleşik sunucu yönlendiricisi |
+| `public/.htaccess`, `public/uploads/.htaccess` | Temiz adresler ve yükleme klasörü koruması |
+| `public/assets/css/`, `public/assets/js/` | `site.css`, `admin.css`, `site.js`, `admin.js`, `editor.js` |
+| `public/themes/` | Klasör tabanlı temalar: `atlas`, `dergi`, `gazete`, `gece`, `minimal`, `renkli` (style.css, theme.json, functions.php, layout.php, templates/, parts/) ve `default.css` |
+| `src/Core/` | `Router`, `Database`, `Auth`, `Csrf`, `Security`, `Seo`, `Theme`, `PageCache`, `HttpClient`, `RateLimiter`, `Totp`, `AuditLog`, `BackupManager`, `Plugin*` |
+| `src/Controllers/` | Ön yüz ve yönetim denetleyicileri |
+| `src/Models/` | Veritabanı modelleri (`Post`, `Category`, `User`, `Media`, `AdSlot`, `Menu`, `Comment`, `PageView`, `Source`, `Author`, `BotRun`, `Redirect`, `Revision`, `Tag`) |
+| `src/Services/` | `BotRunner`, `AiClient`, `ArticleExtractor`, `PublicationService` |
+| `views/layouts/` | `public.php` ve `admin.php` düzenleri |
+| `views/site/`, `views/admin/` | Ön yüz ve yönetim şablonları |
+| `src/routes.php` | Tüm rota tanımları |
+| `src/helpers.php`, `src/bootstrap.php` | Yardımcı işlevler ve açılış |
+| `database/schema.sql`, `database/seed.php` | Şema ve ilk kurulum betiği |
+| `tests/run.php`, `tests/bot.php` | Uçtan uca ve birim/regresyon testleri |
+| `bin/cron.php` | Zamanlanmış görev (bağlantı denetimi, bot vb.) |
+| `config/config.php`, `.env.example` | Yapılandırma ve ortam değişkenleri |
+| `plugins/hello/` | Örnek eklenti (`plugin.json` + `plugin.php`) |
+| `storage/` | SQLite veritabanı, yedekler, önbellek, günlükler (git dışı) |
+| `README.md`, `PRODUCT.md`, `SECURITY.md` | Kurulum, ürün özeti ve güvenlik notları |
 
-`*` İşaretli akışlar `.claude/.agents/skills/` altındaki eski (legacy) tanımlardır; birincil workflow yüzeyi `.claude/skills/`'tır (bkz. `.claude/AGENTS.md`).
+## 2. Geliştirme kuralları
 
-## 2. Çalışma akışı ve kapılar
+- PHP dosyalarında `declare(strict_types=1);` kullanın; PSR-12 biçimine ve PHP 8 tip ipuçlarına uyun.
+- Veritabanı sorgularında yalnızca PDO hazırlanmış ifadeler kullanın.
+- Şablon çıktılarında `e()` ile kaçış uygulayın; `json_encode` çağrılarına gerekli bayrakları ekleyin.
+- Kullanıcı HTML içeriğini `Security::sanitizeHtml()` beyaz listesinden geçirin.
+- Harici adresleri `Security::isSafeExternalUrl()` ile doğrulayın; `HttpClient` üzerinden istek atın.
+- Tüm form gönderimlerinde `csrf_field()` ve `verify_csrf()` kullanın.
+- Yeni dosyalara harici kütüphane veya derleme adımı eklemeyin; mevcut yapıyı koruyun.
+- Veritabanı değişikliklerini `database/schema.sql` içinde ve mevcut kurulumlar için geriye dönük (idempotent) biçimde yapın.
+- Arayüz değişikliklerinde WCAG 2.2 AA ilkelerini gözetin: anlamlı başlıklar, etiketli form alanları, klavye ile erişim, görünür odak, tek H1.
+- Her hata düzeltmesi ve yeni özellik için `tests/run.php` veya `tests/bot.php` içine regresyon testi ekleyin. Testler ayrı veritabanı kullanır; gerçek `storage/database.sqlite` dosyasına dokunmayın.
+- Özellik veya mimari değişikliğinde `README.md` ve `PRODUCT.md` dosyalarını güncelleyin.
+- Ön yüz değişikliklerini varsayılan görünümde ve `public/themes` altındaki tüm temalarda uygula ve kontrol et.
+- Arayüz değişikliklerini 390 px ve 1280 px genişlikte kontrol et; yatay taşma ve üst üste binme olmasın.
+- PHP uyarısı (Deprecated, Warning, Notice) üreten kod bırakma; testlerden sonra günlükte yeni uyarı olmadığını doğrula.
 
-1. **Keşif** → `code-explorer`: ilgili rota, model, view ve testleri haritala.
-2. **Plan** → `planner` + `architect`: adımlar, etkilenen dosyalar, riskler ve geri alma planı.
-3. **Uygulama** → `tdd-guide` (önce regresyon testi) + `php-reviewer` (PHP tarafı) / `a11y-architect` (UI tarafı).
-4. **Kod inceleme** → `code-reviewer` + `silent-failure-hunter` **paralel**.
-5. **Güvenlik kapısı** → `security-reviewer`: CRITICAL/HIGH bulgu varsa **commit durdurulur**.
-6. **Alan kapıları** (değişiklik ilgiliyse) → `a11y-architect` (UI), `seo-specialist` (SEO/bot), `database-reviewer` (şema/sorgu), `performance-optimizer` (performans).
-7. **Doğrulama** → `php -l` (tüm dosyalar), `php tests/run.php`, `php tests/bot.php`; ardından `pr-test-analyzer`.
-8. **Temizlik & doküman** → `code-simplifier`, `comment-analyzer`, `doc-updater`.
-9. **Commit** → conventional commit (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Push öncesi gizli bilgi taraması zorunlu.
-
-**Paralelleştirme:** Aynı dosyaya yazmayan inceleme rollerini (güvenlik + a11y + kod inceleme) eşzamanlı çalıştır; uygulama ve test düzeltmelerini seri tut.
-
-## 3. Yığın dışı (bilinçli olarak kadroya alınmadı)
-
-React/Next/Vue/Nuxt/Angular, Laravel/Django/FastAPI/Spring/Quarkus/Rails, Go/Rust/Kotlin/Swift/C#/Flutter/Perl, PostgreSQL/Supabase, ağ/altyapı, healthcare, GAN, pazarlama ve MCP sunucu ajan/skill'leri Tamio'da kullanılmaz. Yalnızca dil-agnostik ilkeler (`coding-standards`, `api-design`, `accessibility`) referans alınır. `database-reviewer` hariç tutulmadı; SQLite'a uyarlanarak görevlendirilir.
-
-## 4. Yerel doğrulama komutları
-
-macOS / Linux:
+## 3. Doğrulama komutları
 
 ```bash
 find src views public database tests bin config plugins -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -48,16 +51,31 @@ php tests/run.php
 php tests/bot.php
 ```
 
-Windows (yerel PHP kurulumunda `pdo_sqlite`, `mbstring`, `gd` için geçici ini gerekirse):
+Yerel sunucu:
 
-```powershell
-$env:PHP_INI_SCAN_DIR="$env:TEMP\tamio-php-ini"
-php tests/run.php
-php tests/bot.php
+```bash
+php -S 127.0.0.1:8000 -t public public/router.php
 ```
 
-## 5. Güvenlik notu (proje bağlamı)
+## 4. Güvenlik kapısı
 
-- `git remote get-url origin` token'sız HTTPS/SSH adresi olarak kalmalıdır. Commit/push öncesi `@` (gömülü token) içerip içermediği kontrol edilir.
-- Zorunlu güvenlik tabanı: CSRF (`verify_csrf()`), çıktı kaçışı (`e()` / `json_encode` bayrakları), HTML beyaz listesi (`Security::sanitizeHtml()`), path doğrulama, SSRF koruması (`Security::isSafeExternalUrl()`).
-- Önemli alanlar: tema yönetimi, içerik botu, okuma listesi, yazı boyutu, SEO/LLM çıktıları, iletişim mesajları ve 2FA.
+Commit öncesinde aşağıdakiler kontrol edilir:
+
+- CSRF koruması eksiksiz mi?
+- Çıktı kaçışı ve HTML temizleme doğru mu?
+- Dosya yolu, yükleme ve ZIP içe aktarma doğrulamaları yeterli mi?
+- SSRF ve güvenli olmayan dış adres riski var mı?
+- Gizli bilgi (şifre, token, API anahtarı) koda veya commit’e girmiş mi?
+- `git remote get-url origin` adresi token içermiyor mu? (Gömülü `@` işareti olmamalı.)
+
+Açık bir güvenlik sorunu varsa commit yapılmaz.
+
+## 5. Commit ve yayın
+
+- Conventional commit kullanın: `feat:`, `fix:`, `docs:`, `chore:`, `test:`.
+- Commit’e yalnızca ilgili değişiklikleri ekleyin; `storage/`, `.env`, `.DS_Store` ve yükleme dosyalarını eklemeyin.
+- Kullanıcı istemedikçe `git push` veya dal birleştirme yapmayın.
+
+## 6. Önemli alanlar
+
+Tema yönetimi (`Theme`, `ThemeAdminController`, `public/themes/`), içerik botu (`BotRunner`, `AiClient`, `ArticleExtractor`), SEO/LLM çıktıları (`SiteController`, `Seo`), iletişim formu ve mesajları (`ContactController`, `ContactAdminController`), okuma listesi ve yazı boyutu (`site.js`, `site.css`), yorumlar, yedekleme ve 2FA (`AuthController`, `AccountAdminController`, `Totp`) değişikliklerinde regresyon testlerini çalıştırın ve ilgili dosyaları elle kontrol edin.
