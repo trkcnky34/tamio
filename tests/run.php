@@ -747,23 +747,47 @@ if ($oldPath !== '' && $newPath !== '') {
     }
 }
 
-// ---- Tema özelleştirme kaydetme testi ----
+// ---- Tema özelleştirme: varsayılanlar tema paletinden gelir, kayıt yalnızca o temayı etkiler ----
 [$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);
 $themeToken = csrf_token($body);
+check($status === 200 && str_contains($body, 'name="theme_brand_soft"') && str_contains($body, 'value="#287e65"'), 'Tema özelleştir varsayılanları etkin temanın paletinden gelir');
+check(str_contains($body, '--brand-soft') && str_contains($body, 'data-theme-preview'), 'Tema özelleştir eksik değişkenleri ve canlı önizlemeyi gösterir');
 [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/tema-ozellestir', http_build_query([
     'theme_brand' => '#123456',
     'theme_brand_dark' => '#102030',
+    'theme_brand_soft' => '#fedcba',
     'theme_bg' => '#fafafa',
     'theme_surface' => '#ffffff',
     'theme_ink' => '#222222',
     'theme_muted' => '#777777',
+    'theme_line' => '#dddddd',
     'theme_font' => 'sans',
     'theme_radius' => '12',
     '_token' => $themeToken,
 ]), $sessionCookie);
 check($status === 302 && is_string($loc) && str_contains($loc, '/admin/tema-ozellestir'), 'Tema özelleştirme kaydı yönlendirir');
 [$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
-check($status === 200 && str_contains($body, '--brand: #123456') && str_contains($body, '--radius: 12px'), 'Tema CSS değişkenleri herkese açık sayfada görünür');
+check($status === 200 && str_contains($body, '--brand: #123456') && str_contains($body, '--brand-soft: #fedcba') && str_contains($body, '--radius: 12px'), 'Tema CSS değişkenleri herkese açık sayfada görünür');
+[$status, $body] = http_request('GET', $base . '/?theme_preview=gazete', null, $sessionCookie);
+check($status === 200 && !str_contains($body, 'theme-custom-vars') && !str_contains($body, '--brand: #123456'), 'Tema özelleştirme yalnızca kaydedildiği temayı etkiler');
+http_request('POST', $base . '/admin/tema-ozellestir', http_build_query([
+    'theme_brand_soft' => 'red',
+    '_token' => $themeToken,
+]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check(str_contains($body, '--brand-soft: #fedcba'), 'Geçersiz renk değeri kaydedilmiş ayarı bozmaz');
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/tema-ozellestir', http_build_query([
+    'theme_brand' => '#123456',
+    'theme_brand_soft' => '#fedcba',
+    'reset_brand' => '1',
+    'reset_brand_soft' => '1',
+    'reset_radius' => '1',
+    'theme_font' => 'sans',
+    '_token' => $themeToken,
+]), $sessionCookie);
+$resetStatus = $status;
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check($resetStatus === 302 && !str_contains($body, '--brand: #123456') && !str_contains($body, '--brand-soft: #fedcba') && !str_contains($body, '--radius: 12px'), 'Temaya dön seçeneği temanın kendi paletine döndürür');
 
 // ---- Klasör tabanlı şablon temaları (WordPress tarzı) ----
 $rmrf = static function (string $dir) use (&$rmrf): void {
@@ -861,10 +885,12 @@ check(str_contains($body, 'name="theme_custom_css"'), 'Tema özelleştir sayfas�
 $customizeFields = [
     'theme_brand' => '#123456',
     'theme_brand_dark' => '#102030',
+    'theme_brand_soft' => '#fedcba',
     'theme_bg' => '#fafafa',
     'theme_surface' => '#ffffff',
     'theme_ink' => '#222222',
     'theme_muted' => '#777777',
+    'theme_line' => '#dddddd',
     'theme_font' => 'sans',
     'theme_radius' => '12',
 ];
@@ -875,6 +901,8 @@ $customizeFields = [
 check($status === 302, 'Ek CSS kaydedilir');
 [$status, $body] = http_request('GET', $base . '/');
 check($status === 200 && str_contains($body, '<style id="theme-custom-css">') && str_contains($body, '.tema-ek { color: #abcdef; }'), 'Ek CSS ön yüzde yayımlanır');
+[$status, $body] = http_request('GET', $base . '/?theme_preview=gece', null, $sessionCookie);
+check($status === 200 && !str_contains($body, '.tema-ek { color: #abcdef; }') && !str_contains($body, 'theme-custom-vars'), 'Ek CSS ve renkler başka temanın önizlemesinde görünmez');
 http_request('POST', $base . '/admin/tema-ozellestir', http_build_query($customizeFields + [
     'theme_custom_css' => '</style><script>alert(1)</script>',
     '_token' => $cssToken,

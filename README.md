@@ -29,7 +29,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Yorum moderasyonu (onay, spam, çöp, yanıt)
 - İletişim mesajları kutusu (`/admin/mesajlar`)
 - Menüler: özel ana menü öğeleri
-- Temalar: etkinleştir, kopyala, düzenle, dosya ekle, ZIP içe/dışa aktar, sürüm geçmişinden geri al, özelleştir (renk, yazı tipi, yarıçap, özel CSS)
+- Temalar: etkinleştir, kopyala, düzenle, dosya ekle, ZIP içe/dışa aktar, sürüm geçmişinden geri al, özelleştir (tema başına renk, yazı tipi, yarıçap, özel CSS; varsayılanlar temanın paletinden, canlı önizleme)
 - Reklam alanları: AdSense yayıncı kimliği, alan bazlı açma/kapatma, reklam birimi kimliği, en az yükseklik, özel reklam kodu, yer tutucu modu
 - İçerik botu: kaynak yönetimi (RSS/HTML), yazar profilleri, şablon veya AI ile içerik üretimi, otomatik yayın seçeneği, çalışma geçmişi
 - SEO ve sağlık: SEO denetimi ve analizi, içerik sağlığı, medya erişilebilirliği (alt metin), bağlantı denetimi, 301 yönlendirmeleri

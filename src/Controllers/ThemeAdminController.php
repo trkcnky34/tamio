@@ -609,35 +609,66 @@ final class ThemeAdminController extends AdminController
 
     public function customize(): void
     {
+        $slug = Theme::selected();
+        $meta = Theme::meta($slug);
+        $defaults = Theme::customizeDefaults($slug);
+        $saved = Theme::customizeOverrides($slug);
+        $colors = [];
+        foreach (array_keys(Theme::CUSTOMIZE_COLORS) as $field) {
+            $default = $defaults['colors'][$field] ?? '';
+            $override = $saved['colors'][$field] ?? '';
+            $colors[$field] = [
+                'value' => $override !== '' ? $override : $default,
+                'default' => $default,
+                'overridden' => $override !== '',
+            ];
+        }
         $this->render('admin/themes/customize', [
             'pageTitle' => 'Tema Özelleştir',
+            'themeName' => $meta['name'] !== '' ? $meta['name'] : $slug,
+            'fields' => [
+                'colors' => $colors,
+                'radius' => $saved['radius'] !== '' ? $saved['radius'] : $defaults['radius'],
+                'radiusDefault' => $defaults['radius'],
+                'font' => $saved['font'],
+                'fontDefault' => $defaults['font'],
+                'customCss' => $saved['custom_css'],
+            ],
         ]);
     }
 
     public function saveCustomize(): void
     {
         verify_csrf();
-        $colorKeys = ['theme_brand', 'theme_brand_dark', 'theme_bg', 'theme_surface', 'theme_ink', 'theme_muted'];
-        $values = [];
-        foreach ($colorKeys as $key) {
-            $value = trim((string) ($_POST[$key] ?? ''));
-            if ($value !== '' && !preg_match('/^#[0-9a-fA-F]{6}$/', $value)) {
+        $slug = Theme::selected();
+        $defaults = Theme::customizeDefaults($slug);
+        $colors = [];
+        foreach (array_keys(Theme::CUSTOMIZE_COLORS) as $field) {
+            $reset = isset($_POST['reset_' . $field]);
+            $value = $reset ? '' : strtolower(trim((string) ($_POST['theme_' . $field] ?? '')));
+            if ($value !== '' && preg_match('/^#[0-9a-f]{6}$/', $value) !== 1) {
                 flash('error', 'Renk değerleri #RRGGBB biçiminde olmalıdır.');
                 redirect('/admin/tema-ozellestir');
                 return;
             }
-            $values[$key] = $value;
+            // Tema paletindeki varsayılanla aynı değer saklanmaz; tema güncellenince değişiklik kendiliğinden izlenir.
+            if ($value !== '' && $value !== ($defaults['colors'][$field] ?? '')) {
+                $colors[$field] = $value;
+            }
         }
-        $font = trim((string) ($_POST['theme_font'] ?? 'serif'));
-        if (!in_array($font, ['serif', 'sans'], true)) {
-            $font = 'serif';
+        $radius = isset($_POST['reset_radius']) ? '' : trim((string) ($_POST['theme_radius'] ?? ''));
+        if ($radius !== '' && (preg_match('/^\d{1,2}$/', $radius) !== 1 || (int) $radius > 30)) {
+            flash('error', 'Köşe yuvarlaklığı 0 ile 30 arasında bir sayı olmalıdır.');
+            redirect('/admin/tema-ozellestir');
+            return;
         }
-        $values['theme_font'] = $font;
-        $radius = trim((string) ($_POST['theme_radius'] ?? '14'));
-        if (!preg_match('/^\d{1,2}$/', $radius)) {
-            $radius = '14';
+        if ($radius === $defaults['radius']) {
+            $radius = '';
         }
-        $values['theme_radius'] = $radius;
+        $font = trim((string) ($_POST['theme_font'] ?? ''));
+        if (!in_array($font, ['', 'serif', 'sans'], true) || $font === $defaults['font']) {
+            $font = '';
+        }
         $customCss = (string) ($_POST['theme_custom_css'] ?? '');
         $customCss = str_replace("\r\n", "\n", trim($customCss));
         if (strlen($customCss) > 20000) {
@@ -650,8 +681,12 @@ final class ThemeAdminController extends AdminController
             redirect('/admin/tema-ozellestir');
             return;
         }
-        $values['theme_custom_css'] = $customCss;
-        Settings::setMany($values);
+        Theme::setCustomize($slug, [
+            'colors' => $colors,
+            'radius' => $radius,
+            'font' => $font,
+            'custom_css' => $customCss,
+        ]);
         flash('success', 'Tema ayarları kaydedildi.');
         redirect('/admin/tema-ozellestir');
     }

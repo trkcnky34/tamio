@@ -83,6 +83,43 @@ final class Settings
     }
 
     /**
+     * Verilen ayarları siler.
+     *
+     * @param list<string> $keys
+     */
+    public static function forget(array $keys): void
+    {
+        $keys = array_values(array_filter($keys, static fn (string $key): bool => $key !== ''));
+        if ($keys === []) {
+            return;
+        }
+        if (self::$cache === null) {
+            self::load();
+        }
+        $existing = array_values(array_filter($keys, static fn (string $key): bool => array_key_exists($key, self::$cache ?? [])));
+        if ($existing === []) {
+            return;
+        }
+        $pdo = Database::pdo();
+        $stmt = $pdo->prepare('DELETE FROM settings WHERE key = :key');
+        $pdo->beginTransaction();
+        try {
+            foreach ($existing as $key) {
+                $stmt->execute([':key' => $key]);
+                unset(self::$cache[$key]);
+            }
+            $pdo->commit();
+        } catch (\Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            self::load();
+            throw $error;
+        }
+        PageCache::clearAll();
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function all(): array

@@ -30,7 +30,7 @@ Content is managed through a web admin panel. The site runs on PHP with SQLite b
 - Media library with upload and reuse checks.
 - Ad slots with AdSense support.
 - SEO metadata, sitemap, robots.txt, llms.txt, Markdown output.
-- Theme system with folder-based templates, 5 built-in themes, customizer, and ZIP import/export.
+- Theme system with folder-based templates, 5 built-in themes, a per-theme customizer (palette-based defaults, live preview), and ZIP import/export.
 - Content bot (RSS + AI/template writer), contact form with admin inbox, custom menus, redirects, webhooks, REST API tokens, backups, 2FA, and role-based access (`admin`, `editor`, `author`).
 - Plugin system with action/filter hooks.
 - Browser-based installer wizard (requirements check, install key, strong admin password, theme and optional demo content) plus shared CLI installer; settings stored in `storage/config.php`.

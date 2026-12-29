@@ -22,6 +22,35 @@ final class Theme
     public const MAX_FILE_BYTES = 300000;
     public const HISTORY_LIMIT = 10;
 
+    /** Tema özelleştirmede düzenlenebilen renk alanları: form alanı => CSS değişkeni. */
+    public const CUSTOMIZE_COLORS = [
+        'brand' => '--brand',
+        'brand_dark' => '--brand-dark',
+        'brand_soft' => '--brand-soft',
+        'bg' => '--bg',
+        'surface' => '--surface',
+        'ink' => '--ink',
+        'muted' => '--muted',
+        'line' => '--line',
+    ];
+
+    /** Eski sürümdeki renk ayarlarının alan adları. */
+    private const LEGACY_COLOR_FIELDS = ['brand', 'brand_dark', 'bg', 'surface', 'ink', 'muted'];
+
+    /** Yazı tipi seçenekleri => CSS yığını. */
+    public const FONT_STACKS = [
+        'serif' => 'Georgia, "Times New Roman", serif',
+        'sans' => 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    ];
+
+    /** Eski sürümdeki tüm temalara ortak özelleştirme ayarları; ilk kayıtta temaya taşınır. */
+    public const LEGACY_CUSTOMIZE_KEYS = [
+        'theme_brand', 'theme_brand_dark', 'theme_bg', 'theme_surface', 'theme_ink', 'theme_muted',
+        'theme_font', 'theme_radius', 'theme_custom_css',
+    ];
+
+    private const CUSTOMIZE_SETTING_PREFIX = 'theme_customize_';
+
     /** Çekirdek görünüm adı => tema klasöründeki karşılığı. */
     public const TEMPLATE_MAP = [
         'site/home' => 'templates/home.php',
@@ -94,15 +123,18 @@ final class Theme
         return '';
     }
 
+    /** Ayarlardaki etkin tema (önizleme hariç). */
+    public static function selected(): string
+    {
+        $slug = trim((string) setting('active_theme', self::DEFAULT_SLUG));
+        return self::exists($slug) ? $slug : self::DEFAULT_SLUG;
+    }
+
     /** Görünümlerde kullanılacak etkin tema (önizleme varsa o). */
     public static function active(): string
     {
         $preview = self::previewSlug();
-        if ($preview !== '') {
-            return $preview;
-        }
-        $slug = trim((string) setting('active_theme', self::DEFAULT_SLUG));
-        return self::exists($slug) ? $slug : self::DEFAULT_SLUG;
+        return $preview !== '' ? $preview : self::selected();
     }
 
     /** Etkin temanın stil dosyası adresi (yoksa boş). */
@@ -117,6 +149,172 @@ final class Theme
             return url('/themes/' . $slug . '.css') . '?v=' . (string) (filemtime($css) ?: 1);
         }
         return '';
+    }
+
+    /**
+     * Temanın kendi renk, yarıçap ve yazı tipi değerleri.
+     * site.css :root bloğu taban alınır, tema CSS'i üzerine eklenir.
+     *
+     * @return array<string, string>
+     */
+    public static function palette(string $slug): array
+    {
+        $vars = self::rootVars((string) @file_get_contents(ROOT_PATH . '/public/assets/css/site.css'));
+        $themeCss = '';
+        if (self::isFolder($slug)) {
+            $themeCss = (string) @file_get_contents(self::dir($slug) . '/style.css');
+        } elseif (self::cssFile($slug) !== null) {
+            $themeCss = (string) @file_get_contents((string) self::cssFile($slug));
+        }
+        return array_merge($vars, self::rootVars($themeCss));
+    }
+
+    /** @return array<string, string> */
+    private static function rootVars(string $css): array
+    {
+        $vars = [];
+        if ($css === '' || preg_match_all('/:root\s*\{([^}]*)\}/i', $css, $blocks) < 1) {
+            return $vars;
+        }
+        foreach ($blocks[1] as $block) {
+            foreach (explode(';', $block) as $declaration) {
+                $parts = explode(':', $declaration, 2);
+                if (count($parts) !== 2) {
+                    continue;
+                }
+                $name = trim($parts[0]);
+                $value = trim($parts[1]);
+                if (preg_match('/^--[a-z0-9-]+$/i', $name) === 1 && $value !== '') {
+                    $vars[$name] = $value;
+                }
+            }
+        }
+        return $vars;
+    }
+
+    /**
+     * Tema özelleştirme formunun varsayılanları; temanın kendi paletinden okunur.
+     *
+     * @return array{colors: array<string, string>, radius: string, font: string}
+     */
+    public static function customizeDefaults(string $slug): array
+    {
+        $palette = self::palette($slug);
+        $colors = [];
+        foreach (self::CUSTOMIZE_COLORS as $field => $var) {
+            $value = strtolower(trim($palette[$var] ?? ''));
+            $colors[$field] = preg_match('/^#[0-9a-f]{6}$/', $value) === 1 ? $value : '';
+        }
+        $radius = '';
+        if (preg_match('/^(\d{1,2})(?:px)?$/', trim($palette['--radius'] ?? ''), $m) === 1) {
+            $radius = (string) min(30, (int) $m[1]);
+        }
+        // "sans-serif" da "serif" içerdiği için önce ayırt edilir.
+        $font = preg_match('/(?<!sans-)serif/i', $palette['--font-display'] ?? '') === 1 ? 'serif' : 'sans';
+        return ['colors' => $colors, 'radius' => $radius, 'font' => $font];
+    }
+
+    /**
+     * Temaya kaydedilmiş özelleştirme değerleri (yalnızca varsayılandan farklı olanlar).
+     * Eski ortak ayarlar yalnızca etkin temaya bir kez uygulanır.
+     *
+     * @return array{colors: array<string, string>, radius: string, font: string, custom_css: string}
+     */
+    public static function customizeOverrides(string $slug): array
+    {
+        if (!self::validSlug($slug)) {
+            return self::normalizeCustomize([]);
+        }
+        $raw = setting(self::CUSTOMIZE_SETTING_PREFIX . $slug, '');
+        if ($raw !== '') {
+            $data = json_decode($raw, true);
+            return self::normalizeCustomize(is_array($data) ? $data : []);
+        }
+        if ($slug === self::selected()) {
+            $legacyColors = [];
+            foreach (self::LEGACY_COLOR_FIELDS as $field) {
+                $legacyColors[$field] = (string) setting('theme_' . $field, '');
+            }
+            return self::normalizeCustomize([
+                'colors' => $legacyColors,
+                'radius' => setting('theme_radius', ''),
+                'font' => setting('theme_font', ''),
+                'custom_css' => setting('theme_custom_css', ''),
+            ]);
+        }
+        return self::normalizeCustomize([]);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array{colors: array<string, string>, radius: string, font: string, custom_css: string}
+     */
+    private static function normalizeCustomize(array $data): array
+    {
+        $colors = [];
+        $rawColors = is_array($data['colors'] ?? null) ? $data['colors'] : [];
+        foreach (array_keys(self::CUSTOMIZE_COLORS) as $field) {
+            $value = strtolower(trim((string) ($rawColors[$field] ?? '')));
+            if (preg_match('/^#[0-9a-f]{6}$/', $value) === 1) {
+                $colors[$field] = $value;
+            }
+        }
+        $radius = trim((string) ($data['radius'] ?? ''));
+        if (preg_match('/^\d{1,2}$/', $radius) !== 1 || (int) $radius > 30) {
+            $radius = '';
+        }
+        $font = trim((string) ($data['font'] ?? ''));
+        if (!in_array($font, ['serif', 'sans'], true)) {
+            $font = '';
+        }
+        $customCss = str_replace("\r\n", "\n", trim((string) ($data['custom_css'] ?? '')));
+        return ['colors' => $colors, 'radius' => $radius, 'font' => $font, 'custom_css' => $customCss];
+    }
+
+    /**
+     * Temaya özelleştirmeyi kaydeder; eski ortak ayarları temizler.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function setCustomize(string $slug, array $data): bool
+    {
+        if (!self::validSlug($slug)) {
+            return false;
+        }
+        $json = json_encode(self::normalizeCustomize($data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            return false;
+        }
+        Settings::setMany([self::CUSTOMIZE_SETTING_PREFIX . $slug => $json]);
+        Settings::forget(self::LEGACY_CUSTOMIZE_KEYS);
+        return true;
+    }
+
+    /** Ön yüz <head> içine basılacak CSS değişken tanımları (boş olabilir). */
+    public static function customizeCss(string $slug): string
+    {
+        $overrides = self::customizeOverrides($slug);
+        $parts = [];
+        foreach (self::CUSTOMIZE_COLORS as $field => $var) {
+            if (isset($overrides['colors'][$field])) {
+                $parts[] = $var . ': ' . $overrides['colors'][$field];
+            }
+        }
+        if ($overrides['radius'] !== '') {
+            $parts[] = '--radius: ' . (int) $overrides['radius'] . 'px';
+        }
+        if (isset(self::FONT_STACKS[$overrides['font']])) {
+            $stack = self::FONT_STACKS[$overrides['font']];
+            $parts[] = '--font-display: ' . $stack;
+            $parts[] = '--font-body: ' . $stack;
+        }
+        return implode(';', $parts);
+    }
+
+    /** Temaya kaydedilmiş ek CSS. */
+    public static function customizeCustomCss(string $slug): string
+    {
+        return self::customizeOverrides($slug)['custom_css'];
     }
 
     /** Tema klasöründeki varlıklar için adres (assets/logo.png gibi). */

@@ -165,6 +165,22 @@ $cachedOut = \App\Core\PageCache::get($cacheKeyOff);
 check(is_string($cachedOut) && str_contains($cachedOut, 'nonce="' . $liveNonce . '"') && str_contains($cachedOut, '<span>__TAMIO_CSP_NONCE__</span>'), 'PageCache statik __TAMIO_CSP_NONCE__ ifadesini canli nonce ile degistirmez');
 \App\Core\PageCache::forgetUrl('/cache-consent-test');
 
+// Tema özelleştirme: palet varsayılanı, eski ayarların taşınması ve tema başına JSON.
+check(\App\Core\Theme::customizeDefaults('minimal')['font'] === 'sans', 'Sans-serif paletli temanın varsayılan yazı tipi sans olur');
+check(\App\Core\Theme::customizeDefaults('dergi')['font'] === 'serif', 'Serif paletli temanın varsayılan yazı tipi serif olur');
+\App\Core\Settings::setMany([
+    'active_theme' => 'minimal',
+    'theme_brand' => '#123456',
+    'theme_radius' => '9',
+    'theme_custom_css' => '.eski { color: red; }',
+]);
+$legacy = \App\Core\Theme::customizeOverrides('minimal');
+check(($legacy['colors']['brand'] ?? '') === '#123456' && $legacy['radius'] === '9' && $legacy['custom_css'] === '.eski { color: red; }', 'Eski ortak ayarlar etkin temaya taşınır');
+\App\Core\Theme::setCustomize('minimal', ['colors' => ['brand' => '#abcdef'], 'radius' => '5', 'font' => 'serif', 'custom_css' => '.yeni { color: blue; }']);
+check(\App\Core\Settings::get('theme_brand') === '' && \App\Core\Settings::get('theme_customize_minimal') !== '', 'Tema kaydı eski ayarları siler ve tema bazlı JSON saklar');
+check(\App\Core\Theme::customizeOverrides('minimal')['colors']['brand'] === '#abcdef', 'Tema ayarı kaydedildiği temadan okunur');
+check(\App\Core\Theme::customizeOverrides('gece')['colors'] === [] && \App\Core\Theme::customizeOverrides('gece')['radius'] === '', 'Başka tema eski ayarlardan ve komşu tema kaydından etkilenmez');
+
 // Kurulum sınıfı regresyonları (web sihirbazı ve seed.php aynı sınıfı kullanır).
 $installTmp = sys_get_temp_dir() . '/tamio-install-bot-' . getmypid();
 @mkdir($installTmp, 0775, true);

@@ -131,8 +131,8 @@ function theme_asset(string $path): string
 }
 
 /**
- * Etkin temanın stil dosyasını ve "Tema özelleştir" değişkenlerini <head> içine basar.
- * Tema şablonları bu işlevi kendi layout.php dosyalarında çağırabilir.
+ * Etkin temanın stil dosyasını ve yalnızca o temaya kaydedilmiş "Tema özelleştir"
+ * değişkenlerini <head> içine basar. Tema şablonları bu işlevi kendi layout.php dosyalarında çağırabilir.
  */
 function theme_head(): void
 {
@@ -141,25 +141,11 @@ function theme_head(): void
     if ($href !== '') {
         echo '<link rel="stylesheet" href="' . e($href) . '">';
     }
-    $overrides = [];
-    foreach (['theme_brand' => '--brand', 'theme_brand_dark' => '--brand-dark', 'theme_bg' => '--bg', 'theme_surface' => '--surface', 'theme_ink' => '--ink', 'theme_muted' => '--muted'] as $key => $var) {
-        $value = (string) setting($key, '');
-        if ($value !== '') {
-            $overrides[] = $var . ': ' . $value;
-        }
+    $overrides = \App\Core\Theme::customizeCss($slug);
+    if ($overrides !== '') {
+        echo '<style id="theme-custom-vars">:root{' . $overrides . ';}</style>';
     }
-    $radius = (string) setting('theme_radius', '');
-    if ($radius !== '') {
-        $overrides[] = '--radius: ' . (int) $radius . 'px';
-    }
-    if ((string) setting('theme_font', '') === 'sans') {
-        $overrides[] = '--font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-        $overrides[] = '--font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    }
-    if ($overrides !== []) {
-        echo '<style>:root{' . implode(';', $overrides) . ';}</style>';
-    }
-    $customCss = (string) setting('theme_custom_css', '');
+    $customCss = \App\Core\Theme::customizeCustomCss($slug);
     if (trim($customCss) !== '') {
         echo '<style id="theme-custom-css">' . str_ireplace('</style', '<\/style', $customCss) . '</style>';
     }

@@ -47,6 +47,55 @@
         });
     }
 
+    // Tema özelleştir: renk, yazı tipi ve köşe değişikliklerini kaydetmeden önizle.
+    var preview = document.querySelector('[data-theme-preview]');
+    var customizeForm = document.querySelector('[data-theme-customize-form]');
+    if (preview && customizeForm) {
+        var FONT_STACKS = {
+            serif: 'Georgia, "Times New Roman", serif',
+            sans: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+        };
+        var PREVIEW_VARS = {
+            theme_brand: 'brand',
+            theme_brand_dark: 'brand-dark',
+            theme_brand_soft: 'brand-soft',
+            theme_bg: 'bg',
+            theme_surface: 'surface',
+            theme_ink: 'ink',
+            theme_muted: 'muted',
+            theme_line: 'line'
+        };
+        function isReset(field) {
+            var box = customizeForm.querySelector('input[name="reset_' + field + '"]');
+            return !!(box && box.checked);
+        }
+        function updateThemePreview() {
+            Object.keys(PREVIEW_VARS).forEach(function (name) {
+                var input = customizeForm.querySelector('input[name="' + name + '"]');
+                if (!input) {
+                    return;
+                }
+                var value = isReset(name.replace(/^theme_/, '')) ? (input.dataset.default || input.value) : (input.value || input.dataset.default || '#888888');
+                preview.style.setProperty('--pv-' + PREVIEW_VARS[name], value);
+            });
+            var radiusInput = customizeForm.querySelector('input[name="theme_radius"]');
+            var radius = isReset('radius') ? '' : (radiusInput ? radiusInput.value : '');
+            if (radius === '' || isNaN(Number(radius))) {
+                radius = customizeForm.dataset.defaultRadius || '0';
+            }
+            radius = Math.max(0, Math.min(30, Number(radius)));
+            preview.style.setProperty('--pv-radius', radius + 'px');
+            var fontSelect = customizeForm.querySelector('select[name="theme_font"]');
+            var fontValue = fontSelect && fontSelect.value ? fontSelect.value : (customizeForm.dataset.defaultFont || 'serif');
+            var stack = FONT_STACKS[fontValue] || FONT_STACKS.serif;
+            preview.style.setProperty('--pv-font-display', stack);
+            preview.style.setProperty('--pv-font-body', stack);
+        }
+        customizeForm.addEventListener('input', updateThemePreview);
+        customizeForm.addEventListener('change', updateThemePreview);
+        updateThemePreview();
+    }
+
     // Menü grup başlıklarını aç / kapat.
     var GROUP_KEY = 'tamio_nav_groups_collapsed';
     var groupState = {};
