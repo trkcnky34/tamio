@@ -134,4 +134,5 @@ body { background: var(--bg); color: var(--ink); }
 @media (max-width: 680px) {
     .gazete-columns, .tpl-gazete .post-grid { grid-template-columns: minmax(0, 1fr); }
     .tpl-gazete .gazete-nav { justify-content: flex-start; }
+    .tpl-gazete .gazete-nav a { align-self: flex-start; }
 }
