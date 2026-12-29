@@ -39,9 +39,10 @@ $navLink = static function (string $label, string $path, string $icon, array $ma
     $prefixes = $matchPrefixes !== [] ? $matchPrefixes : [$path];
     $active = $matchesAny($prefixes);
     printf(
-        '<a class="nav-item%s" href="%s"%s><span class="nav-icon" aria-hidden="true">%s</span><span>%s</span></a>',
+        '<a class="nav-item%s" href="%s" title="%s"%s><span class="nav-icon" aria-hidden="true">%s</span><span>%s</span></a>',
         $active ? ' active' : '',
         e(url($path)),
+        e($label),
         $active ? ' aria-current="page"' : '',
         $icon,
         e($label)
@@ -96,39 +97,58 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
 <body class="admin">
 <a class="skip-link" href="#admin-main">Ana içeriğe geç</a>
 <div class="admin-shell">
-    <aside class="admin-sidebar">
+    <aside class="admin-sidebar" id="admin-sidebar">
+        <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Kenar çubuğunu daralt" aria-controls="admin-sidebar" aria-expanded="true" title="Kenar çubuğunu daralt">
+            <span class="sidebar-toggle-line" aria-hidden="true"></span>
+        </button>
         <a class="admin-brand" href="<?= e(url('/admin')) ?>">
             <span class="brand-mark" aria-hidden="true"><?= e(mb_substr(setting('site_title', 'Tamio'), 0, 1, 'UTF-8')) ?></span>
             <span class="brand-copy"><strong><?= e(setting('site_title', 'Tamio')) ?></strong><small>Yayın masası</small></span>
         </a>
         <nav class="admin-nav" aria-label="Yönetim menüsü">
-            <span class="nav-group-label">Çalışma alanı</span>
-            <?php $navLink('Genel bakış', '/admin', '⌂'); ?>
+            <section class="nav-group" data-group="workspace">
+                <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Çalışma alanı</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
+                <div class="nav-group-items">
+                    <?php $navLink('Genel bakış', '/admin', '⌂'); ?>
+                </div>
+            </section>
 
-            <span class="nav-group-label">Yayın</span>
-            <?php $navLink('Yazılar', '/admin/posts', '▤'); ?>
+            <section class="nav-group" data-group="publish">
+                <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Yayın</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
+                <div class="nav-group-items">
+                    <?php $navLink('Yazılar', '/admin/posts', '▤'); ?>
+                    <?php if ($isEditor): ?>
+                        <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
+                        <?php $navLink('Medya', '/admin/medya', '◫'); ?>
+                        <?php $navLink('Kategoriler', '/admin/kategoriler', '◇'); ?>
+                        <?php $navLink('Yorumlar', '/admin/yorumlar', '◌'); ?>
+                    <?php endif; ?>
+                    <?php if ($isAdmin): ?>
+                        <?php $navLink('Mesajlar', '/admin/mesajlar', '✉'); ?>
+                        <?php $navLink('İçerik botu', '/admin/bot', '✳', ['/admin/bot']); ?>
+                    <?php endif; ?>
+                </div>
+            </section>
+
             <?php if ($isEditor): ?>
-                <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
-                <?php $navLink('Medya', '/admin/medya', '◫'); ?>
-                <?php $navLink('Kategoriler', '/admin/kategoriler', '◇'); ?>
-                <?php $navLink('Yorumlar', '/admin/yorumlar', '◌'); ?>
-            <?php endif; ?>
-            <?php if ($isAdmin): ?>
-                <?php $navLink('Mesajlar', '/admin/mesajlar', '✉'); ?>
-                <?php $navLink('İçerik botu', '/admin/bot', '✳', ['/admin/bot']); ?>
-            <?php endif; ?>
-
-            <?php if ($isEditor): ?>
-                <span class="nav-group-label">Kalite ve SEO</span>
-                <?php $navLink('SEO ve Sağlık', '/admin/seo', '↗', ['/admin/seo', '/admin/saglik', '/admin/baglantilar', '/admin/yonlendirmeler']); ?>
+                <section class="nav-group" data-group="quality">
+                    <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Kalite ve SEO</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
+                    <div class="nav-group-items">
+                        <?php $navLink('SEO ve Sağlık', '/admin/seo', '↗', ['/admin/seo', '/admin/saglik', '/admin/baglantilar', '/admin/yonlendirmeler']); ?>
+                    </div>
+                </section>
             <?php endif; ?>
 
             <?php if ($isAdmin): ?>
-                <span class="nav-group-label">Site ve sistem</span>
-                <?php $navLink('Görünüm', '/admin/temalar', '▦', ['/admin/temalar', '/admin/tema-ozellestir', '/admin/menuler']); ?>
-                <?php $navLink('Reklamlar', '/admin/reklamlar', '▱'); ?>
-                <?php $navLink('Kullanıcılar', '/admin/kullanicilar', '♙'); ?>
-                <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙', ['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler']); ?>
+                <section class="nav-group" data-group="system">
+                    <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Site ve sistem</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
+                    <div class="nav-group-items">
+                        <?php $navLink('Görünüm', '/admin/temalar', '▦', ['/admin/temalar', '/admin/tema-ozellestir', '/admin/menuler']); ?>
+                        <?php $navLink('Reklamlar', '/admin/reklamlar', '▱'); ?>
+                        <?php $navLink('Kullanıcılar', '/admin/kullanicilar', '♙'); ?>
+                        <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙', ['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler']); ?>
+                    </div>
+                </section>
             <?php endif; ?>
         </nav>
         <div class="admin-sidebar-footer">

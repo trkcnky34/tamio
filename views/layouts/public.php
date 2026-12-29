@@ -214,9 +214,9 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
     <div class="reading-list-body" id="reading-list-body"></div>
 </aside>
 
-<div id="cookie-banner" class="cookie-banner" hidden>Bu site yalnızca oturum ve güvenlik için gerekli zorunlu çerezler kullanır. Reklam veya analiz kodu onay verilmeden yüklenmez. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın. <button type="button" id="cookie-accept">Kabul et</button></div>
+<div id="cookie-banner" class="cookie-banner" hidden><span>Bu site yalnızca oturum ve güvenlik için gerekli zorunlu çerezler kullanır. Reklam veya analiz kodu onay verilmeden yüklenmez. Detaylar için <a href="<?= e(url('/kvkk')) ?>">KVKK sayfasına</a> bakın.</span> <button type="button" id="cookie-accept">Kabul et</button></div>
 <script nonce="<?= e($nonce) ?>">
-(function(){try{if(localStorage.getItem('cookie_consent'))return;var b=document.getElementById('cookie-banner');if(b)b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){localStorage.setItem('cookie_consent','1');document.cookie='cookie_consent=1; path=/; SameSite=Lax';if(b)b.hidden=true;});}catch(e){}})();
+(function(){try{var b=document.getElementById('cookie-banner');if(!b)return;var accepted=document.cookie.split(';').some(function(c){return c.trim()==='cookie_consent=1';});if(accepted){b.hidden=true;return;}b.hidden=false;var btn=document.getElementById('cookie-accept');if(btn)btn.addEventListener('click',function(){document.cookie='cookie_consent=1; path=/; max-age=31536000; SameSite=Lax';b.hidden=true;});}catch(e){}})();
 </script>
 <script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
 <?php App\Core\Plugin::doAction('footer'); ?>
