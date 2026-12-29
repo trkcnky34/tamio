@@ -103,11 +103,7 @@ final class AuthController
             $token = bin2hex(random_bytes(32));
             \App\Models\User::setResetToken((int) $user['id'], $token, gmdate('Y-m-d H:i:s', time() + 3600));
             $link = url('/admin/sifre-yeni?token=' . $token);
-            $from = trim(setting('contact_email', 'noreply@example.com'));
-            if (filter_var($from, FILTER_VALIDATE_EMAIL) === false) {
-                $from = 'noreply@example.com';
-            }
-            @mail($email, 'Şifre sıfırlama', "Şifrenizi sıfırlamak için: {$link}", 'From: ' . $from);
+            \App\Core\Mailer::send($email, 'Şifre sıfırlama', "Şifrenizi sıfırlamak için: {$link}");
         }
         flash('success', 'Eğer e-posta kayıtlıysa, sıfırlama bağlantısı gönderildi.');
         redirect('/admin/sifre-sifirla');

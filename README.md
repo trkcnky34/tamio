@@ -35,7 +35,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Reklam alanları: AdSense yayıncı kimliği, alan bazlı açma/kapatma, reklam birimi kimliği, en az yükseklik, özel reklam kodu, yer tutucu modu
 - İçerik botu: kaynak yönetimi (RSS/HTML), yazar profilleri, şablon veya AI ile içerik üretimi, otomatik yayın seçeneği, çalışma geçmişi
 - SEO ve sağlık: SEO denetimi ve analizi, içerik sağlığı, medya erişilebilirliği (alt metin), bağlantı denetimi, 301 yönlendirmeleri
-- Ayarlar: site adı, slogan, açıklama, ana sayfa SEO başlığı, sayfa başına yazı, alt bilgi, sosyal medya, paylaşım görseli, Search Console ve Bing doğrulama kodları
+- Ayarlar: site adı, slogan, açıklama, ana sayfa SEO başlığı, sayfa başına yazı, alt bilgi, sosyal medya, paylaşım görseli, Search Console ve Bing doğrulama kodları, SMTP e-posta ayarları (TLS/SSL, kullanıcı, maskeli şifre, test e-postası ve hata kaydı)
 - İçe/dışa aktarım (JSON), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
 - Hesabım: şifre değiştirme, 2FA yönetimi
 - Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
@@ -211,6 +211,10 @@ php tests/bot.php
 - `tests/bot.php`: güvenlik yardımcıları (iframe, HTML temizleme, SSRF, CSP), bot ve AI davranışı, sayfa önbelleği gibi birim testlerini çalıştırır.
 
 Testler gerçek veritabanına dokunmaz; test verisi ayrı veritabanında ve geçici klasörlerde tutulur.
+
+## E-posta (SMTP)
+
+Yönetim → Ayarlar → **E-posta (SMTP)** bölümünden sunucu, port (587/465), şifreleme (STARTTLS, SSL/TLS veya yalnız yerel test için şifresiz), kullanıcı ve şifre girilir. Sunucu alanı boşsa e-postalar PHP `mail()` ile gönderilir. Şifre panelde gösterilmez; değiştirmek için yeni şifre yazılır. **Test e-postası gönder** düğmesi kayıtlı ayarları dener. Hatalar `storage/mail-error.log` dosyasına ve Ayarlar sayfasındaki son hata listesine yazılır; şifre günlüğe yazılmaz.
 
 ## AdSense kurulumu
 

@@ -182,6 +182,60 @@ check(\App\Core\Settings::get('theme_brand') === '' && \App\Core\Settings::get('
 check(\App\Core\Theme::customizeOverrides('minimal')['colors']['brand'] === '#abcdef', 'Tema ayarı kaydedildiği temadan okunur');
 check(\App\Core\Theme::customizeOverrides('gece')['colors'] === [] && \App\Core\Theme::customizeOverrides('gece')['radius'] === '', 'Başka tema eski ayarlardan ve komşu tema kaydından etkilenmez');
 
+// SMTP e-posta: yerel sahte SMTP sunucusuyla AUTH LOGIN ve teslim; hata günlüğü.
+$mailDir = sys_get_temp_dir() . '/tamio-mail-test-' . getmypid();
+@mkdir($mailDir, 0777, true);
+$smtpPortFile = $mailDir . '/smtp.port';
+$smtpMessageFile = $mailDir . '/smtp.message';
+$smtpDescriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+$smtpProcess = proc_open(
+    PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/fake-smtp.php') . ' ' . escapeshellarg($smtpPortFile) . ' ' . escapeshellarg($smtpMessageFile),
+    $smtpDescriptors,
+    $smtpPipes
+);
+$smtpPort = 0;
+for ($i = 0; $i < 40; $i++) {
+    if (is_file($smtpPortFile) && (int) trim((string) file_get_contents($smtpPortFile)) > 0) {
+        $smtpPort = (int) trim((string) file_get_contents($smtpPortFile));
+        break;
+    }
+    usleep(50000);
+}
+check($smtpPort > 0, 'Yerel sahte SMTP sunucusu başlar');
+putenv('TAMIO_STORAGE_DIR=' . $mailDir);
+\App\Core\Settings::setMany([
+    'smtp_host' => '127.0.0.1',
+    'smtp_port' => (string) $smtpPort,
+    'smtp_encryption' => 'none',
+    'smtp_user' => 'kullanici',
+    'smtp_password' => 'SmtpTestSifre!42',
+    'smtp_from_email' => 'site@example.com',
+    'smtp_from_name' => 'Tamio Test',
+]);
+$smtpResult = \App\Core\Mailer::sendTest('alici@example.com');
+$smtpMessage = is_file($smtpMessageFile) ? (string) file_get_contents($smtpMessageFile) : '';
+check($smtpResult['ok'] === true && $smtpResult['error'] === '', 'SMTP ayarıyla test e-postası gönderilir');
+check(str_contains($smtpMessage, 'Subject: Tamio SMTP testi') && str_contains($smtpMessage, 'To: <alici@example.com>') && str_contains($smtpMessage, 'From: "Tamio Test" <site@example.com>'), 'SMTP iletisi alıcı, gönderen ve konu başlıklarını taşır');
+check(str_contains($smtpMessage, 'Bu, Tamio yönetim panelinden gönderilen bir test e-postasıdır.'), 'SMTP iletisi gövdesi teslim edilir');
+check(!str_contains($smtpMessage, 'SmtpTestSifre!42'), 'SMTP şifresi ileti içeriğine yazılmaz');
+\App\Core\Settings::set('smtp_port', '1');
+$smtpFail = \App\Core\Mailer::sendTest('alici@example.com');
+$smtpLog = is_file($mailDir . '/mail-error.log') ? (string) file_get_contents($mailDir . '/mail-error.log') : '';
+check($smtpFail['ok'] === false && $smtpFail['error'] !== '', 'SMTP bağlantı hatası kullanıcıya bildirilir');
+check(str_contains($smtpLog, 'stage=smtp') && !str_contains($smtpLog, 'SmtpTestSifre!42'), 'SMTP hatası günlüğe yazılır, şifre yazılmaz');
+check(\App\Core\Mailer::recentErrors() !== [], 'Son e-posta hataları panel için okunur');
+$injection = \App\Core\Mailer::sendTest("alici@example.com\r\nBcc: kotu@example.com");
+check($injection['ok'] === false, 'Başlık enjeksiyonu içeren alıcı reddedilir');
+\App\Core\Settings::set('smtp_host', '');
+check(\App\Core\Mailer::smtpConfigured() === false, 'SMTP sunucusu boşsa mail() yolu seçilir');
+if (is_resource($smtpProcess)) {
+    proc_terminate($smtpProcess);
+    proc_close($smtpProcess);
+}
+putenv('TAMIO_STORAGE_DIR');
+@array_map('unlink', glob($mailDir . '/*') ?: []);
+@rmdir($mailDir);
+
 // Kurulum sınıfı regresyonları (web sihirbazı ve seed.php aynı sınıfı kullanır).
 $installTmp = sys_get_temp_dir() . '/tamio-install-bot-' . getmypid();
 @mkdir($installTmp, 0775, true);

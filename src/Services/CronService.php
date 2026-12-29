@@ -30,7 +30,7 @@ final class CronService
         if ($pending > 0) {
             $adminEmail = setting('contact_email', '');
             if ($adminEmail !== '' && filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
-                @mail($adminEmail, 'Tamio: bekleyen yorumlar', "Bekleyen yorum sayısı: {$pending}\nYönetim: " . url('/admin/yorumlar'), 'From: ' . $adminEmail);
+                \App\Core\Mailer::send($adminEmail, 'Tamio: bekleyen yorumlar', "Bekleyen yorum sayısı: {$pending}\nYönetim: " . url('/admin/yorumlar'));
             }
         }
 

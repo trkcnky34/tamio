@@ -33,6 +33,7 @@ Content is managed through a web admin panel. The site runs on PHP with SQLite b
 - Theme system with folder-based templates, WordPress-style template hierarchy, functions.php, parts, child themes, 6 built-in themes, per-theme customizer (palette-based defaults, live preview), and ZIP import/export.
 - Content bot (RSS + AI/template writer), contact form with admin inbox, custom menus, redirects, webhooks, REST API tokens, backups, 2FA, and role-based access (`admin`, `editor`, `author`).
 - Plugin system with action/filter hooks.
+- SMTP email settings from the admin panel (TLS/SSL, masked password, test email, error log) with PHP mail() fallback.
 - Browser-based installer wizard (requirements check, install key, strong admin password, theme and optional demo content) plus shared CLI installer; settings stored in `storage/config.php`.
 - No heavy framework; PDO with prepared statements.
 

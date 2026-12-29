@@ -1391,6 +1391,83 @@ for ($i = 0; $i < 6; $i++) {
 }
 check($lastStatus === 302, 'Rate limit aşıldığında da yönlendirme döner');
 
+// ---- E-posta ayarları: SMTP, maskeli şifre, test e-postası ve hata kaydı ----
+$mailDir = $tmp . '/mail-test';
+mkdir($mailDir, 0777, true);
+$smtpPortFile = $mailDir . '/smtp.port';
+$smtpMessageFile = $mailDir . '/smtp.message';
+$smtpDescriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+$smtpProcess = proc_open(
+    PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/fake-smtp.php') . ' ' . escapeshellarg($smtpPortFile) . ' ' . escapeshellarg($smtpMessageFile),
+    $smtpDescriptors,
+    $smtpPipes
+);
+$smtpPort = 0;
+for ($i = 0; $i < 40; $i++) {
+    if (is_file($smtpPortFile) && (int) trim((string) file_get_contents($smtpPortFile)) > 0) {
+        $smtpPort = (int) trim((string) file_get_contents($smtpPortFile));
+        break;
+    }
+    usleep(50000);
+}
+check($smtpPort > 0, 'Panel testi için yerel sahte SMTP sunucusu başlar');
+[$status, $body] = http_request('GET', $base . '/admin/ayarlar', null, $sessionCookie);
+$settingsToken = csrf_token($body);
+check($status === 200 && str_contains($body, 'E-posta (SMTP)') && str_contains($body, 'type="password" name="smtp_password"') && str_contains($body, 'Test e-postası gönder'), 'Ayarlar sayfası SMTP alanlarını ve test düğmesini gösterir');
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/ayarlar', http_build_query([
+    'site_title' => 'Test Sitesi',
+    'contact_email' => 'test@example.com',
+    'posts_per_page' => '9',
+    'smtp_host' => '127.0.0.1',
+    'smtp_port' => (string) $smtpPort,
+    'smtp_encryption' => 'none',
+    'smtp_user' => 'panelkullanici',
+    'smtp_password' => 'PanelSmtpSifre!42',
+    'smtp_from_email' => 'site@example.com',
+    'smtp_from_name' => 'Tamio Panel',
+    '_token' => $settingsToken,
+]), $sessionCookie);
+check($status === 302 && str_contains((string) $loc, '/admin/ayarlar'), 'SMTP ayarları kaydedilir');
+[$status, $body] = http_request('GET', $base . '/admin/ayarlar', null, $sessionCookie);
+check($status === 200 && !str_contains($body, 'PanelSmtpSifre!42') && str_contains($body, 'kayıtlı, değiştirmek için yazın'), 'SMTP şifresi panelde gösterilmez, maskeli alan kullanılır');
+$mailTestToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_request('POST', $base . '/admin/ayarlar/test-mail', http_build_query([
+    'test_email' => 'alici@example.com',
+    '_token' => $mailTestToken,
+]), $sessionCookie);
+check($status === 302 && str_contains((string) $loc, '/admin/ayarlar#eposta'), 'Test e-postası düğmesi ayarlar sayfasına döner');
+$smtpMessage = is_file($smtpMessageFile) ? (string) file_get_contents($smtpMessageFile) : '';
+check(str_contains($smtpMessage, 'Subject: Tamio SMTP testi') && str_contains($smtpMessage, 'alici@example.com'), 'Panelden gönderilen test e-postası sahte SMTP sunucusuna ulaşır');
+[$status, $body] = http_request('GET', $base . '/admin/ayarlar', null, $sessionCookie);
+check(str_contains($body, 'Test e-postası gönderildi'), 'Başarılı test e-postası panelde bildirilir');
+$mailFailToken = csrf_token($body);
+http_request('POST', $base . '/admin/ayarlar', http_build_query([
+    'site_title' => 'Test Sitesi',
+    'contact_email' => 'test@example.com',
+    'posts_per_page' => '9',
+    'smtp_host' => '127.0.0.1',
+    'smtp_port' => '1',
+    'smtp_encryption' => 'none',
+    'smtp_user' => 'panelkullanici',
+    'smtp_from_email' => 'site@example.com',
+    'smtp_from_name' => 'Tamio Panel',
+    '_token' => $mailFailToken,
+]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/ayarlar', null, $sessionCookie);
+$mailFailToken = csrf_token($body);
+http_request('POST', $base . '/admin/ayarlar/test-mail', http_build_query([
+    'test_email' => 'alici@example.com',
+    '_token' => $mailFailToken,
+]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/ayarlar', null, $sessionCookie);
+$mailLog = is_file($tmp . '/mail-error.log') ? (string) file_get_contents($tmp . '/mail-error.log') : '';
+check(str_contains($body, 'Test e-postası gönderilemedi') && str_contains($body, 'Son e-posta hataları'), 'Başarısız test e-postası ve hata kaydı panelde görünür');
+check(str_contains($mailLog, 'stage=smtp') && !str_contains($mailLog, 'PanelSmtpSifre!42'), 'E-posta hatası günlüğe yazılır, şifre yazılmaz');
+if (is_resource($smtpProcess)) {
+    proc_terminate($smtpProcess);
+    proc_close($smtpProcess);
+}
+
 [$status, $body] = http_request('GET', $base . '/admin/yedekler', null, $sessionCookie);
 $retryInsert = null;
 $hookLookup = null;

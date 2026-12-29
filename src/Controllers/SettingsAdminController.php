@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Auth;
+use App\Core\Mailer;
 use App\Core\Security;
 use App\Core\Settings;
 
@@ -17,10 +19,33 @@ final class SettingsAdminController extends AdminController
 
     public function index(): void
     {
+        $user = Auth::user();
         $this->render('admin/settings/index', [
             'pageTitle' => 'Ayarlar',
             'settings' => Settings::all(),
+            'smtpErrors' => Mailer::recentErrors(5),
+            'testRecipient' => trim(setting('contact_email', '')) !== '' ? setting('contact_email', '') : (string) ($user['email'] ?? ''),
         ]);
+    }
+
+    public function sendTestMail(): void
+    {
+        verify_csrf();
+        $to = trim((string) ($_POST['test_email'] ?? ''));
+        if ($to === '') {
+            $to = trim(setting('contact_email', ''));
+        }
+        if ($to === '') {
+            $user = Auth::user();
+            $to = (string) ($user['email'] ?? '');
+        }
+        $result = Mailer::sendTest($to);
+        if ($result['ok']) {
+            flash('success', 'Test e-postası gönderildi: ' . $to);
+        } else {
+            flash('error', 'Test e-postası gönderilemedi: ' . $result['error']);
+        }
+        redirect('/admin/ayarlar#eposta');
     }
 
     public function update(): void
@@ -47,7 +72,19 @@ final class SettingsAdminController extends AdminController
             'seo_title_template' => trim((string) ($_POST['seo_title_template'] ?? '')),
             'seo_description_template' => trim((string) ($_POST['seo_description_template'] ?? '')),
             'indexnow_key' => trim((string) ($_POST['indexnow_key'] ?? '')),
+            'smtp_host' => trim((string) ($_POST['smtp_host'] ?? '')),
+            'smtp_port' => trim((string) ($_POST['smtp_port'] ?? '587')),
+            'smtp_encryption' => trim((string) ($_POST['smtp_encryption'] ?? 'tls')),
+            'smtp_user' => trim((string) ($_POST['smtp_user'] ?? '')),
+            'smtp_from_email' => trim((string) ($_POST['smtp_from_email'] ?? '')),
+            'smtp_from_name' => trim((string) ($_POST['smtp_from_name'] ?? '')),
         ];
+        $smtpPassword = (string) ($_POST['smtp_password'] ?? '');
+        if ($smtpPassword !== '') {
+            $values['smtp_password'] = $smtpPassword;
+        } elseif (!empty($_POST['smtp_password_clear'])) {
+            $values['smtp_password'] = '';
+        }
 
         $errors = [];
         if ($values['site_title'] === '' || mb_strlen($values['site_title'], 'UTF-8') > 100) {
@@ -94,6 +131,30 @@ final class SettingsAdminController extends AdminController
                 $errors[] = 'Site doğrulama kodları yalnızca harf, rakam, tire ve alt çizgi içerebilir.';
                 break;
             }
+        }
+        if ($values['smtp_host'] !== '' && strlen($values['smtp_host']) > 190) {
+            $errors[] = 'SMTP sunucusu en fazla 190 karakter olabilir.';
+        }
+        if ($values['smtp_host'] !== '' && preg_match('/^[A-Za-z0-9._:-]+$/', $values['smtp_host']) !== 1 && filter_var(trim($values['smtp_host'], '[]'), FILTER_VALIDATE_IP) === false) {
+            $errors[] = 'SMTP sunucusu geçerli bir alan adı veya IP adresi olmalı.';
+        }
+        if (preg_match('/^\d{1,5}$/', $values['smtp_port']) !== 1 || (int) $values['smtp_port'] < 1 || (int) $values['smtp_port'] > 65535) {
+            $errors[] = 'SMTP portu 1 ile 65535 arasında olmalı.';
+        }
+        if (!in_array($values['smtp_encryption'], ['tls', 'ssl', 'none'], true)) {
+            $errors[] = 'SMTP şifreleme türü geçersiz.';
+        }
+        if (mb_strlen($values['smtp_user'], 'UTF-8') > 190 || preg_match('/[\r\n\0]/', $values['smtp_user']) === 1) {
+            $errors[] = 'SMTP kullanıcı adı geçersiz.';
+        }
+        if ($smtpPassword !== '' && (strlen($smtpPassword) > 500 || preg_match('/[\r\n\0]/', $smtpPassword) === 1)) {
+            $errors[] = 'SMTP şifresi geçersiz.';
+        }
+        if ($values['smtp_from_email'] !== '' && filter_var($values['smtp_from_email'], FILTER_VALIDATE_EMAIL) === false) {
+            $errors[] = 'Gönderen e-posta adresi geçersiz.';
+        }
+        if (mb_strlen($values['smtp_from_name'], 'UTF-8') > 100 || preg_match('/[\r\n\0]/', $values['smtp_from_name']) === 1) {
+            $errors[] = 'Gönderen adı en fazla 100 karakter olabilir.';
         }
 
         if ($errors !== []) {

@@ -76,7 +76,7 @@ final class CommentController
         }
         $adminEmail = setting('contact_email', '');
         if ($adminEmail !== '' && filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
-            @mail($adminEmail, 'Yeni yorum: ' . $post['title'], "Yazar: {$name}\nE-posta: {$email}\n\n{$content}\n\nYönetim: " . url('/admin/yorumlar'), 'From: ' . $adminEmail);
+            \App\Core\Mailer::send($adminEmail, 'Yeni yorum: ' . $post['title'], "Yazar: {$name}\nE-posta: {$email}\n\n{$content}\n\nYönetim: " . url('/admin/yorumlar'), ['reply_to' => $email]);
         }
         flash('success', 'Yorumunuz alındı. Onaylandıktan sonra yayınlanacaktır.');
         redirect('/' . $slug . '#yorumlar');
