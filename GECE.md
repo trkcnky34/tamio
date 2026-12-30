@@ -4,6 +4,20 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 4 — WordPress (WXR) aktarımı
+
+- **Durum:** Tamamlandı.
+- **Commit:** `fca1be6`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. 1 yazı, 1 sayfa ve 1 görsel içeren WXR dosyasıyla önizleme (veritabanına yazmadan), 2 parçalı aktarım, kaldığı yerden devam düğmesi, tamamlanınca 2 içerik/2 yorum/görsel/301 yönlendirme, aynı dosyanın yeniden yüklenmesinde kopya oluşmaması (Atlanan: 3), XXE/DOCTYPE reddi, `file://` görsel adresinin indirilmemesi ve eski çok parçalı adreslerden 301 yönlendirme test edildi. İçerik ve WXR önizleme sayfaları 390/1280 px kontrol edildi; tablolar `.table-wrap` içinde yatay kaydırılıyor, sayfa taşması yok.
+- **Kararlar:**
+  - `App\Services\WxrImporter` eklendi: WXR işi `storage_dir/imports/<32-hex>/` altında `state.json` + `data.json` olarak tutulur; `CHUNK_SIZE = 2`; önce yazı/sayfa sonra ek (görsel) görevleri işlenir; DOM ile namespace toleranslı ayrıştırma, `DOCTYPE`/`ENTITY` reddi, `LIBXML_NONET` ve varlık ikamesi kapalı.
+  - Yazar WXR login/e-posta ile mevcut kullanıcıya eşlenir; yoksa rastgele şifreli `author` hesabı oluşturulur. Kategori yazı başına tek; etiketler en fazla 30; yorumlarda pingback/trackback atlanır, ebeveyn yanıtı 3 geçişte bağlanır, onay durumu ve tarih korunur.
+  - Tarihler GMT alanından UTC olarak kaydedilir (yerel saat kayması giderildi). Eski adres yolu (`old_path`) sonda `/` olmadan saklanır ve farklıysa 301 yönlendirme eklenir; `SiteController::notFound` çok parçalı eski adreslerde de yönlendirmeyi dener.
+  - Görseller `Media::importFromUrl` (`HttpClient::get` + `Security::isSafeExternalUrl`) ile indirilip yeniden kodlanır; aynı aktarım içinde aynı URL ikinci kez atlanan sayılmaz, önceki aktarımdaki medya `media_meta.source` ile atlanır.
+  - Yönetim ekranı: `/admin/icerik` sayfasında WXR yükleme paneli ve yarım kalan işler listesi; `/admin/icerik/wxr` önizleme/ilerleme, `/isle` parça işleme, `/iptal` iptal; tüm POST’lar CSRF korumalı.
+  - Test sunucusu için `public/router.php` `UPLOADS_DIR` public dışındaysa `/uploads/` isteklerini bu klasörden sunar; `tests/run.php` sunucusu 4 işçiyle çalışır.
+- **Denenmeyenler:** Gerçek WordPress dışa aktarma dosyaları (büyük dosya, çok yazarlı, çeşitli eklenti post_type’ları), harici sitelerden gerçek görsel indirme; yerel üretilmiş WXR ve yerel görsel sunucusu denendi.
+
 ## Paket 3 — Eklenti altyapısı
 
 - **Durum:** Tamamlandı.
