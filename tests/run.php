@@ -26,6 +26,7 @@ $env = array_merge(getenv() ?: [], [
     'ADMIN_EMAIL' => 'admin@example.com',
     'UPLOADS_DIR' => $uploads,
     'CRON_KEY' => 'gece-test-cron-anahtari-2026',
+    'PHP_CLI_SERVER_WORKERS' => '4',
 ]);
 
 $failures = 0;
@@ -519,6 +520,127 @@ check($status === 200 && str_contains($body, 'JSON İçe Aktarım Yazısı') && 
 
 [$status, $body] = http_request('GET', $base . '/admin/ara?q=' . rawurlencode('JSON İçe Aktarım Yazısı'), null, $sessionCookie);
 check($status === 200 && str_contains($body, 'JSON İçe Aktarım Yazısı'), 'Yönetici araması içe aktarılan yazıyı bulur');
+
+// ---- Paket 4: WordPress WXR içe aktarma (önizleme, parça, devam, kopya, 301, XXE, görsel) ----
+$wxrPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
+[$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+$wxrMediaToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/yukle/json', ['_token' => $wxrMediaToken], 'featured_image', 'wxr-source.png', $wxrPng, $sessionCookie);
+$wxrUpload = json_decode((string) $body, true);
+$wxrImagePath = is_array($wxrUpload) ? (string) ($wxrUpload['path'] ?? '') : '';
+check($status === 200 && str_starts_with($wxrImagePath, '/uploads/'), 'WXR testi için kaynak görsel yüklenir');
+$wxrImageUrl = $base . $wxrImagePath;
+$wxrEsc = htmlspecialchars($wxrImageUrl, ENT_QUOTES | ENT_XML1, 'UTF-8');
+$wxrXml = '<?xml version="1.0" encoding="UTF-8"?>'
+    . '<rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">'
+    . '<channel><title>Eski Site</title><link>https://eski.example</link>'
+    . '<wp:author><wp:author_login>jane</wp:author_login><wp:author_email>jane@example.com</wp:author_email><wp:author_display_name>Jane Doe</wp:author_display_name></wp:author>'
+    . '<item><title>WXR Yazı</title><link>https://eski.example/2023/05/wxr-yazi/</link><dc:creator>jane</dc:creator><guid isPermaLink="false">https://eski.example/?p=101</guid>'
+    . '<content:encoded><![CDATA[<p>Merhaba WXR</p><script>alert(1)</script><a href="javascript:alert(2)">tıkla</a><img src="' . $wxrEsc . '" alt="inline">]]></content:encoded>'
+    . '<excerpt:encoded><![CDATA[WXR özet]]></excerpt:encoded>'
+    . '<wp:post_id>101</wp:post_id><wp:post_date>2023-05-10 15:00:00</wp:post_date><wp:post_date_gmt>2023-05-10 12:00:00</wp:post_date_gmt><wp:post_name>wxr-yazi</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type>'
+    . '<category domain="category" nicename="kategori-bir"><![CDATA[Kategori Bir]]></category><category domain="post_tag" nicename="etiket-bir"><![CDATA[Etiket Bir]]></category>'
+    . '<wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value>500</wp:meta_value></wp:postmeta>'
+    . '<wp:comment><wp:comment_id>1</wp:comment_id><wp:comment_author>Ziyaretçi</wp:comment_author><wp:comment_author_email>ziyaretci@example.com</wp:comment_author_email><wp:comment_content><![CDATA[İlk WXR yorumu]]></wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_date_gmt>2023-05-11 08:00:00</wp:comment_date_gmt><wp:comment_parent>0</wp:comment_parent><wp:comment_type></wp:comment_type></wp:comment>'
+    . '<wp:comment><wp:comment_id>2</wp:comment_id><wp:comment_author>Yanıtlayan</wp:comment_author><wp:comment_content><![CDATA[İkinci WXR yorumu]]></wp:comment_content><wp:comment_approved>0</wp:comment_approved><wp:comment_date_gmt>2023-05-12 09:00:00</wp:comment_date_gmt><wp:comment_parent>1</wp:comment_parent><wp:comment_type></wp:comment_type></wp:comment>'
+    . '</item>'
+    . '<item><title>WXR Sayfa</title><link>https://eski.example/eski-sayfa/</link><dc:creator>jane</dc:creator><content:encoded><![CDATA[<p>WXR sayfa içeriği</p>]]></content:encoded><wp:post_id>102</wp:post_id><wp:post_date_gmt>2023-04-01 10:00:00</wp:post_date_gmt><wp:post_name>wxr-sayfa</wp:post_name><wp:status>publish</wp:status><wp:post_type>page</wp:post_type></item>'
+    . '<item><title>WXR Görsel</title><guid>https://eski.example/img.png</guid><wp:post_id>500</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status><wp:attachment_url>' . $wxrEsc . '</wp:attachment_url><wp:postmeta><wp:meta_key>_wp_attachment_image_alt</wp:meta_key><wp:meta_value>WXR görsel</wp:meta_value></wp:postmeta></item>'
+    . '</channel></rss>';
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$wxrToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $wxrToken], 'wxr_file', 'deneme.xml', $wxrXml, $sessionCookie);
+parse_str((string) parse_url((string) $loc, PHP_URL_QUERY), $wxrQuery);
+$wxrJob = (string) ($wxrQuery['job'] ?? '');
+check($status === 302 && str_contains((string) $loc, '/admin/icerik/wxr?job=') && $wxrJob !== '', 'WXR dosyası önizleme işi oluşturur');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
+check($status === 200 && str_contains($body, 'WordPress (WXR) aktarımı: Önizleme') && str_contains($body, 'WXR Yazı') && str_contains($body, 'WXR Sayfa'), 'WXR önizlemesi içerik listesini gösterir');
+$wxrProbe = new PDO('sqlite:' . $dbPath);
+check((int) $wxrProbe->query("SELECT COUNT(*) FROM posts WHERE slug IN ('wxr-yazi', 'wxr-sayfa')")->fetchColumn() === 0, 'WXR önizlemesi veritabanına yazmaz');
+$wxrProbe = null;
+$wxrStepToken = csrf_token($body);
+[$status, $loc, , $wxrLoc] = http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => $wxrStepToken, 'job' => $wxrJob]), $sessionCookie);
+check($status === 302 && str_contains((string) $wxrLoc, '/admin/icerik/wxr?job=' . $wxrJob), 'WXR ilk parça işleme yönlendirir');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
+check($status === 200 && str_contains($body, '2 / 3') && str_contains($body, 'Sonraki parçayı işle'), 'WXR parça parça işlenir ve kaldığı yerden devam düğmesi görünür');
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Yarım kalan WXR aktarımı') && str_contains($body, 'deneme.xml'), 'Yarım kalan WXR aktarımı içerik sayfasından sürdürülebilir');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
+$wxrStepToken = csrf_token($body);
+http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => $wxrStepToken, 'job' => $wxrJob]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
+check($status === 200 && str_contains($body, 'WordPress (WXR) aktarımı: Tamamlandı') && str_contains($body, 'Oluşturulan: 2'), 'WXR aktarımı ikinci parçada tamamlanır');
+$wxrProbe = new PDO('sqlite:' . $dbPath);
+$wxrPost = $wxrProbe->query("SELECT p.*, u.username AS author_username, c.name AS category_name FROM posts p LEFT JOIN users u ON u.id = p.author_id LEFT JOIN categories c ON c.id = p.category_id WHERE p.slug = 'wxr-yazi'")->fetch(PDO::FETCH_ASSOC);
+$wxrPage = $wxrProbe->query("SELECT * FROM posts WHERE slug = 'wxr-sayfa'")->fetch(PDO::FETCH_ASSOC);
+$wxrComments = $wxrProbe->query("SELECT * FROM comments WHERE post_id = " . (int) ($wxrPost['id'] ?? 0) . ' ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+$wxrRedirect1 = $wxrProbe->query("SELECT * FROM redirects WHERE old_path = '/2023/05/wxr-yazi'")->fetch(PDO::FETCH_ASSOC);
+$wxrRedirect2 = $wxrProbe->query("SELECT * FROM redirects WHERE old_path = '/eski-sayfa'")->fetch(PDO::FETCH_ASSOC);
+$wxrTag = $wxrProbe->query("SELECT t.name FROM tags t JOIN post_tags pt ON pt.tag_id = t.id WHERE pt.post_id = " . (int) ($wxrPost['id'] ?? 0))->fetchColumn();
+$wxrProbe = null;
+check(is_array($wxrPost) && $wxrPost['status'] === 'published' && $wxrPost['published_at'] === '2023-05-10 12:00:00' && $wxrPost['author_username'] === 'jane' && $wxrPost['category_name'] === 'Kategori Bir' && $wxrTag === 'Etiket Bir', 'WXR yazı, yazar, kategori, etiket ve tarih aktarılır');
+$wxrContent = (string) ($wxrPost['content'] ?? '');
+check(str_contains($wxrContent, 'Merhaba WXR') && !str_contains($wxrContent, '<script') && !str_contains($wxrContent, 'javascript:') && str_contains($wxrContent, '/uploads/'), 'WXR HTML temizlenir ve içerik görseli yüklenen medyaya bağlanır');
+$wxrFeatured = (string) ($wxrPost['featured_image'] ?? '');
+check(str_starts_with($wxrFeatured, '/uploads/') && is_file($uploads . substr($wxrFeatured, strlen('/uploads'))), 'WXR öne çıkan görseli HttpClient denetiminden geçip medyaya kaydedilir');
+check(is_array($wxrPage) && $wxrPage['status'] === 'published' && $wxrPage['published_at'] === '2023-04-01 10:00:00', 'WXR sayfası tarihiyle aktarılır');
+check(count($wxrComments) === 2 && $wxrComments[0]['status'] === 'approved' && $wxrComments[0]['created_at'] === '2023-05-11 08:00:00' && (int) $wxrComments[1]['parent_id'] === (int) $wxrComments[0]['id'] && $wxrComments[1]['status'] === 'pending', 'WXR yorumları onay durumu, tarih ve yanıt bağlantısıyla aktarılır');
+check(is_array($wxrRedirect1) && $wxrRedirect1['new_path'] === '/wxr-yazi' && (int) $wxrRedirect1['status_code'] === 301 && is_array($wxrRedirect2) && $wxrRedirect2['new_path'] === '/wxr-sayfa', 'WXR eski adreslerden 301 yönlendirme oluşturur');
+[$status, $body, , $wxrRedirectLocation] = http_request('GET', $base . '/2023/05/wxr-yazi');
+check($status === 301 && str_contains((string) $wxrRedirectLocation, '/wxr-yazi'), 'WXR eski yazı adresi 301 ile yeni adrese gider');
+[$status, $body, , $wxrRedirectLocation2] = http_request('GET', $base . '/eski-sayfa');
+check($status === 301 && str_contains((string) $wxrRedirectLocation2, '/wxr-sayfa'), 'WXR eski sayfa adresi 301 ile yeni adrese gider');
+
+// Aynı WXR dosyası yeniden yüklenince kopya oluşturmaz.
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$wxrToken2 = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $wxrToken2], 'wxr_file', 'deneme.xml', $wxrXml, $sessionCookie);
+parse_str((string) parse_url((string) $loc, PHP_URL_QUERY), $wxrQuery2);
+$wxrJob2 = (string) ($wxrQuery2['job'] ?? '');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob2, null, $sessionCookie);
+for ($wxrRun = 0; $wxrRun < 4 && (str_contains($body, 'İçe aktarmayı başlat') || str_contains($body, 'Sonraki parçayı işle')); $wxrRun++) {
+    $stepToken = csrf_token($body);
+    http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => $stepToken, 'job' => $wxrJob2]), $sessionCookie);
+    [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob2, null, $sessionCookie);
+}
+$wxrProbe = new PDO('sqlite:' . $dbPath);
+$wxrPostCount = (int) $wxrProbe->query("SELECT COUNT(*) FROM posts WHERE source_url = 'https://eski.example/2023/05/wxr-yazi/'")->fetchColumn();
+$wxrSlugCount = (int) $wxrProbe->query("SELECT COUNT(*) FROM posts WHERE slug LIKE 'wxr-yazi%'")->fetchColumn();
+$wxrCommentCount = (int) $wxrProbe->query('SELECT COUNT(*) FROM comments WHERE post_id = ' . (int) ($wxrPost['id'] ?? 0))->fetchColumn();
+$wxrProbe = null;
+check($wxrPostCount === 1 && $wxrSlugCount === 1 && $wxrCommentCount === 2 && str_contains($body, 'Atlanan: 3'), 'WXR aynı dosya yeniden yüklenince kopya yazı ve yorum oluşturmaz');
+
+// XXE reddedilir.
+$wxrProbe = new PDO('sqlite:' . $dbPath);
+$wxrCountBefore = (int) $wxrProbe->query('SELECT COUNT(*) FROM posts')->fetchColumn();
+$wxrProbe = null;
+$xxeXml = '<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>XXE</title><item><title>&xxe;</title><link>https://eski.example/xxe/</link><content:encoded><![CDATA[<p>x</p>]]></content:encoded><wp:post_type>post</wp:post_type><wp:status>publish</wp:status></item></channel></rss>';
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$xxeToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $xxeToken], 'wxr_file', 'xxe.xml', $xxeXml, $sessionCookie);
+check($status === 302 && str_contains((string) $loc, '/admin/icerik'), 'XXE içeren WXR dosyası reddedilir');
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$wxrProbe = new PDO('sqlite:' . $dbPath);
+$wxrCountAfter = (int) $wxrProbe->query('SELECT COUNT(*) FROM posts')->fetchColumn();
+$wxrProbe = null;
+check(str_contains($body, 'DOCTYPE') && str_contains($body, 'ENTITY') && $wxrCountAfter === $wxrCountBefore && !str_contains($body, 'root:'), 'XXE reddedilir, dosya içeriği sızmaz ve kayıt eklenmez');
+
+// Güvenli olmayan görsel adresi (file://) içe aktarılmaz, site çökmez.
+$ssrfXml = '<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>SSRF</title><link>https://eski.example</link><item><title>WXR Guvenli Gorsel</title><link>https://eski.example/guvenli-gorsel/</link><dc:creator>admin</dc:creator><content:encoded><![CDATA[<p>Görsel denemesi</p>]]></content:encoded><excerpt:encoded><![CDATA[Deneme]]></excerpt:encoded><wp:post_id>701</wp:post_id><wp:post_name>guvenli-gorsel</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type><wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value>700</wp:meta_value></wp:postmeta></item><item><title>Kotu Gorsel</title><wp:post_id>700</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status><wp:attachment_url>file:///etc/passwd</wp:attachment_url></item></channel></rss>';
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$ssrfToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $ssrfToken], 'wxr_file', 'ssrf.xml', $ssrfXml, $sessionCookie);
+parse_str((string) parse_url((string) $loc, PHP_URL_QUERY), $ssrfQuery);
+$ssrfJob = (string) ($ssrfQuery['job'] ?? '');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $ssrfJob, null, $sessionCookie);
+for ($ssrfRun = 0; $ssrfRun < 4 && (str_contains($body, 'İçe aktarmayı başlat') || str_contains($body, 'Sonraki parçayı işle')); $ssrfRun++) {
+    http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => csrf_token($body), 'job' => $ssrfJob]), $sessionCookie);
+    [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $ssrfJob, null, $sessionCookie);
+}
+$wxrProbe = new PDO('sqlite:' . $dbPath);
+$ssrfFeatured = (string) $wxrProbe->query("SELECT featured_image FROM posts WHERE slug = 'guvenli-gorsel'")->fetchColumn();
+$wxrProbe = null;
+check($ssrfJob !== '' && $ssrfFeatured === '', 'WXR güvenli olmayan görsel adresi (file://) indirilmez');
 
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);

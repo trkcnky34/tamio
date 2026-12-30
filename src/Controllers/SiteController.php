@@ -479,6 +479,22 @@ final class SiteController
 
     public function notFound(): void
     {
+        $rawPath = rawurldecode((string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH));
+        $base = base_path();
+        if ($base !== '' && str_starts_with($rawPath, $base)) {
+            $rawPath = substr($rawPath, strlen($base));
+        }
+        $candidate = '/' . trim($rawPath, '/');
+        $redirect = $candidate !== '/' ? \App\Models\Redirect::findByOldPath($candidate) : null;
+        if ($redirect !== null) {
+            $target = (string) $redirect['new_path'];
+            $isInternal = str_starts_with($target, '/') && !str_starts_with($target, '//') && !str_contains($target, '\\');
+            if ($isInternal || \App\Core\Security::isSafeUrl($target, ['https'])) {
+                http_response_code((int) $redirect['status_code']);
+                header('Location: ' . ($isInternal ? url($target) : $target));
+                return;
+            }
+        }
         http_response_code(404);
         view('site/404', [
             'seo' => Seo::notFound(),

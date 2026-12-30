@@ -36,6 +36,7 @@ Content is managed through a web admin panel. The site runs on PHP with SQLite b
 - SMTP email settings from the admin panel (TLS/SSL, masked password, test email, error log) with PHP mail() fallback.
 - Panel zip updater with GitHub release notification (no automatic install), pre-update database and code backups, maintenance mode, integrity checks and automatic rollback.
 - Plugin API with hooks for head, content before/after, content filter, post save/publish, comments, admin menu, plugin settings page and cron; faulty plugins are isolated, deactivated and reported in the admin panel (see `EKLENTI.md`).
+- WordPress WXR importer with preview, chunked processing, resume/cancel, duplicate skip on re-import, comment and author mapping, media import via HttpClient safety checks, 301 redirects for old paths, and DOCTYPE/ENTITY rejection.
 - Browser-based installer wizard (requirements check, install key, strong admin password, theme and optional demo content) plus shared CLI installer; settings stored in `storage/config.php`.
 - No heavy framework; PDO with prepared statements.
 

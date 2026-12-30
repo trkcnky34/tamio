@@ -152,6 +152,10 @@ $router->get('/admin/icerik', [App\Controllers\ContentAdminController::class, 'i
 $router->get('/admin/icerik/disari-aktar', [App\Controllers\ContentAdminController::class, 'export']);
 $router->post('/admin/icerik/ice-aktar', [App\Controllers\ContentAdminController::class, 'import']);
 $router->post('/admin/icerik/ice-aktar/onayla', [App\Controllers\ContentAdminController::class, 'confirmImport']);
+$router->post('/admin/icerik/wxr/onizleme', [App\Controllers\WxrAdminController::class, 'preview']);
+$router->get('/admin/icerik/wxr', [App\Controllers\WxrAdminController::class, 'status']);
+$router->post('/admin/icerik/wxr/isle', [App\Controllers\WxrAdminController::class, 'process']);
+$router->post('/admin/icerik/wxr/iptal', [App\Controllers\WxrAdminController::class, 'cancel']);
 $router->get('/admin/denetim', [App\Controllers\AuditAdminController::class, 'index']);
 $router->get('/admin/denetim/disa-aktar', [App\Controllers\AuditAdminController::class, 'export']);
 $router->get('/admin/baglantilar', [App\Controllers\LinkCheckAdminController::class, 'index']);

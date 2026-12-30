@@ -36,7 +36,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - İçerik botu: kaynak yönetimi (RSS/HTML), yazar profilleri, şablon veya AI ile içerik üretimi, otomatik yayın seçeneği, çalışma geçmişi
 - SEO ve sağlık: SEO denetimi ve analizi, içerik sağlığı, medya erişilebilirliği (alt metin), bağlantı denetimi, 301 yönlendirmeleri
 - Ayarlar: site adı, slogan, açıklama, ana sayfa SEO başlığı, sayfa başına yazı, alt bilgi, sosyal medya, paylaşım görseli, Search Console ve Bing doğrulama kodları, SMTP e-posta ayarları (TLS/SSL, kullanıcı, maskeli şifre, test e-postası ve hata kaydı)
-- İçe/dışa aktarım (JSON), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
+- İçe/dışa aktarım (JSON), WordPress (WXR) aktarımı (önizleme, parça parça işleme, kaldığı yerden devam, kopya/XXE/SSRF korumaları, eski adreslerden 301), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
 - Güncelleme: panelden zip ile güncelleme, GitHub sürüm bildirimi (kendiliğinden kurulum yok), güncelleme öncesi veritabanı + kod yedeği, bakım modu, bütünlük denetimi ve hatalı güncellemede otomatik geri dönüş
 - Eklenti altyapısı: head, içerik öncesi/sonrası, içerik filtresi, yazı kaydetme/yayınlama, yorum, panel menüsü, ayar sayfası ve zamanlanmış görev kancaları; hatalı eklenti otomatik devre dışı kalır ve panelde uyarı verir (bkz. `EKLENTI.md`)
 - Hesabım: şifre değiştirme, 2FA yönetimi
@@ -266,6 +266,10 @@ public/themes/atlas/
 ```
 
 Şablon hiyerarşisi her görünüm için sırayla denenir; bulunan ilk dosya kullanılır, hiçbiri yoksa çekirdek görünüm (`views/site/`) devreye girer. Alt tema (child theme) kendi dosyalarıyla üst temayı geçersiz kılar; eksik dosyalar üst temadan alınır. Eski tip tek dosya CSS temaları (`public/themes/<slug>.css`) çalışmaya devam eder.
+
+## WordPress (WXR) aktarımı
+
+Yönetim → **İçe Aktar / Dışa Aktar** sayfasından WordPress dışa aktarma dosyası (`.xml` / `.wxr`, en fazla 10 MB) yüklenir. Önce yazı, sayfa, kategori, etiket, yazar, yorum ve görsel sayıları ile örnek başlıklar gösterilir; veritabanına yazılmaz. Onaydan sonra iş parça parça işlenir, yarıda kalan aktarım aynı sayfadaki bağlantıdan kaldığı yerden sürdürülebilir veya iptal edilebilir. Aynı dosya yeniden yüklenince kaynak adresi eşleşen yazı/sayfa ve görseller atlanır. HTML temizlenir, uzak görseller HttpClient güvenlik denetiminden geçirilip medyaya kaydedilir, eski adreslerden yeni slug’a 301 yönlendirme eklenir. `DOCTYPE` ve `ENTITY` tanımları reddedilir.
 
 ## Eklentiler
 

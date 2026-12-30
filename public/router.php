@@ -51,4 +51,23 @@ if ($uri !== '/' && $file !== false && $publicRoot !== false && strpos($file, $p
     return false; // Statik dosyayı sunucu doğrudan sunsun.
 }
 
+// Geliştirme/test: UPLOADS_DIR public dışında bir klasöre ayarlanmışsa /uploads/ isteklerini oradan sun.
+$uploadsDir = getenv('UPLOADS_DIR');
+if ($uploadsDir !== false && $uploadsDir !== '' && $uri !== '/uploads' && str_starts_with($uri, '/uploads/')) {
+    $candidate = realpath($uploadsDir . substr($uri, strlen('/uploads')));
+    $realUploads = realpath($uploadsDir);
+    if ($candidate !== false && $realUploads !== false && str_starts_with($candidate, $realUploads . DIRECTORY_SEPARATOR) && is_file($candidate)) {
+        $ext = strtolower(pathinfo($candidate, PATHINFO_EXTENSION));
+        $types = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+        if (isset($types[$ext])) {
+            header('Content-Type: ' . $types[$ext]);
+            header('X-Content-Type-Options: nosniff');
+            readfile($candidate);
+            return true;
+        }
+    }
+    http_response_code(404);
+    exit('Not found');
+}
+
 require __DIR__ . '/index.php';

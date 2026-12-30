@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database;
+use App\Core\HttpClient;
 use App\Core\PageCache;
 use App\Core\Security;
 use App\Core\Settings;
@@ -125,6 +126,116 @@ final class Media
             }
         }
         return ['/uploads/' . $subDir . '/' . $name, null];
+    }
+
+    /**
+     * Uzak görseli HttpClient güvenlik kontrolünden geçirerek indirir, doğrular ve
+     * yerel medya klasörüne GD ile yeniden kodlayarak kaydeder.
+     *
+     * @return array{0: string|null, 1: string|null} [yol, hata]
+     */
+    public static function importFromUrl(string $url, string $alt = '', string $source = ''): array
+    {
+        $url = trim($url);
+        if ($url === '' || !Security::isSafeUrl($url, ['http', 'https']) || !Security::isSafeExternalUrl($url, ['http', 'https'])) {
+            return [null, 'Güvenli olmayan görsel adresi.'];
+        }
+        $data = HttpClient::get($url, 20, 0);
+        if (!is_string($data) || $data === '') {
+            return [null, 'Görsel indirilemedi.'];
+        }
+        if (strlen($data) > (int) config('upload_max_bytes', 5 * 1024 * 1024)) {
+            return [null, 'Görsel en fazla 5 MB olabilir.'];
+        }
+        $info = @getimagesizefromstring($data);
+        $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
+        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+        $detectedMime = '';
+        if (function_exists('finfo_open')) {
+            $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+            if ($finfo !== false) {
+                $detected = @finfo_buffer($finfo, $data);
+                if (is_string($detected)) {
+                    $detectedMime = $detected;
+                }
+            }
+        }
+        if ($detectedMime !== '' && ($mime === '' || !isset($allowed[$detectedMime]) || $detectedMime !== $mime)) {
+            return [null, 'Desteklenmeyen görsel türü. JPEG, PNG, WebP veya GIF kullanın.'];
+        }
+        if (!isset($allowed[$mime]) || !is_array($info)) {
+            return [null, 'Desteklenmeyen görsel türü. JPEG, PNG, WebP veya GIF kullanın.'];
+        }
+        if ((int) $info[0] * (int) $info[1] > 40_000_000) {
+            return [null, 'Görsel çözünürlüğü çok büyük.'];
+        }
+        $formatFunctions = ['image/jpeg' => 'imagejpeg', 'image/png' => 'imagepng', 'image/webp' => 'imagewebp', 'image/gif' => 'imagegif'];
+        $outputMime = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'image/webp' : $mime;
+        if ($outputMime === 'image/webp' && !function_exists('imagewebp')) {
+            $outputMime = $mime;
+        }
+        if (!function_exists('imagecreatefromstring') || !function_exists($formatFunctions[$outputMime])) {
+            return [null, 'Sunucuda bu görsel türü için GD desteği yok.'];
+        }
+        $image = @imagecreatefromstring($data);
+        if ($image === false) {
+            return [null, 'Görsel dosyası açılamadı.'];
+        }
+        $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
+        $subDir = date('Y/m');
+        $dir = rtrim((string) config('upload_dir'), '/\\') . '/' . $subDir;
+        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+            return [null, 'Yükleme klasörü oluşturulamadı.'];
+        }
+        $name = bin2hex(random_bytes(8)) . '.' . $outputExt;
+        $destination = $dir . '/' . $name;
+        $saved = match ($outputMime) {
+            'image/jpeg' => imagejpeg($image, $destination, 85),
+            'image/png' => imagepng($image, $destination, 6),
+            'image/webp' => imagewebp($image, $destination, 85),
+            'image/gif' => imagegif($image, $destination),
+            default => false,
+        };
+        if ($saved !== true) {
+            return [null, 'Görsel kaydedilemedi.'];
+        }
+        @chmod($destination, 0644);
+        $width = (int) imagesx($image);
+        $height = (int) imagesy($image);
+        foreach ([320, 640, 960] as $vw) {
+            if ($width <= $vw) {
+                continue;
+            }
+            $vh = (int) round($height * ($vw / $width));
+            $thumb = imagecreatetruecolor($vw, $vh);
+            if ($thumb === false) {
+                continue;
+            }
+            imagecopyresampled($thumb, $image, 0, 0, 0, 0, $vw, $vh, $width, $height);
+            $vname = pathinfo($name, PATHINFO_FILENAME) . '-' . $vw . 'w.' . $outputExt;
+            $vdest = $dir . '/' . $vname;
+            $vsaved = match ($outputMime) {
+                'image/jpeg' => imagejpeg($thumb, $vdest, 82),
+                'image/png' => imagepng($thumb, $vdest, 6),
+                'image/webp' => imagewebp($thumb, $vdest, 82),
+                'image/gif' => imagegif($thumb, $vdest),
+                default => false,
+            };
+            if ($vsaved === true) {
+                @chmod($vdest, 0644);
+            }
+        }
+        $path = '/uploads/' . $subDir . '/' . $name;
+        try {
+            if ($alt !== '') {
+                self::setAlt($path, mb_substr($alt, 0, 200, 'UTF-8'));
+            }
+            if ($source !== '') {
+                self::setSource($path, mb_substr($source, 0, 500, 'UTF-8'));
+            }
+        } catch (\Throwable $ignore) {
+        }
+        return [$path, null];
     }
 
     /**

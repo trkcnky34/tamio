@@ -210,6 +210,9 @@ final class ContentAdminController extends AdminController
 
     public function index(): void
     {
-        $this->render('admin/content/index', ['pageTitle' => 'İçeri Aktar / Dışa Aktar']);
+        $this->render('admin/content/index', [
+            'pageTitle' => 'İçeri Aktar / Dışa Aktar',
+            'wxrJobs' => \App\Services\WxrImporter::activeJobs(),
+        ]);
     }
 }
