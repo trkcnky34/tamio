@@ -4,6 +4,19 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 6 — Özel içerik
+
+- **Durum:** Tamamlandı.
+- **Commit:** `fe34d33`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. İçerik türü ekleme, yazar rolünün 403 alması, 6 alan türünün (metin, sayı, tarih, görsel, bağlantı, seçim) tanımlanması, kayıt formu, zorunlu/sayı/seçim doğrulaması, kayıt oluşturma ve alan değerlerinin saklanması, metin alanı XSS temizliği, `/tur/kitap` listesi, detay sayfası, site haritası, arama, alanlarla dışa aktarma, Bearer token ile API, kaydı olan türün silinememesi ve boşalan türün silinmesi test edildi. İçerik türleri, alanlar, kayıt formu, liste ve detay sayfaları 390/1280 px kontrol edildi; taşma yok.
+- **Kararlar:**
+  - `App\Models\ContentType` eklendi; türler `content_types`, alanlar `content_type_fields` ayarında JSON, değerler yeni `post_fields` tablosunda tutulur. En fazla 10 tür, 20 alan; tür slug’ı `post`/`page` olamaz.
+  - `posts.type` üzerindeki `CHECK (type IN ('post','page'))` kısıtı kaldırıldı (şema sürümü 3); mevcut veritabanları `Database::init` içinde tablo yeniden oluşturularak geriye dönük (idempotent) göç ettirilir. Kayıtlar normal `posts` satırıdır; yorum/arama/FTS/sitemap altyapısı yeniden kullanılır.
+  - Alan doğrulama: sayı `is_numeric`, tarih `Y-m-d`, görsel `isSafeUrl(allowLocal)`, bağlantı yalnızca http/https, seçim tanımlı seçeneklerden biri, metin `sanitizeHtml` + `strip_tags`; zorunlu alanlar boş bırakılamaz. Değerler `post_fields` tablosuna yorumlanmış sorgularla yazılır.
+  - Yönetim: `/admin/icerik-turleri` (türler), `/alanlar?tur=...`, `/kayitlar?tur=...`, `/kayit?tur=...`; yalnızca yönetici, tüm POST’lar CSRF korumalı. Kaydı olan tür silinmez.
+  - Ön yüz: `/tur/<tur>` liste sayfası (`site/content-type`), detay mevcut `/<slug>` rotasında `site/custom` görünümüyle; `SiteController::notFound` 301 yönlendirmeleri korunur. Arama özel tür sonuçlarını da birleştirir; sitemap detay ve liste adreslerini ekler; API `/api/icerik/<tur>` ve `/api/posts/<slug>` alan değerlerini döndürür; JSON dışa aktarımda her kayda `fields` eklenir.
+- **Denenmeyenler:** Görsel alanı için dosya yükleme akışı yoktur (yol/URL girilir); JSON içe aktarımda özel tür ve alan değerlerinin geri yüklenmesi bu pakette eklenmedi (yalnızca dışa aktarma istendi).
+
 ## Paket 5 — Bileşenler
 
 - **Durum:** Tamamlandı.
