@@ -61,17 +61,25 @@ final class Security
 
     /** İzin verilen içerik etiketleri ve öznitelikleri. */
     private const ALLOWED_TAGS = [
-        'p' => [], 'br' => [], 'hr' => [],
+        'p' => ['class'], 'div' => ['class'], 'br' => [], 'hr' => [],
         'h2' => [], 'h3' => [], 'h4' => [],
         'ul' => [], 'ol' => [], 'li' => [],
         'blockquote' => [], 'pre' => [], 'code' => [],
         'strong' => [], 'b' => [], 'em' => [], 'i' => [],
-        'a' => ['href', 'title'],
+        'a' => ['href', 'title', 'class'],
         'img' => ['src', 'alt', 'width', 'height', 'loading'],
         'iframe' => ['src', 'title', 'width', 'height', 'loading', 'allow', 'allowfullscreen', 'frameborder'],
-        'figure' => [], 'figcaption' => [],
+        'figure' => ['class'], 'figcaption' => [],
         'table' => [], 'thead' => [], 'tbody' => [], 'tr' => [],
         'th' => [], 'td' => [], 'sup' => [], 'sub' => [],
+    ];
+
+    /** Editör bloklarında izin verilen sınıf adları (etiket => sınıflar). */
+    private const ALLOWED_CLASSES = [
+        'div' => ['gallery', 'info-box', 'columns', 'column'],
+        'figure' => ['gallery-item'],
+        'p' => ['button-block'],
+        'a' => ['button'],
     ];
 
     /** İzin verilen video/sosyal medya gömme alan adları. */
@@ -272,6 +280,18 @@ final class Security
             return self::isSafeIframeAllow($value);
         }
         if ($tag === 'iframe' && in_array($name, ['title', 'allowfullscreen', 'frameborder', 'loading'], true)) {
+            return true;
+        }
+        if ($name === 'class') {
+            $allowed = self::ALLOWED_CLASSES[$tag] ?? [];
+            if ($allowed === []) {
+                return false;
+            }
+            foreach (preg_split('/\s+/', $value) ?: [] as $class) {
+                if (!in_array($class, $allowed, true)) {
+                    return false;
+                }
+            }
             return true;
         }
         if (in_array($name, ['alt', 'title'], true)) {

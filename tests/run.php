@@ -788,6 +788,22 @@ check($status === 200 && str_contains($body, 'Yayın takvimi') && str_contains($
 [$status, $body] = http_request('GET', $base . '/admin/posts/takvim', null, $authorCookie);
 check($status === 403, 'Yazar yayın takvimine erişemez (403)');
 
+// ---- Paket 8: Editör blokları (galeri, düğme, bilgi kutusu, sütun) ----
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'data-block="gallery"') && str_contains($body, 'data-block="button"') && str_contains($body, 'data-block="info"') && str_contains($body, 'data-block="columns"') && str_contains($body, 'id="block-dialog"'), 'Editör araç çubuğu blok düğmelerini gösterir');
+$blocksHtml = '<p>Giriş</p><div class="gallery"><figure class="gallery-item"><img src="/uploads/a.jpg" alt="A"></figure></div><div class="info-box"><strong>Not</strong><p>Bilgi</p></div><div class="columns"><div class="column"><p>Sol</p></div><div class="column"><p>Sağ</p></div></div><p class="button-block"><a class="button" href="/iletisim">İletişim</a></p><div class="evil-class" onclick="alert(1)">x</div>';
+$blockToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts', http_build_query(['_token' => $blockToken, 'title' => 'Blok Test Yazısı', 'slug' => 'blok-test-yazisi', 'content' => $blocksHtml, 'status' => 'published']), $sessionCookie);
+check($status === 302, 'Bloklu yazı kaydedilir');
+[$status, $body] = http_request('GET', $base . '/blok-test-yazisi');
+check($status === 200 && str_contains($body, 'class="gallery"') && str_contains($body, 'class="info-box"') && str_contains($body, 'class="columns"') && str_contains($body, 'class="column"') && str_contains($body, 'class="button-block"') && str_contains($body, 'class="button"') && !str_contains($body, 'evil-class') && !str_contains($body, 'onclick'), 'Editör blokları güvenli sınıflarla görüntülenir');
+$legacyHtml = '<p>Eski yazı içeriği aynen kalır.</p><figure><img src="/uploads/b.jpg" alt="B"><figcaption>Eski başlık</figcaption></figure>';
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$blockToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts', http_build_query(['_token' => $blockToken, 'title' => 'Eski İçerik Testi', 'slug' => 'eski-icerik-testi', 'content' => $legacyHtml, 'status' => 'published']), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/eski-icerik-testi');
+check($status === 200 && str_contains($body, '<p>Eski yazı içeriği aynen kalır.</p>') && str_contains($body, '<figure><img src="/uploads/b.jpg" alt="B" loading="lazy"><figcaption>Eski başlık</figcaption></figure>'), 'Eski yazı içeriği blok değişikliğinden etkilenmez');
+
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
 $catToken = csrf_token($body);

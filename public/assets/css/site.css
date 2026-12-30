@@ -199,6 +199,19 @@ h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; letter-spacing:
 .prose img { border-radius: 10px; }
 .prose table { width: 100%; border-collapse: collapse; font-size: .94rem; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+.prose .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.prose .gallery-item { margin: 0; }
+.prose .gallery-item img { width: 100%; height: auto; display: block; }
+.prose .gallery-item figcaption { margin-top: 6px; font-size: .84rem; color: var(--muted); }
+.prose .info-box { border-left: 4px solid var(--brand); background: var(--brand-soft); padding: 16px 18px; border-radius: 0 10px 10px 0; }
+.prose .info-box > :first-child { margin-top: 0; }
+.prose .info-box p { margin: 6px 0 0; }
+.prose .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.prose .column > :first-child { margin-top: 0; }
+.prose .button-block { margin: 1.2em 0; }
+.prose a.button { display: inline-block; padding: 10px 20px; border-radius: 999px; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none; }
+.prose a.button:hover { background: var(--brand-dark); }
+@media (max-width: 640px) { .prose .columns { grid-template-columns: 1fr; } }
 
 /* Related */
 .related { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); }

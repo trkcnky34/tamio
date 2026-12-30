@@ -89,6 +89,11 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <button type="button" tabindex="-1" data-insert="blockquote" title="Alıntı">Alıntı</button>
                     <button type="button" tabindex="-1" data-insert="code" title="Satır içi kod">Kod</button>
                     <button type="button" tabindex="-1" data-media-picker title="Medya kütüphanesinden görsel ekle">Görsel</button>
+                    <span class="tb-sep" aria-hidden="true"></span>
+                    <button type="button" tabindex="-1" data-block="gallery" title="Galeri bloğu ekle">Galeri</button>
+                    <button type="button" tabindex="-1" data-block="button" title="Düğme bloğu ekle">Düğme</button>
+                    <button type="button" tabindex="-1" data-block="info" title="Bilgi kutusu ekle">Bilgi kutusu</button>
+                    <button type="button" tabindex="-1" data-block="columns" title="İki sütunlu düzen ekle">Sütun</button>
                     <span class="toolbar-hint">Görseli içerik alanına sürükleyin veya dosya seçin</span>
                 </div>
                 <div id="content-edit" class="editor-edit-pane" role="tabpanel">
@@ -100,7 +105,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <span id="upload-progress-text" class="sr-only"></span>
                 </div>
                 <?= $errorHtml('content', 'content') ?>
-                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet. <span id="content-wordcount" class="char-count" aria-hidden="true"></span></p>
+                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table ve galeri, düğme, bilgi kutusu, sütun blokları. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet. <span id="content-wordcount" class="char-count" aria-hidden="true"></span></p>
                 <div id="editor-status" class="editor-status" role="status" aria-live="polite"></div>
                 <div id="autosave-banner" class="autosave-banner" role="status" aria-live="polite" tabindex="-1" hidden>
                     <span id="autosave-message"></span>
@@ -313,6 +318,19 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
         <div class="dialog-actions">
             <button type="button" id="link-cancel" class="btn btn-ghost">Vazgeç</button>
             <button type="submit" id="link-confirm" class="btn btn-primary">Ekle</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="block-dialog" class="dialog" aria-labelledby="block-dialog-title" aria-describedby="block-dialog-desc">
+    <form id="block-dialog-form" method="dialog">
+        <h2 id="block-dialog-title" class="dialog-title">Blok ekle</h2>
+        <p id="block-dialog-desc" class="hint"></p>
+        <div id="block-fields"></div>
+        <p id="block-error" class="field-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" id="block-cancel" class="btn btn-ghost">Vazgeç</button>
+            <button type="submit" id="block-confirm" class="btn btn-primary">Ekle</button>
         </div>
     </form>
 </dialog>

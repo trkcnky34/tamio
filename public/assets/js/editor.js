@@ -41,6 +41,14 @@
     const linkError = document.getElementById('link-error');
     const linkCancel = document.getElementById('link-cancel');
 
+    const blockDialog = document.getElementById('block-dialog');
+    const blockForm = document.getElementById('block-dialog-form');
+    const blockTitle = document.getElementById('block-dialog-title');
+    const blockDesc = document.getElementById('block-dialog-desc');
+    const blockFields = document.getElementById('block-fields');
+    const blockError = document.getElementById('block-error');
+    const blockCancel = document.getElementById('block-cancel');
+
     const featuredDrop = document.querySelector('[data-featured-drop]');
     const publishSummary = document.getElementById('publish-summary');
     const statusSelect = document.getElementById('status');
@@ -385,6 +393,131 @@
         });
     }
 
+    // ---- Editör blokları: galeri, düğme, bilgi kutusu, sütun ----
+    let blockContext = { start: 0, end: 0, type: '' };
+    let blockLastFocus = null;
+
+    function showBlockError(message) {
+        if (!blockError) return;
+        blockError.textContent = message;
+        blockError.hidden = false;
+    }
+
+    function insertBlockSnippet(snippet, selectSubject) {
+        if (!content) return;
+        const start = blockContext.start;
+        const end = blockContext.end;
+        const prefix = start > 0 && content.value.charAt(start - 1) !== '\n' ? '\n' : '';
+        const text = prefix + snippet + '\n';
+        content.focus();
+        content.setSelectionRange(start, end);
+        content.setRangeText(text, start, end, 'end');
+        if (selectSubject) {
+            const idx = text.indexOf(selectSubject);
+            if (idx >= 0) {
+                const from = start + prefix.length + idx;
+                content.setSelectionRange(from, from + selectSubject.length);
+            }
+        }
+        content.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function openBlockDialog(type) {
+        if (!content) return;
+        const start = content.selectionStart;
+        const end = content.selectionEnd;
+        blockContext = { start: start, end: end, type: type };
+
+        if (type === 'columns') {
+            const snippet = '<div class="columns">\n<div class="column"><p>Birinci sütun</p></div>\n<div class="column"><p>İkinci sütun</p></div>\n</div>';
+            insertBlockSnippet(snippet, 'Birinci sütun');
+            setStatus('Sütun bloğu eklendi.');
+            return;
+        }
+        if (!blockDialog || !blockFields) return;
+
+        blockLastFocus = document.activeElement;
+        if (blockError) blockError.hidden = true;
+        blockFields.textContent = '';
+        if (type === 'gallery') {
+            if (blockTitle) blockTitle.textContent = 'Galeri ekle';
+            if (blockDesc) blockDesc.textContent = 'Her satıra bir görsel adresi yazın (http(s) veya / ile başlayan). Görseller duyarlı bir galeri ızgarasında gösterilir.';
+            blockFields.innerHTML = '<label class="field-label" for="block-gallery-urls">Görsel adresleri</label><textarea id="block-gallery-urls" rows="4" placeholder="/uploads/gorsel-1.jpg\n/uploads/gorsel-2.jpg"></textarea>';
+        } else if (type === 'button') {
+            if (blockTitle) blockTitle.textContent = 'Düğme ekle';
+            if (blockDesc) blockDesc.textContent = 'Bağlantılı bir düğme bloğu ekler.';
+            blockFields.innerHTML = '<label class="field-label" for="block-button-label">Düğme metni</label><input id="block-button-label" type="text" maxlength="120" placeholder="İletişime geç"><label class="field-label" for="block-button-url">Adres</label><input id="block-button-url" type="text" maxlength="500" placeholder="https://ornek.com veya /iletisim">';
+        } else if (type === 'info') {
+            if (blockTitle) blockTitle.textContent = 'Bilgi kutusu ekle';
+            if (blockDesc) blockDesc.textContent = 'Öne çıkan bir not veya uyarı kutusu ekler.';
+            blockFields.innerHTML = '<label class="field-label" for="block-info-title">Başlık (isteğe bağlı)</label><input id="block-info-title" type="text" maxlength="160" placeholder="Bilmeniz gerekenler"><label class="field-label" for="block-info-text">Metin</label><textarea id="block-info-text" rows="3" placeholder="Kısa açıklama"></textarea>';
+        } else {
+            return;
+        }
+        if (typeof blockDialog.showModal === 'function') blockDialog.showModal();
+        else blockDialog.setAttribute('open', '');
+        const first = blockFields.querySelector('input, textarea');
+        if (first) first.focus();
+    }
+
+    function closeBlockDialog() {
+        if (!blockDialog) return;
+        if (typeof blockDialog.close === 'function') blockDialog.close();
+        else blockDialog.removeAttribute('open');
+    }
+
+    if (blockDialog) {
+        if (blockCancel) blockCancel.addEventListener('click', closeBlockDialog);
+        blockDialog.addEventListener('close', function () {
+            if (blockLastFocus && typeof blockLastFocus.focus === 'function') blockLastFocus.focus();
+        });
+    }
+
+    if (blockForm) {
+        blockForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const type = blockContext.type;
+            if (type === 'gallery') {
+                const field = document.getElementById('block-gallery-urls');
+                const urls = (field ? field.value : '').split(/\r?\n/).map(function (line) { return line.trim(); }).filter(function (line) {
+                    return line !== '' && /^(https?:\/\/|\/(?!\/))/.test(line);
+                });
+                if (urls.length === 0) {
+                    showBlockError('En az bir geçerli görsel adresi girin.');
+                    return;
+                }
+                const figures = urls.map(function (url, index) {
+                    return '<figure class="gallery-item"><img src="' + esc(url) + '" alt="Galeri görseli ' + (index + 1) + '"></figure>';
+                });
+                insertBlockSnippet('<div class="gallery">\n' + figures.join('\n') + '\n</div>');
+                setStatus('Galeri bloğu eklendi.');
+            } else if (type === 'button') {
+                const labelField = document.getElementById('block-button-label');
+                const urlField = document.getElementById('block-button-url');
+                const label = (labelField ? labelField.value : '').trim() || 'Düğme';
+                const url = (urlField ? urlField.value : '').trim();
+                if (!/^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/.test(url)) {
+                    showBlockError('Geçerli bir adres girin (http(s), mailto, tel veya site içi yol).');
+                    return;
+                }
+                insertBlockSnippet('<p class="button-block"><a class="button" href="' + esc(url) + '">' + esc(label) + '</a></p>');
+                setStatus('Düğme bloğu eklendi.');
+            } else if (type === 'info') {
+                const titleField = document.getElementById('block-info-title');
+                const textField = document.getElementById('block-info-text');
+                const title = (titleField ? titleField.value : '').trim();
+                const text = (textField ? textField.value : '').trim();
+                if (title === '' && text === '') {
+                    showBlockError('Bir başlık veya metin girin.');
+                    return;
+                }
+                insertBlockSnippet('<div class="info-box">' + (title !== '' ? '<strong>' + esc(title) + '</strong>' : '') + (text !== '' ? '<p>' + esc(text) + '</p>' : '') + '</div>');
+                setStatus('Bilgi kutusu eklendi.');
+            }
+            closeBlockDialog();
+        });
+    }
+
     if (content && toolbar) {
         const buttons = Array.prototype.slice.call(toolbar.querySelectorAll('button'));
 
@@ -394,6 +527,7 @@
             e.preventDefault();
             if (btn.dataset.wrap) applyFormat({ wrap: btn.dataset.wrap });
             else if (btn.dataset.insert) applyFormat({ insert: btn.dataset.insert });
+            else if (btn.dataset.block) openBlockDialog(btn.dataset.block);
             else if (btn.hasAttribute('data-media-picker')) openMediaDialog();
         });
 
