@@ -24,7 +24,7 @@ use DOMXPath;
 final class WxrImporter
 {
     public const CHUNK_SIZE = 2;
-    private const MAX_BYTES = 10 * 1024 * 1024;
+    public const MAX_BYTES = 10 * 1024 * 1024;
     private const MAX_ERRORS = 50;
 
     public static function baseDir(): string
@@ -194,46 +194,57 @@ final class WxrImporter
         if (($state['stage'] ?? '') === 'done') {
             return ['ok' => true, 'state' => $state];
         }
-        $dataFile = $dir . '/data.json';
-        if (!is_file($dataFile)) {
-            return ['ok' => false, 'error' => 'Aktarım verisi bulunamadı.'];
+        $lockHandle = @fopen($dir . '/.lock', 'c');
+        if ($lockHandle === false) {
+            return ['ok' => false, 'error' => 'Aktarım kilidi açılamadı.'];
         }
-        $decoded = json_decode((string) file_get_contents($dataFile), true);
-        $tasks = is_array($decoded) ? ($decoded['tasks'] ?? null) : null;
-        if (!is_array($tasks)) {
-            return ['ok' => false, 'error' => 'Aktarım verisi bozuk.'];
+        if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
+            fclose($lockHandle);
+            return ['ok' => false, 'error' => 'Aktarım şu anda başka bir istekte işleniyor.'];
         }
-        $total = count($tasks);
-        $state['total'] = $total;
-        $state['stage'] = 'processing';
-        $start = max(0, min($total, (int) ($state['processed'] ?? 0)));
-        $end = min($total, $start + max(1, $limit));
-        for ($i = $start; $i < $end; $i++) {
-            $task = is_array($tasks[$i] ?? null) ? $tasks[$i] : [];
-            try {
-                self::processTask($task, $state);
-            } catch (\Throwable $error) {
-                $state['errors'][] = [
-                    'index' => $i + 1,
-                    'title' => mb_substr((string) ($task['title'] ?? $task['url'] ?? 'Kayıt'), 0, 120, 'UTF-8'),
-                    'message' => mb_substr($error->getMessage(), 0, 300, 'UTF-8'),
-                ];
-                if (count($state['errors']) > self::MAX_ERRORS) {
-                    $state['errors'] = array_slice($state['errors'], -self::MAX_ERRORS);
-                }
-                error_log('WXR import task failed: ' . $error->getMessage());
+        try {
+            $dataFile = $dir . '/data.json';
+            if (!is_file($dataFile)) {
+                return ['ok' => false, 'error' => 'Aktarım verisi bulunamadı.'];
             }
-            $state['processed'] = $i + 1;
-            self::saveState($state);
+            $decoded = json_decode((string) file_get_contents($dataFile), true);
+            $tasks = is_array($decoded) ? ($decoded['tasks'] ?? null) : null;
+            if (!is_array($tasks)) {
+                return ['ok' => false, 'error' => 'Aktarım verisi bozuk.'];
+            }
+            $total = count($tasks);
+            $state['total'] = $total;
+            $state['stage'] = 'processing';
+            $start = max(0, min($total, (int) ($state['processed'] ?? 0)));
+            $end = min($total, $start + max(1, $limit));
+            for ($i = $start; $i < $end; $i++) {
+                $task = is_array($tasks[$i] ?? null) ? $tasks[$i] : [];
+                try {
+                    self::processTask($task, $state);
+                } catch (\Throwable $error) {
+                    $state['errors'][] = [
+                        'index' => $i + 1,
+                        'title' => mb_substr((string) ($task['title'] ?? $task['url'] ?? 'Kayıt'), 0, 120, 'UTF-8'),
+                        'message' => mb_substr($error->getMessage(), 0, 300, 'UTF-8'),
+                    ];
+                    if (count($state['errors']) > self::MAX_ERRORS) {
+                        $state['errors'] = array_slice($state['errors'], -self::MAX_ERRORS);
+                    }
+                    error_log('WXR import task failed: ' . $error->getMessage());
+                }
+                $state['processed'] = $i + 1;
+                self::saveState($state);
+            }
+            if ((int) $state['processed'] >= $total) {
+                $state['stage'] = 'done';
+                self::saveState($state);
+                @unlink($dataFile);
+            }
+            return ['ok' => true, 'state' => $state];
+        } finally {
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
         }
-        if ((int) $state['processed'] >= $total) {
-            $state['stage'] = 'done';
-            self::saveState($state);
-            @unlink($dataFile);
-        } else {
-            self::saveState($state);
-        }
-        return ['ok' => true, 'state' => $state];
     }
 
     /**
@@ -372,7 +383,7 @@ final class WxrImporter
             }
 
             $oldPath = (string) ($task['old_path'] ?? '');
-            if ($oldPath !== '' && $oldPath !== $newPath && str_starts_with($oldPath, '/') && !str_starts_with($oldPath, '//') && !str_contains($oldPath, '\\')) {
+            if ($oldPath !== '' && $oldPath !== '/' && $oldPath !== $newPath && str_starts_with($oldPath, '/') && !str_starts_with($oldPath, '//') && !str_contains($oldPath, '\\')) {
                 Redirect::create($oldPath, $newPath, 301);
                 $state['redirects']++;
             }
@@ -401,9 +412,43 @@ final class WxrImporter
             'INSERT INTO comments (post_id, parent_id, author_name, author_email, author_url, content, ip, status, created_at)
              VALUES (:post_id, :parent_id, :name, :email, :url, :content, :ip, :status, :created_at)'
         );
-        $map = [];
+        $insertOne = static function (array $comment, ?int $parentId) use ($insert, $pdo, $postId): ?array {
+            $content = trim(strip_tags((string) ($comment['content'] ?? '')));
+            if ($content === '') {
+                return null;
+            }
+            $statusRaw = trim((string) ($comment['approved'] ?? '0'));
+            $status = match (true) {
+                $statusRaw === '1' => 'approved',
+                strtolower($statusRaw) === 'spam' => 'spam',
+                strtolower($statusRaw) === 'trash' => 'trash',
+                default => 'pending',
+            };
+            $email = trim((string) ($comment['email'] ?? ''));
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $email = '';
+            }
+            $url = trim((string) ($comment['url'] ?? ''));
+            if ($url !== '' && !Security::isSafeUrl($url, ['http', 'https'])) {
+                $url = '';
+            }
+            $date = self::parseDate((string) ($comment['date_gmt'] ?? ''), (string) ($comment['date'] ?? '')) ?? date('Y-m-d H:i:s');
+            $oldId = trim((string) ($comment['id'] ?? ''));
+            $insert->execute([
+                ':post_id' => $postId,
+                ':parent_id' => $parentId,
+                ':name' => mb_substr(trim(strip_tags((string) ($comment['author'] ?? ''))) ?: 'Anonim', 0, 80, 'UTF-8'),
+                ':email' => mb_substr($email, 0, 150, 'UTF-8'),
+                ':url' => mb_substr($url, 0, 200, 'UTF-8'),
+                ':content' => mb_substr($content, 0, 2000, 'UTF-8'),
+                ':ip' => mb_substr(trim((string) ($comment['ip'] ?? '')), 0, 45, 'UTF-8'),
+                ':status' => $status,
+                ':created_at' => $date,
+            ]);
+            return [$oldId, (int) $pdo->lastInsertId()];
+        };
         $pending = [];
-        $count = 0;
+        $seenIds = [];
         foreach ($comments as $comment) {
             if (!is_array($comment)) {
                 continue;
@@ -413,60 +458,51 @@ final class WxrImporter
                 continue;
             }
             $oldId = trim((string) ($comment['id'] ?? ''));
-            if ($oldId !== '' && isset($map[$oldId])) {
-                continue; // Aynı WXR içindeki yinelenen yorum kimliği.
+            if ($oldId !== '') {
+                if (isset($seenIds[$oldId])) {
+                    continue; // Aynı WXR içindeki yinelenen yorum kimliği.
+                }
+                $seenIds[$oldId] = true;
             }
             $pending[] = $comment;
         }
         // Ebeveyni olan yorumları, ebeveyni işlendikten sonra ekle.
-        for ($pass = 0; $pass < 3 && $pending !== []; $pass++) {
+        $map = [];
+        $count = 0;
+        while ($pending !== []) {
             $remaining = [];
+            $progress = false;
             foreach ($pending as $comment) {
                 $oldParent = trim((string) ($comment['parent'] ?? ''));
-                if ($oldParent !== '' && $oldParent !== '0' && !isset($map[$oldParent]) && $pass < 2) {
+                if ($oldParent !== '' && $oldParent !== '0' && !isset($map[$oldParent])) {
                     $remaining[] = $comment;
                     continue;
                 }
-                $content = trim(strip_tags((string) ($comment['content'] ?? '')));
-                if ($content === '') {
+                $progress = true;
+                $parentId = ($oldParent !== '' && isset($map[$oldParent])) ? $map[$oldParent] : null;
+                $imported = $insertOne($comment, $parentId);
+                if ($imported === null) {
                     continue;
                 }
-                $statusRaw = trim((string) ($comment['approved'] ?? '0'));
-                $status = match (true) {
-                    $statusRaw === '1' => 'approved',
-                    strtolower($statusRaw) === 'spam' => 'spam',
-                    strtolower($statusRaw) === 'trash' => 'trash',
-                    default => 'pending',
-                };
-                $email = trim((string) ($comment['email'] ?? ''));
-                if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-                    $email = '';
-                }
-                $url = trim((string) ($comment['url'] ?? ''));
-                if ($url !== '' && !Security::isSafeUrl($url, ['http', 'https'])) {
-                    $url = '';
-                }
-                $date = self::parseDate((string) ($comment['date_gmt'] ?? ''), (string) ($comment['date'] ?? '')) ?? date('Y-m-d H:i:s');
-                $oldId = trim((string) ($comment['id'] ?? ''));
-                $parentId = ($oldParent !== '' && isset($map[$oldParent])) ? $map[$oldParent] : null;
-                $insert->execute([
-                    ':post_id' => $postId,
-                    ':parent_id' => $parentId,
-                    ':name' => mb_substr(trim(strip_tags((string) ($comment['author'] ?? ''))) ?: 'Anonim', 0, 80, 'UTF-8'),
-                    ':email' => mb_substr($email, 0, 150, 'UTF-8'),
-                    ':url' => mb_substr($url, 0, 200, 'UTF-8'),
-                    ':content' => mb_substr($content, 0, 2000, 'UTF-8'),
-                    ':ip' => mb_substr(trim((string) ($comment['ip'] ?? '')), 0, 45, 'UTF-8'),
-                    ':status' => $status,
-                    ':created_at' => $date,
-                ]);
-                $newId = (int) $pdo->lastInsertId();
+                [$oldId, $newId] = $imported;
                 if ($oldId !== '') {
                     $map[$oldId] = $newId;
                 }
                 $count++;
             }
-            if ($remaining === $pending) {
+            if (!$progress) {
+                // Ebeveyni bulunmayan ya da döngüsel yanıtları kök yorum olarak ekle.
+                foreach ($remaining as $comment) {
+                    $imported = $insertOne($comment, null);
+                    if ($imported === null) {
+                        continue;
+                    }
+                    [$oldId, $newId] = $imported;
+                    if ($oldId !== '') {
+                        $map[$oldId] = $newId;
+                    }
+                    $count++;
+                }
                 break;
             }
             $pending = $remaining;

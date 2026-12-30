@@ -27,7 +27,7 @@ final class WxrAdminController extends AdminController
             flash('error', 'WXR dosyası yüklenemedi (kod ' . (int) $file['error'] . ').');
             redirect('/admin/icerik');
         }
-        if ((int) $file['size'] <= 0 || (int) $file['size'] > 10 * 1024 * 1024) {
+        if ((int) $file['size'] <= 0 || (int) $file['size'] > WxrImporter::MAX_BYTES) {
             flash('error', 'WXR dosyası boş veya 10 MB sınırından büyük.');
             redirect('/admin/icerik');
         }

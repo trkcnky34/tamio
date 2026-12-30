@@ -35,9 +35,9 @@ $matchesAny = static function (array $prefixes) use ($current): bool {
     return false;
 };
 
-$navLink = static function (string $label, string $path, string $icon, array $matchPrefixes = []) use ($matchesAny): void {
+$navLink = static function (string $label, string $path, string $icon, array $matchPrefixes = [], array $excludePrefixes = []) use ($matchesAny): void {
     $prefixes = $matchPrefixes !== [] ? $matchPrefixes : [$path];
-    $active = $matchesAny($prefixes);
+    $active = $matchesAny($prefixes) && ($excludePrefixes === [] || !$matchesAny($excludePrefixes));
     printf(
         '<a class="nav-item%s" href="%s" title="%s"%s><span class="nav-icon" aria-hidden="true">%s</span><span>%s</span></a>',
         $active ? ' active' : '',
@@ -118,7 +118,7 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
             <section class="nav-group" data-group="publish">
                 <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Yayın</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
                 <div class="nav-group-items">
-                    <?php $navLink('Yazılar', '/admin/posts', '▤', ['/admin/posts']); ?>
+                    <?php $navLink('Yazılar', '/admin/posts', '▤', ['/admin/posts'], ['/admin/posts/takvim']); ?>
                     <?php if ($isEditor): ?>
                         <?php $navLink('Yayın takvimi', '/admin/posts/takvim', '▦'); ?>
                     <?php endif; ?>

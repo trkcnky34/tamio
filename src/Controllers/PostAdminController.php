@@ -441,13 +441,13 @@ final class PostAdminController extends AdminController
         if ($id === null) {
             $input['author_id'] = Auth::user() !== null ? (int) Auth::user()['id'] : null;
             $newId = Post::create($input);
-                if ($type === 'post') {
+            if ($type === 'post') {
                 Tag::syncPost($newId, $tagIds);
             }
             AuditLog::record('post.create', $type, $newId, $input['title']);
             \App\Services\PublicationService::processPost($newId);
-        \App\Models\Webhook::dispatch('post.created', ['id' => $newId, 'title' => $input['title'], 'slug' => $input['slug']]);
-        flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' oluşturuldu.');
+            \App\Models\Webhook::dispatch('post.created', ['id' => $newId, 'title' => $input['title'], 'slug' => $input['slug']]);
+            flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' oluşturuldu.');
             redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $newId . '/edit?saved=' . time());
         }
 

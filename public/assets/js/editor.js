@@ -25,6 +25,7 @@
     const writeUrl = form.dataset.writeUrl || '';
     const uploadUrl = form.dataset.uploadUrl || '';
     const editorKey = form.dataset.editorKey || 'new';
+    const isEditor = form.dataset.isEditor === '1';
     const savedAt = Number(form.dataset.savedAt || 0) * 1000;
     const stableKey = 'tamio_autosave_' + editorKey;
     const submittedKey = 'tamio_autosave_submitted';
@@ -86,6 +87,18 @@
                 if (parsed && typeof parsed === 'object') cfg = parsed;
             } catch (err) { cfg = null; }
         }
+        let classCfg = null;
+        if (form && form.dataset.allowedClasses) {
+            try {
+                const parsed = JSON.parse(form.dataset.allowedClasses);
+                if (parsed && typeof parsed === 'object') classCfg = parsed;
+            } catch (err) { classCfg = null; }
+        }
+        const allowedClassesFor = function (tag) {
+            if (!classCfg) return [];
+            const classes = classCfg[tag.toLowerCase()];
+            return Array.isArray(classes) ? classes : [];
+        };
         const allowedTag = function (tag) {
             if (cfg) return Object.prototype.hasOwnProperty.call(cfg, tag.toLowerCase());
             return /^(p|h2|h3|h4|ul|ol|li|blockquote|pre|code|strong|em|a|img|figure|figcaption|table|thead|tbody|tr|th|td|br|hr)$/i.test(tag);
@@ -110,6 +123,14 @@
             }
             if (attr === 'width' || attr === 'height') return v === '' || /^\d+$/.test(v);
             if (attr === 'loading') return v === 'lazy' || v === 'eager';
+            if (attr === 'class') {
+                const allowed = allowedClassesFor(tag);
+                if (allowed.length === 0) return false;
+                const classes = v.split(/\s+/).filter(Boolean);
+                return classes.length > 0 && classes.every(function (name) {
+                    return allowed.indexOf(name) !== -1;
+                });
+            }
             if (attr === 'alt' || attr === 'title') return true;
             return false;
         };
@@ -946,7 +967,12 @@
         const scheduled = scheduleInput ? scheduleInput.value : '';
         const publishBar = publishSummary.closest('.publish-bar');
         let state = 'draft';
-        if (status === 'published') {
+        if (status === 'pending' || (status === 'published' && !isEditor)) {
+            state = 'pending';
+            publishSummary.textContent = status === 'pending'
+                ? 'Editör onayı bekliyor; yayına alınması için editörün onaylaması gerekir.'
+                : 'Editör onayına gönderilecek; onaylandığında yayına girer.';
+        } else if (status === 'published') {
             if (scheduled) {
                 const t = new Date(scheduled);
                 if (isNaN(t.getTime())) {

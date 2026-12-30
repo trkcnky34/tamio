@@ -18,6 +18,13 @@
   9. Ön yüz aramasında Türkçe karakterli sorguları ve büyük yazı sayısında hızı kontrol edin.
   10. Değişiklikleri gözden geçirip uygun olduğunda `git push` ile uzak dala gönderin.
 
+## Paket 4–9 inceleme düzeltmeleri
+
+- **Durum:** Tamamlandı; çalışma ağacında, commit edilmedi.
+- **Test:** `php -l` tüm PHP dosyaları, `node --check public/assets/js/editor.js`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti; `dist/tamio-1.1.0.zip` yeniden üretildi. Medya eklemenin editör notunu koruduğu, özel içerik doğrulama hatasının form değerlerini koruduğu ve slug değişiminin 301 yönlendirdiği, WXR eşzamanlı parça kilidi ve ters sıralı 4 yorumluk zincirin bağlandığı, form veri öznitelikleri ve takvim menüsünün tek etkin göründüğü regresyon testleriyle doğrulandı.
+- **Kararlar:** `Post::select()` ile FTS JOIN kırılgan metin değişiminden kurtarıldı; `editor_note` verilmezse korunuyor. `WxrImporter` parça işleme dosya kilidi eklendi, yorum zinciri ilerleme olmayana kadar bağlanıyor ve kök `old_path` yönlendirmesi atlanıyor. Görsel önizleme izinli blok sınıflarını `data-allowed-classes` üzerinden koruyor; yayın özeti bekleyen durumu ve yazar akışını gösteriyor. Ölü `ContentType::validateAndSave`, tekrarlanan görsel kaydetme kodu ve gereksiz WXR `saveState` çağrısı kaldırıldı.
+- **Denenmeyenler:** Editör JavaScript önizlemesi, yayın özeti ve yeni `pending` rengi gerçek tarayıcıda görülmedi; yalnızca sözdizimi ve HTTP testleriyle doğrulandı.
+
 ## Paket 9 — Son kontrol
 
 - **Durum:** Tamamlandı.

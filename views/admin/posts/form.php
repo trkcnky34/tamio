@@ -42,7 +42,9 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
       data-media-list-url="<?= e(url('/admin/medya/liste/json')) ?>"
       data-editor-key="<?= e($type) ?>-<?= $editing ? (int) $post['id'] : 'new' ?>"
       data-saved-at="<?= (int) ($savedAt ?? 0) ?>"
-      data-allowed-tags="<?= e(json_encode(\App\Core\Security::allowedTags(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
+      data-is-editor="<?= $isEditor ? '1' : '0' ?>"
+      data-allowed-tags="<?= e(json_encode(\App\Core\Security::allowedTags(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>"
+      data-allowed-classes="<?= e(json_encode(\App\Core\Security::allowedClasses(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
     <?= csrf_field() ?>
 
     <?php if ($otherEditors !== []): ?>

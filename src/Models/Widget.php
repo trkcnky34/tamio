@@ -23,7 +23,7 @@ final class Widget
         'social' => 'Sosyal bağlantılar',
         'ad' => 'Reklam',
     ];
-    private const MAX_ITEMS = 40;
+    public const MAX_ITEMS = 40;
 
     public static function hasCustom(string $area): bool
     {

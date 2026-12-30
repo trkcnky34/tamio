@@ -21,6 +21,12 @@ final class Security
         return self::ALLOWED_TAGS;
     }
 
+    /** Editör bloklarında izin verilen sınıfları dışarıya açar. */
+    public static function allowedClasses(): array
+    {
+        return self::ALLOWED_CLASSES;
+    }
+
     /** İzin verilen gömme alan adlarını dışarıya açar. */
     public static function allowedEmbedHosts(): array
     {
@@ -287,7 +293,7 @@ final class Security
             if ($allowed === []) {
                 return false;
             }
-            foreach (preg_split('/\s+/', $value) ?: [] as $class) {
+            foreach (preg_split('/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $class) {
                 if (!in_array($class, $allowed, true)) {
                     return false;
                 }

@@ -47,7 +47,7 @@ final class WidgetAdminController extends AdminController
                 flash('error', 'Metin bileşeni için içerik zorunludur.');
                 redirect('/admin/bilesenler');
             }
-            if (strlen($text) > 5000) {
+            if (mb_strlen($text, 'UTF-8') > 5000) {
                 flash('error', 'Metin bileşeni en fazla 5000 karakter olabilir.');
                 redirect('/admin/bilesenler');
             }
@@ -56,8 +56,8 @@ final class WidgetAdminController extends AdminController
             $text = '';
         }
         $items = Widget::all($area);
-        if (count($items) >= 40) {
-            flash('error', 'Bir alanda en fazla 40 bileşen olabilir.');
+        if (count($items) >= Widget::MAX_ITEMS) {
+            flash('error', 'Bir alanda en fazla ' . Widget::MAX_ITEMS . ' bileşen olabilir.');
             redirect('/admin/bilesenler');
         }
         $items[] = [

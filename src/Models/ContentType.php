@@ -243,23 +243,6 @@ final class ContentType
     }
 
     /**
-     * Formdan gelen alan değerlerini doğrular ve kaydeder.
-     *
-     * @param array<string, mixed> $input
-     * @param list<array{key:string, label:string, type:string, options:list<string>, required:bool}> $fields
-     * @return array{values: array<string,string>, errors: array<string,string>}
-     */
-    public static function validateAndSave(int $postId, array $input, array $fields): array
-    {
-        $checked = self::validate($input, $fields);
-        if ($checked['errors'] !== []) {
-            return $checked;
-        }
-        self::saveValues($postId, $checked['values']);
-        return $checked;
-    }
-
-    /**
      * @param array<string, mixed> $input
      * @param list<array{key:string, label:string, type:string, options:list<string>, required:bool}> $fields
      * @return array{values: array<string,string>, errors: array<string,string>}

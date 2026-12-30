@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Security;
 use App\Models\ContentType;
 use App\Models\Post;
+use App\Models\Redirect;
 
 final class ContentTypeAdminController extends AdminController
 {
@@ -172,6 +173,10 @@ final class ContentTypeAdminController extends AdminController
         if (!in_array($status, ['draft', 'published'], true)) {
             $status = 'draft';
         }
+        $slugInput = trim((string) ($_POST['slug'] ?? ''));
+        $excerpt = trim((string) ($_POST['excerpt'] ?? ''));
+        $seoTitle = trim((string) ($_POST['seo_title'] ?? ''));
+        $seoDescription = trim((string) ($_POST['seo_description'] ?? ''));
         $errors = [];
         if ($title === '') {
             $errors['title'] = 'Başlık zorunludur.';
@@ -196,15 +201,23 @@ final class ContentTypeAdminController extends AdminController
                 'pageTitle' => ($existing === null ? 'Yeni ' : 'Düzenle: ') . $type['singular'],
                 'type' => $type,
                 'fields' => $fields,
-                'entry' => $existing ?? ['id' => null, 'title' => $title, 'slug' => '', 'excerpt' => '', 'content' => $content, 'status' => $status, 'published_at' => null],
+                'entry' => [
+                    'id' => $existing['id'] ?? null,
+                    'title' => $title,
+                    'slug' => $slugInput,
+                    'excerpt' => $excerpt,
+                    'content' => $content,
+                    'status' => $status,
+                    'seo_title' => $seoTitle,
+                    'seo_description' => $seoDescription,
+                    'published_at' => $existing['published_at'] ?? null,
+                ],
                 'values' => $validated['values'],
                 'errors' => $errors,
             ]);
             return;
         }
-        $slugInput = trim((string) ($_POST['slug'] ?? ''));
         $finalSlug = Post::uniqueSlug(slugify($slugInput !== '' ? $slugInput : $title), $id > 0 ? $id : null);
-        $excerpt = trim((string) ($_POST['excerpt'] ?? ''));
         if ($excerpt === '') {
             $excerpt = excerpt_text(Security::sanitizeHtml($content), 180);
         }
@@ -218,8 +231,8 @@ final class ContentTypeAdminController extends AdminController
             'status' => $status,
             'featured_image' => '',
             'is_headline' => 0,
-            'seo_title' => trim((string) ($_POST['seo_title'] ?? '')),
-            'seo_description' => trim((string) ($_POST['seo_description'] ?? '')),
+            'seo_title' => $seoTitle,
+            'seo_description' => $seoDescription,
             'focus_keyword' => '',
             'robots' => '',
             'published_at' => $status === 'published' ? (string) ($existing['published_at'] ?? date('Y-m-d H:i:s')) : null,
@@ -229,6 +242,10 @@ final class ContentTypeAdminController extends AdminController
             $newId = Post::create($data);
         } else {
             $newId = (int) $existing['id'];
+            $oldSlug = (string) ($existing['slug'] ?? '');
+            if ($oldSlug !== '' && $oldSlug !== $finalSlug) {
+                Redirect::create('/' . $oldSlug, '/' . $finalSlug);
+            }
             Post::update($newId, $data);
         }
         ContentType::saveValues($newId, $validated['values']);

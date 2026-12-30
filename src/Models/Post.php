@@ -11,8 +11,14 @@ use PDO;
 
 final class Post
 {
-    private const SELECT = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug
-        FROM posts p LEFT JOIN categories c ON c.id = p.category_id';
+    private const SELECT_FROM = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM posts p';
+    private const CATEGORY_JOIN = ' LEFT JOIN categories c ON c.id = p.category_id';
+    private const FTS_JOIN = ' JOIN posts_fts f ON f.rowid = p.id';
+
+    private static function select(bool $fts = false): string
+    {
+        return self::SELECT_FROM . ($fts ? self::FTS_JOIN : '') . self::CATEGORY_JOIN;
+    }
 
     /** SQL fragment: a published post that is already due (not scheduled for the future). */
     private const DUE = '(p.published_at IS NULL OR p.published_at <= tamio_now())';
@@ -20,7 +26,7 @@ final class Post
     /** @return array<string, mixed>|null */
     public static function find(int $id): ?array
     {
-        $stmt = Database::pdo()->prepare(self::SELECT . ' WHERE p.id = :id AND p.deleted_at IS NULL LIMIT 1');
+        $stmt = Database::pdo()->prepare(self::select() . ' WHERE p.id = :id AND p.deleted_at IS NULL LIMIT 1');
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch();
         return $row === false ? null : $row;
@@ -29,7 +35,7 @@ final class Post
     /** @return array<string, mixed>|null */
     public static function findBySlug(string $slug, bool $publishedOnly = true): ?array
     {
-        $sql = self::SELECT . ' WHERE p.slug = :slug AND p.deleted_at IS NULL';
+        $sql = self::select() . ' WHERE p.slug = :slug AND p.deleted_at IS NULL';
         if ($publishedOnly) {
             $sql .= " AND p.status = 'published' AND " . self::DUE;
         }
@@ -104,9 +110,7 @@ final class Post
             $order = 'bm25(f.posts_fts) ASC, ' . $order;
         }
         $offset = max(0, ($page - 1) * $perPage);
-        $selectSql = $useFts
-            ? str_replace('FROM posts p', 'FROM posts p JOIN posts_fts f ON f.rowid = p.id', self::SELECT)
-            : self::SELECT;
+        $selectSql = self::select($useFts);
 
         $sql = $selectSql . ' WHERE ' . $whereSql
             . ' ORDER BY ' . $order . ' DESC, p.id DESC'
@@ -128,7 +132,7 @@ final class Post
     public static function latest(int $limit = 5, string $type = 'post'): array
     {
         $stmt = Database::pdo()->prepare(
-            self::SELECT . " WHERE p.type = :type AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . "
+            self::select() . " WHERE p.type = :type AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . "
              ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT :limit"
         );
         $stmt->bindValue(':type', $type);
@@ -141,7 +145,7 @@ final class Post
     public static function publishedForSitemap(int $limit = 50000): array
     {
         $stmt = Database::pdo()->prepare(
-            self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
+            self::select() . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
             . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT :limit'
         );
         $stmt->bindValue(':limit', max(1, min(50000, $limit)), PDO::PARAM_INT);
@@ -153,7 +157,7 @@ final class Post
     public static function allPublished(): array
     {
         $stmt = Database::pdo()->query(
-            self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
+            self::select() . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
             . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC'
         );
         return $stmt->fetchAll();
@@ -163,7 +167,7 @@ final class Post
     public static function publishedCustom(): array
     {
         $stmt = Database::pdo()->query(
-            self::SELECT . " WHERE p.type NOT IN ('post', 'page') AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
+            self::select() . " WHERE p.type NOT IN ('post', 'page') AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
             . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC'
         );
         return $stmt->fetchAll();
@@ -175,7 +179,7 @@ final class Post
     public static function publishedPages(): array
     {
         $stmt = Database::pdo()->prepare(
-            self::SELECT . " WHERE p.type = 'page' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . "
+            self::select() . " WHERE p.type = 'page' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . "
              ORDER BY p.created_at ASC, p.id ASC"
         );
         $stmt->execute();
@@ -186,7 +190,7 @@ final class Post
     public static function headline(): ?array
     {
         $stmt = Database::pdo()->query(
-            self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND p.is_headline = 1 AND " . self::DUE
+            self::select() . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND p.is_headline = 1 AND " . self::DUE
             . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT 1'
         );
         $row = $stmt->fetch();
@@ -202,7 +206,7 @@ final class Post
         $items = [];
         if ($categoryId !== null) {
             $stmt = $pdo->prepare(
-                self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . " AND p.category_id = :category_id AND p.id != :id
+                self::select() . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . " AND p.category_id = :category_id AND p.id != :id
                  ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT :limit"
             );
             $stmt->bindValue(':category_id', $categoryId, PDO::PARAM_INT);
@@ -215,7 +219,7 @@ final class Post
             $exclude = array_merge([$postId], array_map(static fn (array $p): int => (int) $p['id'], $items));
             $placeholders = implode(',', array_fill(0, count($exclude), '?'));
             $stmt = $pdo->prepare(
-                self::SELECT . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . " AND p.id NOT IN ($placeholders)
+                self::select() . " WHERE p.type = 'post' AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE . " AND p.id NOT IN ($placeholders)
                  ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT " . (int) ($limit - count($items))
             );
             $stmt->execute($exclude);
@@ -256,7 +260,7 @@ final class Post
         if ($url === '') {
             return null;
         }
-        $stmt = Database::pdo()->prepare(self::SELECT . ' WHERE p.source_url = :url AND p.deleted_at IS NULL LIMIT 1');
+        $stmt = Database::pdo()->prepare(self::select() . ' WHERE p.source_url = :url AND p.deleted_at IS NULL LIMIT 1');
         $stmt->execute([':url' => $url]);
         $row = $stmt->fetch();
         return $row === false ? null : $row;
@@ -345,7 +349,7 @@ final class Post
                 content = :content, category_id = :category_id, status = :status,
                 featured_image = :featured_image, is_headline = :is_headline, seo_title = :seo_title,
                 seo_description = :seo_description, focus_keyword = :focus_keyword,
-                robots = :robots, editor_note = :editor_note, updated_at = :updated_at, published_at = :published_at,
+                robots = :robots, editor_note = COALESCE(:editor_note, editor_note), updated_at = :updated_at, published_at = :published_at,
                 published_notified_at = CASE
                     WHEN :status != 'published' OR (:published_at IS NOT NULL AND :published_at > :now) THEN NULL
                     ELSE published_notified_at END
@@ -367,7 +371,8 @@ final class Post
             ':robots' => $data['robots'] ?? '',
             ':updated_at' => date('Y-m-d H:i:s'),
             ':published_at' => $data['published_at'],
-            ':editor_note' => (string) ($data['editor_note'] ?? ''),
+            // editor_note verilmezse mevcut not korunur (ör. medya ekleme gibi kısmi güncellemeler).
+            ':editor_note' => array_key_exists('editor_note', $data) ? (string) $data['editor_note'] : null,
             ':now' => date('Y-m-d H:i:s'),
             ':id' => $id,
         ]);
@@ -426,7 +431,7 @@ final class Post
     /** @return list<array<string, mixed>> */
     public static function scheduled(string $type = 'post', ?int $authorId = null): array
     {
-        $sql = self::SELECT . " WHERE p.type = :type AND p.status = 'published' AND p.deleted_at IS NULL AND p.published_at > tamio_now()";
+        $sql = self::select() . " WHERE p.type = :type AND p.status = 'published' AND p.deleted_at IS NULL AND p.published_at > tamio_now()";
         $params = [':type' => $type];
         if ($authorId !== null) {
             $sql .= ' AND p.author_id = :author_id';
@@ -459,7 +464,7 @@ final class Post
     /** @return list<array<string, mixed>> */
     public static function trashed(string $type = 'post', ?int $authorId = null): array
     {
-        $sql = self::SELECT . ' WHERE p.type = :type AND p.deleted_at IS NOT NULL';
+        $sql = self::select() . ' WHERE p.type = :type AND p.deleted_at IS NOT NULL';
         $params = [':type' => $type];
         if ($authorId !== null) {
             $sql .= ' AND p.author_id = :author_id';

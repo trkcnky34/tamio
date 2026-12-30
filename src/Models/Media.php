@@ -77,6 +77,17 @@ final class Media
             return [null, 'Görsel dosyası açılamadı.'];
         }
 
+        return self::storeImageResource($image, $outputMime, $outputExt);
+    }
+
+    /**
+     * GD görsel kaynağını özgün ve duyarlı boyutlarla medya klasörüne yazar.
+     *
+     * @param \GdImage $image
+     * @return array{0: string|null, 1: string|null} [yol, hata]
+     */
+    private static function storeImageResource(\GdImage $image, string $outputMime, string $outputExt): array
+    {
         $subDir = date('Y/m');
         $dir = rtrim((string) config('upload_dir'), '/\\') . '/' . $subDir;
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
@@ -85,7 +96,6 @@ final class Media
 
         $name = bin2hex(random_bytes(8)) . '.' . $outputExt;
         $destination = $dir . '/' . $name;
-
         $saved = match ($outputMime) {
             'image/jpeg' => imagejpeg($image, $destination, 85),
             'image/png' => imagepng($image, $destination, 6),
@@ -101,8 +111,7 @@ final class Media
         // Responsive variants for srcset.
         $width = (int) imagesx($image);
         $height = (int) imagesy($image);
-        $variants = [320, 640, 960];
-        foreach ($variants as $vw) {
+        foreach ([320, 640, 960] as $vw) {
             if ($width <= $vw) {
                 continue;
             }
@@ -182,50 +191,10 @@ final class Media
             return [null, 'Görsel dosyası açılamadı.'];
         }
         $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
-        $subDir = date('Y/m');
-        $dir = rtrim((string) config('upload_dir'), '/\\') . '/' . $subDir;
-        if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
-            return [null, 'Yükleme klasörü oluşturulamadı.'];
+        [$path, $error] = self::storeImageResource($image, $outputMime, $outputExt);
+        if ($error !== null || $path === null) {
+            return [null, $error ?? 'Görsel kaydedilemedi.'];
         }
-        $name = bin2hex(random_bytes(8)) . '.' . $outputExt;
-        $destination = $dir . '/' . $name;
-        $saved = match ($outputMime) {
-            'image/jpeg' => imagejpeg($image, $destination, 85),
-            'image/png' => imagepng($image, $destination, 6),
-            'image/webp' => imagewebp($image, $destination, 85),
-            'image/gif' => imagegif($image, $destination),
-            default => false,
-        };
-        if ($saved !== true) {
-            return [null, 'Görsel kaydedilemedi.'];
-        }
-        @chmod($destination, 0644);
-        $width = (int) imagesx($image);
-        $height = (int) imagesy($image);
-        foreach ([320, 640, 960] as $vw) {
-            if ($width <= $vw) {
-                continue;
-            }
-            $vh = (int) round($height * ($vw / $width));
-            $thumb = imagecreatetruecolor($vw, $vh);
-            if ($thumb === false) {
-                continue;
-            }
-            imagecopyresampled($thumb, $image, 0, 0, 0, 0, $vw, $vh, $width, $height);
-            $vname = pathinfo($name, PATHINFO_FILENAME) . '-' . $vw . 'w.' . $outputExt;
-            $vdest = $dir . '/' . $vname;
-            $vsaved = match ($outputMime) {
-                'image/jpeg' => imagejpeg($thumb, $vdest, 82),
-                'image/png' => imagepng($thumb, $vdest, 6),
-                'image/webp' => imagewebp($thumb, $vdest, 82),
-                'image/gif' => imagegif($thumb, $vdest),
-                default => false,
-            };
-            if ($vsaved === true) {
-                @chmod($vdest, 0644);
-            }
-        }
-        $path = '/uploads/' . $subDir . '/' . $name;
         try {
             if ($alt !== '') {
                 self::setAlt($path, mb_substr($alt, 0, 200, 'UTF-8'));

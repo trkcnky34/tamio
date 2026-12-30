@@ -561,6 +561,17 @@ check($status === 200 && str_contains($body, 'WordPress (WXR) aktarımı: Önizl
 $wxrProbe = new PDO('sqlite:' . $dbPath);
 check((int) $wxrProbe->query("SELECT COUNT(*) FROM posts WHERE slug IN ('wxr-yazi', 'wxr-sayfa')")->fetchColumn() === 0, 'WXR önizlemesi veritabanına yazmaz');
 $wxrProbe = null;
+$wxrLockHandle = @fopen($tmp . '/imports/' . $wxrJob . '/.lock', 'c');
+if (is_resource($wxrLockHandle) && flock($wxrLockHandle, LOCK_EX)) {
+    $wxrBusyToken = csrf_token($body);
+    http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => $wxrBusyToken, 'job' => $wxrJob]), $sessionCookie);
+    [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
+    check($status === 200 && str_contains($body, 'başka bir istekte işleniyor') && str_contains($body, 'WordPress (WXR) aktarımı: Önizleme'), 'WXR parçası aynı anda ikinci kez işlenmez');
+    flock($wxrLockHandle, LOCK_UN);
+    fclose($wxrLockHandle);
+} else {
+    check(false, 'WXR kilit dosyası açılamadı');
+}
 $wxrStepToken = csrf_token($body);
 [$status, $loc, , $wxrLoc] = http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => $wxrStepToken, 'job' => $wxrJob]), $sessionCookie);
 check($status === 302 && str_contains((string) $wxrLoc, '/admin/icerik/wxr?job=' . $wxrJob), 'WXR ilk parça işleme yönlendirir');
@@ -612,6 +623,30 @@ $wxrSlugCount = (int) $wxrProbe->query("SELECT COUNT(*) FROM posts WHERE slug LI
 $wxrCommentCount = (int) $wxrProbe->query('SELECT COUNT(*) FROM comments WHERE post_id = ' . (int) ($wxrPost['id'] ?? 0))->fetchColumn();
 $wxrProbe = null;
 check($wxrPostCount === 1 && $wxrSlugCount === 1 && $wxrCommentCount === 2 && str_contains($body, 'Atlanan: 3'), 'WXR aynı dosya yeniden yüklenince kopya yazı ve yorum oluşturmaz');
+
+// Derin ve ters sıralı yorum yanıt zinciri eksiksiz bağlanır.
+$deepWxrXml = '<?xml version="1.0" encoding="UTF-8"?>'
+    . '<rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Derin</title><link>https://eski.example</link>'
+    . '<item><title>Derin Yorum Yazısı</title><link>https://eski.example/derin-yorum/</link><dc:creator>admin</dc:creator><content:encoded><![CDATA[<p>Derin yorum</p>]]></content:encoded><wp:post_name>derin-yorum</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type>'
+    . '<wp:comment><wp:comment_id>13</wp:comment_id><wp:comment_author>Dort</wp:comment_author><wp:comment_content><![CDATA[Dort]]></wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_parent>12</wp:comment_parent></wp:comment>'
+    . '<wp:comment><wp:comment_id>12</wp:comment_id><wp:comment_author>Uc</wp:comment_author><wp:comment_content><![CDATA[Uc]]></wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_parent>11</wp:comment_parent></wp:comment>'
+    . '<wp:comment><wp:comment_id>11</wp:comment_id><wp:comment_author>Iki</wp:comment_author><wp:comment_content><![CDATA[Iki]]></wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_parent>10</wp:comment_parent></wp:comment>'
+    . '<wp:comment><wp:comment_id>10</wp:comment_id><wp:comment_author>Kok</wp:comment_author><wp:comment_content><![CDATA[Kok]]></wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_parent>0</wp:comment_parent></wp:comment>'
+    . '</item></channel></rss>';
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$deepToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $deepToken], 'wxr_file', 'derin.xml', $deepWxrXml, $sessionCookie);
+parse_str((string) parse_url((string) $loc, PHP_URL_QUERY), $deepQuery);
+$deepJob = (string) ($deepQuery['job'] ?? '');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $deepJob, null, $sessionCookie);
+for ($deepRun = 0; $deepRun < 3 && (str_contains($body, 'İçe aktarmayı başlat') || str_contains($body, 'Sonraki parçayı işle')); $deepRun++) {
+    http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => csrf_token($body), 'job' => $deepJob]), $sessionCookie);
+    [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $deepJob, null, $sessionCookie);
+}
+$deepProbe = new PDO('sqlite:' . $dbPath);
+$deepRows = $deepProbe->query("SELECT id, content, parent_id FROM comments WHERE post_id = (SELECT id FROM posts WHERE slug = 'derin-yorum') ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+$deepProbe = null;
+check(count($deepRows) === 4 && (int) ($deepRows[1]['parent_id'] ?? 0) === (int) ($deepRows[0]['id'] ?? -1) && (int) ($deepRows[2]['parent_id'] ?? 0) === (int) ($deepRows[1]['id'] ?? -1) && (int) ($deepRows[3]['parent_id'] ?? 0) === (int) ($deepRows[2]['id'] ?? -1), 'WXR derin yorum yanıtları doğru ebeveyne bağlanır');
 
 // XXE reddedilir.
 $wxrProbe = new PDO('sqlite:' . $dbPath);
@@ -741,6 +776,17 @@ $ctApiStmt->execute([':uid' => $ctUserId, ':name' => 'Paket 6 Test', ':hash' => 
 $ctProbe = null;
 [$status, $body] = http_request('GET', $base . '/api/icerik/kitap', null, '', "Authorization: Bearer {$ctApiToken}\r\n");
 check($status === 200 && str_contains($body, 'Kitap Örneği') && str_contains($body, '"yazar":"Yazar"'), 'Özel içerik API üzerinden alanlarıyla döner');
+$ctEditId = (int) ($ctEntry['id'] ?? 0);
+$ctEditFields = ['yazar' => 'Yazar', 'sayfa' => '320', 'cikis' => '2024-05-01', 'kapak' => '/uploads/kapak.png', 'baglanti' => 'https://example.com/kitap', 'durum' => 'Yeni'];
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/kayit?tur=kitap&id=' . $ctEditId, null, $sessionCookie);
+$ctEditToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/kayit', http_build_query(['_token' => $ctEditToken, 'tur' => 'kitap', 'id' => $ctEditId, 'title' => 'Geçici Değişiklik', 'slug' => 'kitap-ornegi', 'content' => '<p>Yeni içerik</p>', 'status' => 'published', 'fields' => ['yazar' => ''] + $ctEditFields]), $sessionCookie);
+check($status === 422 && str_contains($body, 'Geçici Değişiklik') && str_contains($body, 'Yeni içerik'), 'Özel içerik doğrulama hatası girilen değerleri korur');
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/kayit?tur=kitap&id=' . $ctEditId, null, $sessionCookie);
+$ctEditToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/kayit', http_build_query(['_token' => $ctEditToken, 'tur' => 'kitap', 'id' => $ctEditId, 'title' => 'Kitap Örneği', 'slug' => 'kitap-ornegi-yeni', 'content' => '<p>Kitap açıklaması</p>', 'status' => 'published', 'fields' => $ctEditFields]), $sessionCookie);
+[$status, $body, , $ctSlugLocation] = http_request('GET', $base . '/kitap-ornegi', null, $sessionCookie);
+check($status === 301 && str_contains((string) $ctSlugLocation, '/kitap-ornegi-yeni'), 'Özel içerik slug değişince eski adres 301 yönlendirir');
 [$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/sil', http_build_query(['_token' => $ctToken, 'slug' => 'kitap']), $sessionCookie);
 check($status === 302, 'Kaydı olan türü silme denemesi yönlendirir');
 [$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/kayitlar?tur=kitap', null, $sessionCookie);
@@ -785,12 +831,14 @@ $flowToken = csrf_token($body);
 check($status === 302, 'Zamanlanmış yazı oluşturulur');
 [$status, $body] = http_request('GET', $base . '/admin/posts/takvim', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'Yayın takvimi') && str_contains($body, 'Takvim Test Yazısı'), 'Yayın takvimi zamanlanmış yazıyı gösterir');
+check(preg_match('#<a class="nav-item active" href="[^"]*" title="Yayın takvimi"#', $body) === 1 && preg_match('#<a class="nav-item active" href="[^"]*" title="Yazılar"#', $body) !== 1, 'Takvim sayfasında yalnızca Yayın takvimi menüsü etkin görünür');
 [$status, $body] = http_request('GET', $base . '/admin/posts/takvim', null, $authorCookie);
 check($status === 403, 'Yazar yayın takvimine erişemez (403)');
 
 // ---- Paket 8: Editör blokları (galeri, düğme, bilgi kutusu, sütun) ----
 [$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'data-block="gallery"') && str_contains($body, 'data-block="button"') && str_contains($body, 'data-block="info"') && str_contains($body, 'data-block="columns"') && str_contains($body, 'id="block-dialog"'), 'Editör araç çubuğu blok düğmelerini gösterir');
+check(str_contains($body, 'data-allowed-classes=') && str_contains($body, 'data-is-editor="1"'), 'Editör önizlemesi blok sınıflarını ve yetki bilgisini alır');
 $blocksHtml = '<p>Giriş</p><div class="gallery"><figure class="gallery-item"><img src="/uploads/a.jpg" alt="A"></figure></div><div class="info-box"><strong>Not</strong><p>Bilgi</p></div><div class="columns"><div class="column"><p>Sol</p></div><div class="column"><p>Sağ</p></div></div><p class="button-block"><a class="button" href="/iletisim">İletişim</a></p><div class="evil-class" onclick="alert(1)">x</div>';
 $blockToken = csrf_token($body);
 [$status, $body] = http_request('POST', $base . '/admin/posts', http_build_query(['_token' => $blockToken, 'title' => 'Blok Test Yazısı', 'slug' => 'blok-test-yazisi', 'content' => $blocksHtml, 'status' => 'published']), $sessionCookie);
@@ -816,6 +864,13 @@ check($status === 302 && ($flowRow['status'] ?? '') === 'pending' && ($flowRow['
 check($status === 403, 'Yazar editör onay uç noktasına erişemez (403)');
 [$status, $body] = http_request('POST', $base . '/admin/posts/' . $flowId . '/onayla', '', $sessionCookie);
 check($status === 419, 'Onay isteği CSRF belirteci olmadan reddedilir (419)');
+[$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+$mediaNoteToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/medya/yaziya-ekle', http_build_query(['_token' => $mediaNoteToken, 'post_id' => $flowId, 'path' => $wxrImagePath, 'mode' => 'featured']), $sessionCookie);
+$flowProbe = new PDO('sqlite:' . $dbPath);
+$flowAfterMedia = $flowProbe->query('SELECT editor_note, featured_image, status FROM posts WHERE id = ' . $flowId)->fetch(PDO::FETCH_ASSOC);
+$flowProbe = null;
+check($status === 302 && ($flowAfterMedia['editor_note'] ?? '') === 'Başlığı kısaltın.' && ($flowAfterMedia['featured_image'] ?? '') === $wxrImagePath && ($flowAfterMedia['status'] ?? '') === 'pending', 'Medya ekleme editör notunu ve yayın durumunu korur');
 
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
