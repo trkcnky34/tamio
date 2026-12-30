@@ -5,6 +5,14 @@ namespace App\Core;
 
 final class PageCache
 {
+    /** Toplam önbellek boyutu sınırı (bayt). */
+    public const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+    /** Bu yaştan eski önbellek dosyaları temizlenir (saniye). */
+    private const MAX_AGE_SECONDS = 3600;
+    /** Önbellek anahtarına girebilen sorgu parametreleri. */
+    public const KNOWN_PARAMS = ['q'];
+    private const MAX_PARAM_LENGTH = 100;
+
     private static string $dir = '';
 
     private static function dir(): string
@@ -20,10 +28,58 @@ final class PageCache
         return self::$dir;
     }
 
-    public static function key(): string
+    /**
+     * Sorgu dizesini bilinen parametrelere indirger. Bilinmeyen parametre varsa null.
+     *
+     * @return array{path: string, query: string}|null
+     */
+    public static function normalizeRequest(string $uri): ?array
     {
+        $parts = parse_url($uri);
+        if (!is_array($parts)) {
+            return null;
+        }
+        $path = (string) ($parts['path'] ?? '/');
+        if ($path === '') {
+            $path = '/';
+        }
+        $params = [];
+        if (isset($parts['query']) && $parts['query'] !== '') {
+            parse_str((string) $parts['query'], $params);
+            foreach (array_keys($params) as $name) {
+                if (!in_array((string) $name, self::KNOWN_PARAMS, true)) {
+                    return null;
+                }
+            }
+        }
+        $normalized = [];
+        foreach (self::KNOWN_PARAMS as $name) {
+            if (!array_key_exists($name, $params)) {
+                continue;
+            }
+            $value = $params[$name];
+            if (!is_string($value)) {
+                return null;
+            }
+            $normalized[$name] = mb_substr($value, 0, self::MAX_PARAM_LENGTH, 'UTF-8');
+        }
+        ksort($normalized);
+        return ['path' => $path, 'query' => $normalized === [] ? '' : '?' . http_build_query($normalized)];
+    }
+
+    private static function hash(string $requestUri, string $consent): string
+    {
+        return md5((string) config('base_url') . "\n" . $consent . "\n" . $requestUri);
+    }
+
+    public static function key(): ?string
+    {
+        $normalized = self::normalizeRequest((string) ($_SERVER['REQUEST_URI'] ?? '/'));
+        if ($normalized === null) {
+            return null;
+        }
         $consent = cookie_consent_accepted() ? '1' : '0';
-        return md5((string) config('base_url') . "\n" . $consent . "\n" . (string) ($_SERVER['REQUEST_URI'] ?? '/'));
+        return self::hash($normalized['path'] . $normalized['query'], $consent);
     }
 
     /** @return string|null */
@@ -59,6 +115,47 @@ final class PageCache
         $marker = '__TAMIO_NONCE_' . bin2hex(random_bytes(16)) . '__';
         $body = str_replace(Security::nonce(), $marker, $body);
         @file_put_contents($file, 'v3:' . (time() + $ttl) . ':' . $marker . "\n\n" . $body, LOCK_EX);
+        self::prune($file);
+    }
+
+    /**
+     * Eski ve sınırı aşan önbellek dosyalarını temizler.
+     */
+    public static function prune(string $currentFile = ''): void
+    {
+        $dir = self::dir();
+        $files = glob($dir . '/*.html') ?: [];
+        if ($files === []) {
+            return;
+        }
+        $now = time();
+        $entries = [];
+        $total = 0;
+        foreach ($files as $file) {
+            $mtime = (int) @filemtime($file);
+            $size = (int) @filesize($file);
+            if ($file !== $currentFile && $mtime > 0 && ($now - $mtime) > self::MAX_AGE_SECONDS) {
+                @unlink($file);
+                continue;
+            }
+            $entries[] = ['file' => $file, 'mtime' => $mtime, 'size' => $size];
+            $total += $size;
+        }
+        if ($total <= self::MAX_TOTAL_BYTES) {
+            return;
+        }
+        usort($entries, static fn (array $a, array $b): int => [$a['mtime'], $a['file']] <=> [$b['mtime'], $b['file']]);
+        foreach ($entries as $entry) {
+            if ($total <= self::MAX_TOTAL_BYTES) {
+                break;
+            }
+            if ($entry['file'] === $currentFile) {
+                continue;
+            }
+            if (@unlink($entry['file'])) {
+                $total -= $entry['size'];
+            }
+        }
     }
 
     public static function forgetUrl(string $url): void
@@ -68,11 +165,15 @@ final class PageCache
             return;
         }
         $requestUri = (string) $parts['path'];
-        if (isset($parts['query'])) {
-            $requestUri .= '?' . $parts['query'];
+        if (isset($parts['query']) && $parts['query'] !== '') {
+            $normalized = self::normalizeRequest($requestUri . '?' . $parts['query']);
+            if ($normalized === null) {
+                return;
+            }
+            $requestUri = $normalized['path'] . $normalized['query'];
         }
         foreach (['0', '1'] as $consent) {
-            $file = self::dir() . '/' . md5((string) config('base_url') . "\n" . $consent . "\n" . $requestUri) . '.html';
+            $file = self::dir() . '/' . self::hash($requestUri, $consent) . '.html';
             if (is_file($file)) {
                 @unlink($file);
             }

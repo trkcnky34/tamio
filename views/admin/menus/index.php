@@ -13,7 +13,7 @@
 <div class="panel">
     <h2 class="panel-title">Ana menü</h2>
     <div class="table-wrap">
-        <table class="data-table">
+        <table class="data-table menus-table">
             <thead><tr><th>Etiket</th><th>Adres</th><th><span class="sr-only">İşlem</span></th></tr></thead>
             <tbody>
             <?php foreach ($items as $item): ?>

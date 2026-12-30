@@ -11,10 +11,19 @@ $processed = (int) ($job['processed'] ?? 0);
 $percent = $total > 0 ? (int) floor(($processed / $total) * 100) : 0;
 $labels = ['posts' => 'Yazı', 'pages' => 'Sayfa', 'categories' => 'Kategori', 'tags' => 'Etiket', 'authors' => 'Yazar', 'comments' => 'Yorum', 'images' => 'Görsel'];
 $stageLabel = $stage === 'done' ? 'Tamamlandı' : ($stage === 'processing' ? 'İşleniyor' : 'Önizleme');
+$chunkSize = max(1, (int) ($job['chunk_size'] ?? \App\Services\WxrImporter::CHUNK_SIZE));
+$nextCount = min($chunkSize, max(1, $total - $processed));
 ?>
-<div class="panel">
+<div class="panel" data-wxr-job="<?= e((string) ($job['id'] ?? '')) ?>" data-wxr-stage="<?= e($stage) ?>">
     <h2 class="panel-title">WordPress (WXR) aktarımı: <?= e($stageLabel) ?></h2>
     <p class="hint">Dosya: <strong><?= e((string) ($job['original_name'] ?? '')) ?></strong>. İçe aktarma parça parça yapılır; sayfayı kapatsanız bile İçe Aktar / Dışa Aktar sayfasından kaldığı yerden devam edebilirsiniz. Aynı dosya yeniden yüklenirse var olan kayıtlar atlanır.</p>
+
+    <div class="wxr-progress-wrap"<?= $stage === 'done' ? ' hidden' : '' ?>>
+        <div class="wxr-progress" role="progressbar" aria-label="Aktarım ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= (int) $percent ?>">
+            <span class="wxr-progress-bar" style="width: <?= (int) $percent ?>%"></span>
+        </div>
+        <p class="hint" data-wxr-status>İşlem: <?= (int) $processed ?> / <?= (int) $total ?> kayıt · %<?= (int) $percent ?></p>
+    </div>
 
     <div class="table-wrap">
         <table class="table">
@@ -72,10 +81,12 @@ $stageLabel = $stage === 'done' ? 'Tamamlandı' : ($stage === 'processing' ? 'İ
     <?php endif; ?>
 
     <?php if ($stage !== 'done'): ?>
-        <form method="post" action="<?= e(url('/admin/icerik/wxr/isle')) ?>" class="inline-form">
+        <div class="alert alert-warning" data-wxr-error hidden role="alert"></div>
+        <form method="post" action="<?= e(url('/admin/icerik/wxr/isle')) ?>" class="inline-form" data-wxr-form>
             <?= csrf_field() ?>
             <input type="hidden" name="job" value="<?= e((string) ($job['id'] ?? '')) ?>">
-            <button type="submit" class="btn btn-primary"><?= $stage === 'preview' ? 'İçe aktarmayı başlat' : 'Sonraki parçayı işle (' . min(\App\Services\WxrImporter::CHUNK_SIZE, max(1, $total - $processed)) . ' kayıt)' ?></button>
+            <button type="submit" class="btn btn-primary" data-wxr-submit><?= $stage === 'preview' ? 'İçe aktarmayı başlat' : 'Sonraki parçayı işle (' . $nextCount . ' kayıt)' ?></button>
+            <button type="button" class="btn" data-wxr-pause hidden>Duraklat</button>
         </form>
     <?php endif; ?>
     <form method="post" action="<?= e(url('/admin/icerik/wxr/iptal')) ?>" class="inline-form">

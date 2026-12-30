@@ -24,6 +24,8 @@ use DOMXPath;
 final class WxrImporter
 {
     public const CHUNK_SIZE = 2;
+    public const MAX_CHUNK_SIZE = 50;
+    private const CHUNK_TARGET_SECONDS = 3.0;
     public const MAX_BYTES = 10 * 1024 * 1024;
     private const MAX_ERRORS = 50;
 
@@ -78,6 +80,7 @@ final class WxrImporter
             'stage' => 'preview',
             'total' => count($tasks),
             'processed' => 0,
+            'chunk_size' => self::CHUNK_SIZE,
             'counts' => $parsed['counts'],
             'sample' => $parsed['sample'],
             'created' => 0,
@@ -184,7 +187,7 @@ final class WxrImporter
     }
 
     /** @return array{ok: bool, error?: string, state?: array<string, mixed>} */
-    public static function processChunk(string $token, int $limit = self::CHUNK_SIZE): array
+    public static function processChunk(string $token, int $limit = 0): array
     {
         $state = self::loadState($token);
         $dir = self::jobDir($token);
@@ -194,6 +197,11 @@ final class WxrImporter
         if (($state['stage'] ?? '') === 'done') {
             return ['ok' => true, 'state' => $state];
         }
+        if ($limit <= 0) {
+            $limit = (int) ($state['chunk_size'] ?? self::CHUNK_SIZE);
+        }
+        $limit = max(1, min(self::MAX_CHUNK_SIZE, $limit));
+        $startedAt = microtime(true);
         $lockHandle = @fopen($dir . '/.lock', 'c');
         if ($lockHandle === false) {
             return ['ok' => false, 'error' => 'Aktarım kilidi açılamadı.'];
@@ -216,7 +224,7 @@ final class WxrImporter
             $state['total'] = $total;
             $state['stage'] = 'processing';
             $start = max(0, min($total, (int) ($state['processed'] ?? 0)));
-            $end = min($total, $start + max(1, $limit));
+            $end = min($total, $start + $limit);
             for ($i = $start; $i < $end; $i++) {
                 $task = is_array($tasks[$i] ?? null) ? $tasks[$i] : [];
                 try {
@@ -239,6 +247,18 @@ final class WxrImporter
                 $state['stage'] = 'done';
                 self::saveState($state);
                 @unlink($dataFile);
+            } else {
+                // Parça boyutunu harcanan süreye göre büyüt veya küçült.
+                $elapsed = max(0.001, microtime(true) - $startedAt);
+                if ($elapsed < 1.0) {
+                    $next = $limit * 2;
+                } elseif ($elapsed > 6.0) {
+                    $next = (int) floor($limit * self::CHUNK_TARGET_SECONDS / $elapsed);
+                } else {
+                    $next = $limit;
+                }
+                $state['chunk_size'] = max(1, min(self::MAX_CHUNK_SIZE, $next));
+                self::saveState($state);
             }
             return ['ok' => true, 'state' => $state];
         } finally {

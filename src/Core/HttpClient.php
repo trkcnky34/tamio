@@ -9,9 +9,9 @@ final class HttpClient
     private const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
     /** @return string|null */
-    public static function get(string $url, int $timeout = 30, int $retries = 1): ?string
+    public static function get(string $url, int $timeout = 30, int $retries = 1, int $maxBytes = self::MAX_RESPONSE_BYTES): ?string
     {
-        return self::request($url, 'GET', [], null, $timeout, $retries, 3);
+        return self::request($url, 'GET', [], null, $timeout, $retries, 3, $maxBytes);
     }
 
     /**
@@ -38,7 +38,7 @@ final class HttpClient
             $headerLines[] = $name . ': ' . $value;
         }
         $headerLines[] = 'Content-Type: application/json';
-        return self::request($url, 'POST', $headerLines, $body, $timeout, $retries, 0);
+        return self::request($url, 'POST', $headerLines, $body, $timeout, $retries, 0, self::MAX_RESPONSE_BYTES);
     }
 
     /**
@@ -51,8 +51,10 @@ final class HttpClient
         ?string $payload,
         int $timeout,
         int $retries,
-        int $maxRedirects
+        int $maxRedirects,
+        int $maxBytes = self::MAX_RESPONSE_BYTES
     ): ?string {
+        $maxBytes = max(1, $maxBytes);
         for ($hop = 0; $hop <= $maxRedirects; $hop++) {
             if (!Security::isSafeExternalUrl($url)) {
                 return null;
@@ -75,10 +77,10 @@ final class HttpClient
                         'verify_peer_name' => true,
                     ],
                 ]);
-                $result = @file_get_contents($url, false, $context, 0, self::MAX_RESPONSE_BYTES + 1);
+                $result = @file_get_contents($url, false, $context, 0, $maxBytes + 1);
                 $responseHeaders = $http_response_header ?? [];
                 if (is_string($result)) {
-                    if (strlen($result) > self::MAX_RESPONSE_BYTES) {
+                    if (strlen($result) > $maxBytes) {
                         error_log('HttpClient yanıt boyut sınırı aşıldı: ' . $url);
                         return null;
                     }

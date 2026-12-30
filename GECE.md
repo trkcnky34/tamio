@@ -2,6 +2,19 @@
 
 ## Gece 2
 
+### Paket 1 — Düzeltmeler
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l` tüm PHP dosyaları, `node --check public/assets/js/admin.js`, `tests/run.php`, `tests/bot.php`, `tests/installer.php`, yeni `node tests/overflow.mjs` geçti. Gerçek `storage/` dosyaları değişmedi.
+- **Kararlar:**
+  - Sayfa önbelleği (`PageCache`): anahtar artık yalnızca bilinen sorgu parametrelerini (`q`) sıralı/normalize biçimde kullanır; bilinmeyen parametreli istek (ör. `utm_source`, `bilinmeyen_parametre`) önbelleğe yazılmaz ve okunmaz. Toplam boyut sınırı 8 MB; sınır aşılınca en eski dosyalar, 1 saatten eski dosyalar da temizlenir.
+  - WXR aktarımı: ekranda ilerleme çubuğu (`role=progressbar`), Duraklat/Devam et düğmesi ve otomatik ilerleme betiği var. Tek tıkla her parça `Accept: application/json` ile istenir, durum güncellenir, hata olursa “Devam et” gösterilir. Duraklat bilgisi sekme oturumunda tutulur. JavaScript kapalıyken mevcut form düğmesi eskisi gibi çalışır. Parça boyutu ilk 2 ile başlar; 1 sn altında biten parçada iki katına çıkar (en fazla 50), 6 sn üzerinde hedef 3 sn'ye göre küçülür. Görsel indirme sınırı 10 MB oldu; genel `HttpClient` istekleri 2 MB sınırında kaldı.
+  - Mobil panel menüsü: ≤900 px'te menü bağlantıları varsayılan kapalı; üst çubuktaki “Menü” düğmesi tek başına açar/kapatır (`aria-expanded`, Escape ile kapanır).
+  - `/admin/menuler` tablosu 390 px'te taşmıyor: `menus-table` sınıfı min genişliği kaldırır, adres hücreleri satır sonuna sığacak biçimde kırılır.
+  - Otomatik taşma kontrolü `tests/overflow.mjs` olarak eklendi: geçici veritabanı/sunucu ve Chromium (Brave/Chrome) ile tüm panel GET sayfalarını 390 ve 1280 px'te gezer, `scrollWidth`/`innerWidth` taşmasını ve mobil menü aç/kapa davranışını denetler; tarayıcı yoksa SKIP döner.
+  - Regresyon testleri: bilinmeyen parametre önbelleğe yazılmaz, bilinen `q` değere göre ayrılır, toplam boyut sınırı ve eski dosya temizliği, WXR parça boyutu büyümesi, WXR JSON yanıtı, 2 MB üzeri görselin 10 MB sınırıyla aktarılması, genel `HttpClient` 2 MB sınırı.
+- **Tarayıcı kontrolü:** 38 panel sayfası 390 ve 1280 px'te Brave headless ile kontrol edildi; yatay taşma yok. Mobil menü kapalı/açık ve `/admin/menuler`, WXR ekranı 390/1280 px ekran görüntüleriyle bakıldı; WXR tek tıkla 6 kaydı tamamladı. Duraklat düğmesi tıklanarak ayrıca denenmedi (JS akışı ve düğme görünürlüğü kontrol edildi).
+
 ### Paket 0 — Test temizliği
 
 - **Durum:** Tamamlandı; bu kayıtla aynı commit'te.

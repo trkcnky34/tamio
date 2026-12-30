@@ -202,6 +202,44 @@ check(\App\Core\Security::isSafeIframeAllow('fullscreen; camera') === false, 'Ka
 $rejectedBackslash = \App\Core\Security::sanitizeHtml('<iframe src="https://evil.com\\@www.youtube.com/embed/x"></iframe>');
 check(!str_contains($rejectedBackslash, 'evil.com') && !str_contains($rejectedBackslash, 'youtube.com'), 'Ters egik cizgili ve @ iceren iframe src reddedilir');
 
+// HttpClient yanıt boyutu: varsayılan istek 2 MB, özel sınırla 10 MB'a kadar indirme.
+$httpDir = sys_get_temp_dir() . '/tamio-http-test-' . getmypid();
+@mkdir($httpDir, 0777, true);
+file_put_contents($httpDir . '/big.bin', str_repeat('H', 2500 * 1024));
+$httpPort = 18000 + (getmypid() % 500);
+$httpProc = proc_open(
+    escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $httpPort . ' -t ' . escapeshellarg($httpDir),
+    [0 => ['pipe', 'r'], 1 => ['file', $httpDir . '/srv.log', 'w'], 2 => ['file', $httpDir . '/srv.err', 'w']],
+    $httpPipes,
+    $httpDir
+);
+$httpReady = false;
+for ($i = 0; $i < 40; $i++) {
+    $probe = @fsockopen('127.0.0.1', $httpPort, $errno, $errstr, 0.2);
+    if (is_resource($probe)) {
+        fclose($probe);
+        $httpReady = true;
+        break;
+    }
+    usleep(50000);
+}
+if ($httpReady) {
+    $httpUrl = 'http://127.0.0.1:' . $httpPort . '/big.bin';
+    check(\App\Core\HttpClient::get($httpUrl, 5, 0) === null, 'Genel HttpClient isteği 2 MB üzerindeki yanıtı reddeder');
+    $httpBig = \App\Core\HttpClient::get($httpUrl, 5, 0, 10 * 1024 * 1024);
+    check(is_string($httpBig) && strlen($httpBig) === 2500 * 1024, 'HttpClient özel sınırla (10 MB) büyük yanıtı indirir');
+} else {
+    check(false, 'HttpClient boyut testi sunucusu başlatılamadı');
+}
+if (is_resource($httpProc)) {
+    @proc_terminate($httpProc);
+    @proc_close($httpProc);
+}
+@unlink($httpDir . '/big.bin');
+@unlink($httpDir . '/srv.log');
+@unlink($httpDir . '/srv.err');
+@rmdir($httpDir);
+
 // PageCache: statik __TAMIO_CSP_NONCE__ degistirilmez ve cookie_consent cache anahtarini ayirir.
 unset($_COOKIE['cookie_consent']);
 $_SERVER['REQUEST_URI'] = '/cache-consent-test';
@@ -216,6 +254,29 @@ $cachedOut = \App\Core\PageCache::get($cacheKeyOff);
 check(is_string($cachedOut) && str_contains($cachedOut, 'nonce="' . $liveNonce . '"') && str_contains($cachedOut, '<span>__TAMIO_CSP_NONCE__</span>'), 'PageCache statik __TAMIO_CSP_NONCE__ ifadesini canli nonce ile degistirmez');
 check(is_file($tmpStorage . '/cache/pages/' . $cacheKeyOff . '.html') && !is_file(dirname(__DIR__) . '/storage/cache/pages/' . $cacheKeyOff . '.html'), 'PageCache önbelleği storage_dir altına yazar, gerçek storage/cache kullanılmaz');
 \App\Core\PageCache::forgetUrl('/cache-consent-test');
+unset($_COOKIE['cookie_consent']);
+$_SERVER['REQUEST_URI'] = '/ara?q=merhaba&bilinmeyen=1';
+check(\App\Core\PageCache::key() === null, 'PageCache bilinmeyen sorgu parametreli isteği kaydetmez');
+$_SERVER['REQUEST_URI'] = '/ara?utm_source=haber';
+check(\App\Core\PageCache::key() === null, 'PageCache izlenme parametresini bilinmeyen sayar ve kaydetmez');
+$_SERVER['REQUEST_URI'] = '/ara?q=merhaba';
+$knownKey = \App\Core\PageCache::key();
+$_SERVER['REQUEST_URI'] = '/ara?q=dunya';
+$otherKnownKey = \App\Core\PageCache::key();
+check(is_string($knownKey) && is_string($otherKnownKey) && $knownKey !== $otherKnownKey, 'PageCache bilinen arama parametresini anahtara katar ve değere göre ayırır');
+$pruneKeys = [];
+for ($pruneIndex = 0; $pruneIndex < 4; $pruneIndex++) {
+    $pruneKey = md5('tamio-prune-' . $pruneIndex);
+    $pruneKeys[] = $pruneKey;
+    \App\Core\PageCache::set($pruneKey, str_repeat('p', 3 * 1024 * 1024));
+    @touch($tmpStorage . '/cache/pages/' . $pruneKey . '.html', time() - 1000 + $pruneIndex);
+}
+$pruneTotal = 0;
+foreach (glob($tmpStorage . '/cache/pages/*.html') ?: [] as $pruneFile) {
+    $pruneTotal += (int) filesize($pruneFile);
+}
+check($pruneTotal <= \App\Core\PageCache::MAX_TOTAL_BYTES, 'PageCache toplam boyutu sınırı aşmaz');
+check(!is_file($tmpStorage . '/cache/pages/' . $pruneKeys[0] . '.html') && is_file($tmpStorage . '/cache/pages/' . $pruneKeys[3] . '.html'), 'PageCache sınır aşılınca en eski dosyayı temizler, yeni dosyayı korur');
 
 // Tema özelleştirme: palet varsayılanı, eski ayarların taşınması ve tema başına JSON.
 check(\App\Core\Theme::customizeDefaults('minimal')['font'] === 'sans', 'Sans-serif paletli temanın varsayılan yazı tipi sans olur');

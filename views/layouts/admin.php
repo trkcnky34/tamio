@@ -185,6 +185,7 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
     </aside>
     <div class="admin-main">
         <header class="admin-topbar">
+            <button type="button" class="mobile-nav-toggle" id="mobile-nav-toggle" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Menüyü aç"><span aria-hidden="true">☰</span> Menü</button>
             <div class="topbar-context"><span class="topbar-eyebrow">Yönetim</span><h1><?= e($pageTitle) ?></h1></div>
             <div class="topbar-actions">
                 <?php if ($isEditor): ?>

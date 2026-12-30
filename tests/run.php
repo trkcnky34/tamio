@@ -293,6 +293,11 @@ preg_match('/<script type="application\/ld\+json" nonce="([^"]+)"/', $body, $fir
 [$status, $cachedHome] = http_request('GET', $base . '/');
 preg_match('/<script type="application\/ld\+json" nonce="([^"]+)"/', $cachedHome, $secondNonce);
 check($status === 200 && isset($firstNonce[1], $secondNonce[1]) && $firstNonce[1] !== $secondNonce[1], 'Public cache refreshes CSP nonces per request');
+$cacheFilesBefore = count(glob($tmp . '/cache/pages/*.html') ?: []);
+[$status] = http_request('GET', $base . '/?bilinmeyen_parametre=1');
+check($status === 200 && count(glob($tmp . '/cache/pages/*.html') ?: []) === $cacheFilesBefore, 'Bilinmeyen parametreli istek sayfa önbelleğine yazılmaz');
+[$status, $searchBody] = http_request('GET', $base . '/ara?q=PHP');
+check($status === 200 && str_contains($searchBody, 'PHP'), 'Bilinen arama parametresiyle önbellek çalışır');
 
 [$status, $body] = http_request('GET', $base . '/sitemap.xml');
 check($status === 200 && str_contains($body, '<loc>'), 'sitemap.xml geçerli ve adres içerir');
@@ -577,6 +582,9 @@ $wxrStepToken = csrf_token($body);
 check($status === 302 && str_contains((string) $wxrLoc, '/admin/icerik/wxr?job=' . $wxrJob), 'WXR ilk parça işleme yönlendirir');
 [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
 check($status === 200 && str_contains($body, '2 / 3') && str_contains($body, 'Sonraki parçayı işle'), 'WXR parça parça işlenir ve kaldığı yerden devam düğmesi görünür');
+$wxrStateAfterFirst = json_decode((string) @file_get_contents($tmp . '/imports/' . $wxrJob . '/state.json'), true);
+check(is_array($wxrStateAfterFirst) && (int) ($wxrStateAfterFirst['chunk_size'] ?? 0) > 2, 'WXR parça boyutu hızlı işlenen parçadan sonra büyür');
+check(str_contains($body, 'role="progressbar"') && str_contains($body, 'data-wxr-pause') && str_contains($body, 'data-wxr-form'), 'WXR ekranı ilerleme çubuğu, duraklat düğmesi ve otomatik ilerleme formu içerir');
 [$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'Yarım kalan WXR aktarımı') && str_contains($body, 'deneme.xml'), 'Yarım kalan WXR aktarımı içerik sayfasından sürdürülebilir');
 [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $wxrJob, null, $sessionCookie);
@@ -679,6 +687,61 @@ $wxrProbe = new PDO('sqlite:' . $dbPath);
 $ssrfFeatured = (string) $wxrProbe->query("SELECT featured_image FROM posts WHERE slug = 'guvenli-gorsel'")->fetchColumn();
 $wxrProbe = null;
 check($ssrfJob !== '' && $ssrfFeatured === '', 'WXR güvenli olmayan görsel adresi (file://) indirilmez');
+
+// WXR tek istekte JSON yanıtıyla ilerler (JavaScript otomatik ilerleme ucu).
+$jsonWxrXml = '<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>JSON</title><link>https://eski.example</link><item><title>JSON WXR Yazısı</title><link>https://eski.example/json-wxr-yazi/</link><dc:creator>admin</dc:creator><content:encoded><![CDATA[<p>JSON ilerleme</p>]]></content:encoded><wp:post_name>json-wxr-yazi</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type></item></channel></rss>';
+[$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+$jsonWxrToken = csrf_token($body);
+[$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $jsonWxrToken], 'wxr_file', 'json.xml', $jsonWxrXml, $sessionCookie);
+parse_str((string) parse_url((string) $loc, PHP_URL_QUERY), $jsonWxrQuery);
+$jsonWxrJob = (string) ($jsonWxrQuery['job'] ?? '');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $jsonWxrJob, null, $sessionCookie);
+$jsonWxrStepToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => $jsonWxrStepToken, 'job' => $jsonWxrJob]), $sessionCookie, "Accept: application/json\r\n");
+$jsonWxrResult = json_decode((string) $body, true);
+check($status === 200 && is_array($jsonWxrResult) && ($jsonWxrResult['ok'] ?? false) === true && ($jsonWxrResult['state']['stage'] ?? '') === 'done' && (int) ($jsonWxrResult['state']['processed'] ?? 0) === 1, 'WXR parça ucu JSON yanıtıyla tamamlanma durumunu döndürür');
+
+// Görsel indirme sınırı 10 MB'dır: 2 MB üzerindeki geçerli görsel WXR ile içe aktarılır.
+$limitDir = $uploads . '/limits';
+if (!is_dir($limitDir)) {
+    mkdir($limitDir, 0775, true);
+}
+$bigImageFile = $limitDir . '/big-noise.png';
+if (function_exists('imagecreatetruecolor')) {
+    $bigImage = imagecreatetruecolor(1000, 1000);
+    mt_srand(20261230);
+    for ($by = 0; $by < 1000; $by += 2) {
+        for ($bx = 0; $bx < 1000; $bx += 2) {
+            $color = imagecolorallocate($bigImage, mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255));
+            imagefilledrectangle($bigImage, $bx, $by, $bx + 1, $by + 1, $color);
+        }
+    }
+    imagepng($bigImage, $bigImageFile, 0);
+    imagedestroy($bigImage);
+}
+$bigImageSize = is_file($bigImageFile) ? (int) filesize($bigImageFile) : 0;
+if ($bigImageSize > 2 * 1024 * 1024) {
+    $bigUrl = htmlspecialchars($base . '/uploads/limits/big-noise.png', ENT_QUOTES | ENT_XML1, 'UTF-8');
+    $bigWxrXml = '<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Büyük</title><link>https://eski.example</link><item><title>Büyük Görselli Yazı</title><link>https://eski.example/buyuk-gorsel/</link><dc:creator>admin</dc:creator><content:encoded><![CDATA[<p>Büyük görsel</p>]]></content:encoded><wp:post_name>buyuk-gorsel</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type><wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value>900</wp:meta_value></wp:postmeta></item><item><title>Büyük Görsel</title><wp:post_id>900</wp:post_id><wp:post_type>attachment</wp:post_type><wp:status>inherit</wp:status><wp:attachment_url>' . $bigUrl . '</wp:attachment_url></item></channel></rss>';
+    [$status, $body] = http_request('GET', $base . '/admin/icerik', null, $sessionCookie);
+    $bigToken = csrf_token($body);
+    [$status, $body, $c, $loc] = http_multipart($base . '/admin/icerik/wxr/onizleme', ['_token' => $bigToken], 'wxr_file', 'buyuk.xml', $bigWxrXml, $sessionCookie);
+    parse_str((string) parse_url((string) $loc, PHP_URL_QUERY), $bigQuery);
+    $bigJob = (string) ($bigQuery['job'] ?? '');
+    [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $bigJob, null, $sessionCookie);
+    for ($bigRun = 0; $bigRun < 5 && (str_contains($body, 'İçe aktarmayı başlat') || str_contains($body, 'Sonraki parçayı işle')); $bigRun++) {
+        http_request('POST', $base . '/admin/icerik/wxr/isle', http_build_query(['_token' => csrf_token($body), 'job' => $bigJob]), $sessionCookie);
+        [$status, $body] = http_request('GET', $base . '/admin/icerik/wxr?job=' . $bigJob, null, $sessionCookie);
+    }
+    $bigProbe = new PDO('sqlite:' . $dbPath);
+    $bigFeatured = (string) $bigProbe->query("SELECT featured_image FROM posts WHERE slug = 'buyuk-gorsel'")->fetchColumn();
+    $bigProbe = null;
+    check($bigImageSize > 2 * 1024 * 1024 && str_starts_with($bigFeatured, '/uploads/') && is_file($uploads . substr($bigFeatured, strlen('/uploads'))), 'WXR 2 MB üzerindeki görseli 10 MB sınırıyla indirip medyaya kaydeder');
+} else {
+    check(false, 'Büyük sınır testi görseli üretilemedi');
+}
+@unlink($bigImageFile);
+@rmdir($limitDir);
 
 // ---- Paket 5: Bileşenler (kenar çubuğu + alt alan, sıralama, temizleme) ----
 [$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);

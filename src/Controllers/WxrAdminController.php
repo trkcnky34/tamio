@@ -65,18 +65,33 @@ final class WxrAdminController extends AdminController
     public function process(): void
     {
         verify_csrf();
+        $wantsJson = str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+            || (string) ($_POST['format'] ?? '') === 'json';
         $token = trim((string) ($_POST['job'] ?? ''));
         $state = $token !== '' ? WxrImporter::loadState($token) : null;
         if ($state === null) {
+            if ($wantsJson) {
+                $this->json(['ok' => false, 'error' => 'Aktarım işi bulunamadı.'], 404);
+                return;
+            }
             flash('error', 'Aktarım işi bulunamadı.');
             redirect('/admin/icerik');
         }
         $result = WxrImporter::processChunk($token);
         if (empty($result['ok']) || !isset($result['state'])) {
-            flash('error', (string) ($result['error'] ?? 'Aktarım parçası işlenemedi.'));
+            $error = (string) ($result['error'] ?? 'Aktarım parçası işlenemedi.');
+            if ($wantsJson) {
+                $this->json(['ok' => false, 'error' => $error, 'state' => WxrImporter::loadState($token)], 200);
+                return;
+            }
+            flash('error', $error);
             redirect('/admin/icerik/wxr?job=' . $token);
         }
         $updated = $result['state'];
+        if ($wantsJson) {
+            $this->json(['ok' => true, 'state' => $updated]);
+            return;
+        }
         if (($updated['stage'] ?? '') === 'done') {
             flash('success', 'WXR aktarımı tamamlandı: ' . (int) ($updated['created'] ?? 0) . ' içerik oluşturuldu, '
                 . (int) ($updated['skipped'] ?? 0) . ' mevcut kayıt atlandı.');
@@ -84,6 +99,15 @@ final class WxrAdminController extends AdminController
             flash('success', 'Parça işlendi: ' . (int) ($updated['processed'] ?? 0) . ' / ' . (int) ($updated['total'] ?? 0) . '.');
         }
         redirect('/admin/icerik/wxr?job=' . $token);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function json(array $data, int $status = 200): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
     }
 
     public function cancel(): void

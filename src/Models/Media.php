@@ -149,12 +149,13 @@ final class Media
         if ($url === '' || !Security::isSafeUrl($url, ['http', 'https']) || !Security::isSafeExternalUrl($url, ['http', 'https'])) {
             return [null, 'Güvenli olmayan görsel adresi.'];
         }
-        $data = HttpClient::get($url, 20, 0);
+        $maxImageBytes = 10 * 1024 * 1024;
+        $data = HttpClient::get($url, 20, 0, $maxImageBytes);
         if (!is_string($data) || $data === '') {
             return [null, 'Görsel indirilemedi.'];
         }
-        if (strlen($data) > (int) config('upload_max_bytes', 5 * 1024 * 1024)) {
-            return [null, 'Görsel en fazla 5 MB olabilir.'];
+        if (strlen($data) > $maxImageBytes) {
+            return [null, 'Görsel en fazla 10 MB olabilir.'];
         }
         $info = @getimagesizefromstring($data);
         $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';

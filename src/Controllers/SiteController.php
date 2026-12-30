@@ -532,8 +532,8 @@ final class SiteController
         $canCache = $template !== 'site/post'
             && \App\Core\Auth::user() === null
             && empty($_SESSION['_flash'] ?? []);
-        $key = PageCache::key();
-        if ($canCache) {
+        $key = $canCache ? PageCache::key() : null;
+        if ($key !== null) {
             $cached = PageCache::get($key);
             if ($cached !== null) {
                 echo $cached;
@@ -543,7 +543,7 @@ final class SiteController
         ob_start();
         view($template, $data, $layout);
         $output = (string) ob_get_clean();
-        if ($canCache) {
+        if ($key !== null) {
             PageCache::set($key, $output);
         }
         echo $output;
