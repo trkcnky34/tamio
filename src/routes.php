@@ -145,6 +145,10 @@ $router->post('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 
 
 // Ayarlar
 $router->get('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'index']);
+$router->get('/admin/bilesenler', [App\Controllers\WidgetAdminController::class, 'index']);
+$router->post('/admin/bilesenler/ekle', [App\Controllers\WidgetAdminController::class, 'add']);
+$router->post('/admin/bilesenler/sil', [App\Controllers\WidgetAdminController::class, 'delete']);
+$router->post('/admin/bilesenler/tasi', [App\Controllers\WidgetAdminController::class, 'move']);
 $router->get('/admin/menuler', [App\Controllers\MenuAdminController::class, 'index']);
 $router->post('/admin/menuler', [App\Controllers\MenuAdminController::class, 'store']);
 $router->post('/admin/menuler/{id}/sil', [App\Controllers\MenuAdminController::class, 'delete']);

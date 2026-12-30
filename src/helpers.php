@@ -298,6 +298,12 @@ function ad_slot(string $name): string
     return AdSlot::render($name);
 }
 
+/** Kenar çubuğu/alt alan için özel bileşen HTML'i; kayıt yoksa null. */
+function widget_area(string $area): ?string
+{
+    return \App\Models\Widget::renderArea($area);
+}
+
 /** Sayfada AdSense betiği yüklenmeli mi? */
 function adsense_active(): bool
 {

@@ -137,6 +137,10 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
         </div>
         <?php if ($showSidebar): ?>
             <aside class="sidebar" aria-label="Kenar çubuğu">
+                <?php $sidebarWidgets = widget_area('sidebar'); ?>
+                <?php if ($sidebarWidgets !== null): ?>
+                    <?= $sidebarWidgets ?>
+                <?php else: ?>
                 <?= ad_slot('sidebar') ?>
                 <section class="widget">
                     <h2 class="widget-title">Kategoriler</h2>
@@ -183,12 +187,15 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
                         <li><a href="<?= e(url('/feed.xml')) ?>">RSS akışı</a></li>
                     </ul>
                 </section>
+                <?php endif; ?>
             </aside>
         <?php endif; ?>
     </div>
 </main>
 
 <footer class="site-footer">
+    <?php $footerWidgets = widget_area('footer'); ?>
+    <?php if ($footerWidgets !== null && trim($footerWidgets) !== ''): ?><div class="container footer-widgets" aria-label="Alt bileşenler"><?= $footerWidgets ?></div><?php endif; ?>
     <div class="container footer-inner">
         <div class="footer-about">
             <strong><?= e($siteTitle) ?></strong>

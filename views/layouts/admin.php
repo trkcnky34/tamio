@@ -146,6 +146,7 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
                     <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Site ve sistem</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
                     <div class="nav-group-items">
                         <?php $navLink('Görünüm', '/admin/temalar', '▦', ['/admin/temalar', '/admin/tema-ozellestir', '/admin/menuler']); ?>
+                        <?php $navLink('Bileşenler', '/admin/bilesenler', '▥'); ?>
                         <?php $navLink('Reklamlar', '/admin/reklamlar', '▱'); ?>
                         <?php $navLink('Kullanıcılar', '/admin/kullanicilar', '♙'); ?>
                         <?php $navLink('Ayarlar', '/admin/ayarlar', '⚙', ['/admin/ayarlar', '/admin/icerik', '/admin/yedekler', '/admin/guncelleme', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/eklentiler']); ?>

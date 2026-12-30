@@ -135,6 +135,8 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
 </main>
 
 <footer class="site-footer">
+    <?php $footerWidgets = widget_area('footer'); ?>
+    <?php if ($footerWidgets !== null && trim($footerWidgets) !== ''): ?><div class="container footer-widgets" aria-label="Alt bileşenler"><?= $footerWidgets ?></div><?php endif; ?>
     <div class="container footer-inner">
         <div class="footer-about">
             <strong><?= e($siteTitle) ?></strong>

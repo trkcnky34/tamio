@@ -126,6 +126,8 @@ if ($basePrefix !== '' && str_starts_with($currentPath, $basePrefix)) {
 <?php if ($footerAd !== ''): ?><div class="container container-ad"><?= $footerAd ?></div><?php endif; ?>
 
 <footer class="site-footer">
+    <?php $footerWidgets = widget_area('footer'); ?>
+    <?php if ($footerWidgets !== null && trim($footerWidgets) !== ''): ?><div class="container footer-widgets" aria-label="Alt bileşenler"><?= $footerWidgets ?></div><?php endif; ?>
     <div class="container min-footer">
         <span>&copy; <?= date('Y') ?> <?= e($siteTitle) ?></span>
         <nav aria-label="Alt bağlantılar">

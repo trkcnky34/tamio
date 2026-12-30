@@ -642,6 +642,46 @@ $ssrfFeatured = (string) $wxrProbe->query("SELECT featured_image FROM posts WHER
 $wxrProbe = null;
 check($ssrfJob !== '' && $ssrfFeatured === '', 'WXR güvenli olmayan görsel adresi (file://) indirilmez');
 
+// ---- Paket 5: Bileşenler (kenar çubuğu + alt alan, sıralama, temizleme) ----
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Bileşenler') && str_contains($body, 'Kenar çubuğu') && str_contains($body, 'Alt alan'), 'Bileşenler sayfası açılır');
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Kategoriler') && str_contains($body, 'Popüler Yazılar'), 'Özel bileşen yokken varsayılan kenar çubuğu görünümü korunur');
+[$status, $body] = http_request('POST', $base . '/admin/bilesenler/ekle', http_build_query(['area' => 'sidebar', 'type' => 'text', 'title' => 'Yetkisiz', 'text' => 'x']), $sessionCookie);
+check($status === 419, 'Bileşen eklemede CSRF koruması vardır');
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+$widgetToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/bilesenler/ekle', http_build_query(['_token' => $widgetToken, 'area' => 'sidebar', 'type' => 'text', 'title' => 'Özel Metin', 'text' => '<p>Merhaba bileşen</p><script>alert(9)</script>']), $sessionCookie);
+check($status === 302, 'Kenar çubuğu metin bileşeni eklenir');
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Özel Metin') && str_contains($body, 'Merhaba bileşen') && !str_contains($body, 'alert(9)') && !str_contains($body, 'Popüler Yazılar'), 'Özel bileşenler varsayılan kenar çubuğunun yerini alır ve metin temizlenir');
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+$widgetToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/bilesenler/ekle', http_build_query(['_token' => $widgetToken, 'area' => 'sidebar', 'type' => 'latest', 'title' => '', 'text' => '']), $sessionCookie);
+$widgetProbe = new PDO('sqlite:' . $dbPath);
+$widgetList = json_decode((string) $widgetProbe->query("SELECT value FROM settings WHERE key = 'widgets_sidebar'")->fetchColumn(), true);
+$widgetProbe = null;
+$latestWidgetId = '';
+foreach ((array) $widgetList as $widgetItem) {
+    if (is_array($widgetItem) && ($widgetItem['type'] ?? '') === 'latest') {
+        $latestWidgetId = (string) ($widgetItem['id'] ?? '');
+    }
+}
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+$widgetToken = csrf_token($body);
+http_request('POST', $base . '/admin/bilesenler/tasi', http_build_query(['_token' => $widgetToken, 'area' => 'sidebar', 'id' => $latestWidgetId, 'direction' => 'up']), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+$latestPos = strpos($body, 'Son Yazılar');
+$textPos = strpos($body, 'Özel Metin');
+check($latestWidgetId !== '' && $latestPos !== false && $textPos !== false && $latestPos < $textPos, 'Bileşen sırası panelden yukarı taşınınca ön yüze yansır');
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+$widgetToken = csrf_token($body);
+http_request('POST', $base . '/admin/bilesenler/ekle', http_build_query(['_token' => $widgetToken, 'area' => 'footer', 'type' => 'text', 'title' => 'Alt Bileşen', 'text' => 'Alt metin']), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Alt Bileşen') && str_contains($body, 'Alt metin') && str_contains($body, 'footer-widgets'), 'Alt alan bileşeni ön yüz alt bilgide görünür');
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $authorCookie);
+check($status === 403, 'Yazar bileşen yönetimine erişemez (403)');
+
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
 $catToken = csrf_token($body);

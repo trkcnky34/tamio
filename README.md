@@ -39,6 +39,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - İçe/dışa aktarım (JSON), WordPress (WXR) aktarımı (önizleme, parça parça işleme, kaldığı yerden devam, kopya/XXE/SSRF korumaları, eski adreslerden 301), denetim günlüğü, API token’ları, webhook’lar (kuyruk, test, yeniden deneme), eklentiler, yedek oluşturma/indirme/geri yükleme
 - Güncelleme: panelden zip ile güncelleme, GitHub sürüm bildirimi (kendiliğinden kurulum yok), güncelleme öncesi veritabanı + kod yedeği, bakım modu, bütünlük denetimi ve hatalı güncellemede otomatik geri dönüş
 - Eklenti altyapısı: head, içerik öncesi/sonrası, içerik filtresi, yazı kaydetme/yayınlama, yorum, panel menüsü, ayar sayfası ve zamanlanmış görev kancaları; hatalı eklenti otomatik devre dışı kalır ve panelde uyarı verir (bkz. `EKLENTI.md`)
+- Bileşenler: kenar çubuğu ve alt alan için panelden eklenip sıralanabilen son/popüler yazılar, kategoriler, metin, sosyal bağlantılar ve reklam bileşenleri; özel bileşen yoksa mevcut görünüm korunur
 - Hesabım: şifre değiştirme, 2FA yönetimi
 - Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
 - Kenar çubuğu: grup başlıklarını aç/kapat ve simge moduna daraltma (tercih tarayıcıda saklanır)

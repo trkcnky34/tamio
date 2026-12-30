@@ -332,6 +332,14 @@ input[type="text"], input[type="search"], input[type="email"], input[type="url"]
 .footer-meta { display: flex; flex-direction: column; gap: 10px; font-size: .85rem; color: #a4b6aa; }
 .footer-links { display: flex; flex-wrap: wrap; gap: 14px; }
 .footer-meta p { margin: 0; }
+.footer-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; padding-top: 34px; padding-bottom: 6px; }
+.footer-widgets .widget { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
+.footer-widgets .widget-title { color: #fff; }
+.footer-widgets .widget-list a, .footer-widgets .widget-text-body a { color: #d6d3d1; }
+.footer-widgets .widget-list .count, .footer-widgets .widget-posts time { color: #a4b6aa; }
+.footer-widgets .widget-text-body { color: #d6d3d1; font-size: .92rem; }
+.footer-widgets .muted { color: #a4b6aa; }
+.footer-widgets .widget-ad { background: transparent; border: 0; padding: 0; }
 
 /* Single post: okunaklı ölçüde ortalanmış yazı sütunu */
 .breadcrumbs, .post-header, .post-featured, .prose, .post-tags, .share-buttons, .comments, .related {
