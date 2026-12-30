@@ -280,4 +280,115 @@
             }
         });
     });
+
+    // ---- Medya kırpma diyaloğu ----
+    (function () {
+        var dialog = document.getElementById('crop-dialog');
+        var form = document.getElementById('crop-form');
+        var stage = document.getElementById('crop-stage');
+        var img = document.getElementById('crop-image');
+        var box = document.getElementById('crop-box');
+        var info = document.getElementById('crop-info');
+        var errorBox = document.getElementById('crop-error');
+        var pathInput = document.getElementById('crop-path');
+        var cancelBtn = document.getElementById('crop-cancel');
+        if (!dialog || !form || !stage || !img || !box || !pathInput) return;
+        var fields = {
+            x: document.getElementById('crop-x'),
+            y: document.getElementById('crop-y'),
+            w: document.getElementById('crop-w'),
+            h: document.getElementById('crop-h')
+        };
+        var selection = null;
+        var dragStart = null;
+
+        function clamp01(value) { return Math.max(0, Math.min(1, value)); }
+
+        function syncBox() {
+            if (!selection) {
+                box.hidden = true;
+                if (info) info.textContent = '';
+                Object.keys(fields).forEach(function (key) { if (fields[key]) fields[key].value = ''; });
+                return;
+            }
+            var rect = img.getBoundingClientRect();
+            var stageRect = stage.getBoundingClientRect();
+            var left = rect.left - stageRect.left;
+            var top = rect.top - stageRect.top;
+            box.hidden = false;
+            box.style.left = (left + selection.x * rect.width) + 'px';
+            box.style.top = (top + selection.y * rect.height) + 'px';
+            box.style.width = (selection.w * rect.width) + 'px';
+            box.style.height = (selection.h * rect.height) + 'px';
+            if (fields.x) fields.x.value = selection.x.toFixed(4);
+            if (fields.y) fields.y.value = selection.y.toFixed(4);
+            if (fields.w) fields.w.value = selection.w.toFixed(4);
+            if (fields.h) fields.h.value = selection.h.toFixed(4);
+            if (info) info.textContent = 'Seçilen alan: %' + Math.round(selection.w * 100) + ' × %' + Math.round(selection.h * 100);
+        }
+
+        function pointToImage(event) {
+            var rect = img.getBoundingClientRect();
+            return {
+                x: clamp01((event.clientX - rect.left) / Math.max(1, rect.width)),
+                y: clamp01((event.clientY - rect.top) / Math.max(1, rect.height))
+            };
+        }
+
+        stage.addEventListener('pointerdown', function (event) {
+            if (!img.complete || img.naturalWidth === 0) return;
+            var rect = img.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return;
+            event.preventDefault();
+            dragStart = pointToImage(event);
+            selection = { x: dragStart.x, y: dragStart.y, w: 0, h: 0 };
+            if (stage.setPointerCapture) {
+                try { stage.setPointerCapture(event.pointerId); } catch (e) {}
+            }
+            syncBox();
+        });
+        stage.addEventListener('pointermove', function (event) {
+            if (!dragStart) return;
+            var p = pointToImage(event);
+            selection = {
+                x: Math.min(dragStart.x, p.x),
+                y: Math.min(dragStart.y, p.y),
+                w: Math.abs(p.x - dragStart.x),
+                h: Math.abs(p.y - dragStart.y)
+            };
+            syncBox();
+        });
+        function endDrag() { dragStart = null; }
+        stage.addEventListener('pointerup', endDrag);
+        stage.addEventListener('pointercancel', endDrag);
+
+        document.querySelectorAll('[data-media-crop]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                pathInput.value = button.dataset.path || '';
+                img.src = button.dataset.src || '';
+                selection = null;
+                if (errorBox) errorBox.hidden = true;
+                syncBox();
+                if (typeof dialog.showModal === 'function') dialog.showModal();
+                else dialog.setAttribute('open', '');
+            });
+        });
+        if (cancelBtn) cancelBtn.addEventListener('click', function () {
+            if (typeof dialog.close === 'function') dialog.close();
+            else dialog.removeAttribute('open');
+        });
+        img.addEventListener('load', syncBox);
+        window.addEventListener('resize', syncBox);
+        form.addEventListener('submit', function (event) {
+            if (!selection || selection.w < 0.05 || selection.h < 0.05) {
+                event.preventDefault();
+                if (errorBox) {
+                    errorBox.textContent = 'Görsel üzerinde en az %5 büyüklüğünde bir alan seçin.';
+                    errorBox.hidden = false;
+                }
+                return;
+            }
+            if (errorBox) errorBox.hidden = true;
+        });
+    })();
 })();

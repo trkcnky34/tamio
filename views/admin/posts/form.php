@@ -297,6 +297,7 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <input id="featured_image" type="file" name="featured_image" accept="image/jpeg,image/png,image/webp,image/gif"<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
                     <label class="field-label" for="featured_image_url">veya görsel adresi</label>
                     <input id="featured_image_url" type="text" name="featured_image_url" value="<?= e($featured) ?>" maxlength="500" placeholder="https://... veya /uploads/..."<?= $fieldAttrs('featured_image_url', 'featured_image') ?>>
+                    <button type="button" id="featured-pick" class="btn btn-ghost btn-sm">Kütüphaneden seç</button>
                 </div>
                 <?php if ($featured !== ''): ?>
                     <label class="check-row"><input type="checkbox" name="remove_image" value="1"> Görseli kaldır</label>
@@ -346,9 +347,30 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 
 <dialog id="media-dialog" class="dialog media-dialog" aria-labelledby="media-dialog-title">
     <h2 id="media-dialog-title" class="dialog-title">Medya kütüphanesinden görsel ekle</h2>
+    <div class="media-filters">
+        <label class="field-label" for="media-search">Ara</label>
+        <input id="media-search" type="search" placeholder="Ad veya alt metin" autocomplete="off">
+        <label class="field-label" for="media-type">Tür</label>
+        <select id="media-type">
+            <option value="">Tümü</option>
+            <option value="jpg">JPEG</option>
+            <option value="png">PNG</option>
+            <option value="webp">WebP</option>
+            <option value="gif">GIF</option>
+        </select>
+        <label class="field-label" for="media-date-from">Tarih (başlangıç)</label>
+        <input id="media-date-from" type="date">
+        <label class="field-label" for="media-date-to">Tarih (bitiş)</label>
+        <input id="media-date-to" type="date">
+    </div>
     <p id="media-state" class="hint" role="status" aria-live="polite"></p>
+    <div id="media-selected-wrap" class="media-selected-wrap" hidden>
+        <p class="hint">Seçilenler: sürükleyerek veya oklarla sıralayın.</p>
+        <ol id="media-selected" class="media-selected"></ol>
+    </div>
     <div id="media-list" class="media-list" role="group" aria-label="Yüklenmiş görseller"></div>
     <div class="dialog-actions">
+        <button type="button" id="media-confirm" class="btn btn-primary" hidden>Seçilenleri ekle</button>
         <button type="button" id="media-close" class="btn btn-ghost">Kapat</button>
     </div>
 </dialog>

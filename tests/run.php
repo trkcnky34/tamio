@@ -1363,6 +1363,124 @@ if ($oldPath !== '' && $newPath !== '') {
     }
 }
 
+// ---- Paket 3: medya filtreleri, kullanılmayanlar listesi ve kırpma ----
+if (function_exists('imagecreatetruecolor')) {
+    [$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    $cropToken = csrf_token($body);
+    $cropImage = imagecreatetruecolor(40, 30);
+    $cropBg = imagecolorallocate($cropImage, 200, 30, 30);
+    imagefill($cropImage, 0, 0, $cropBg);
+    ob_start();
+    imagepng($cropImage);
+    $cropPng = (string) ob_get_clean();
+    [$status, $body, $c, $loc] = http_multipart($base . '/admin/medya/yukle/json', ['_token' => $cropToken], 'featured_image', 'crop-source.png', $cropPng, $sessionCookie);
+    $cropUpload = json_decode((string) $body, true);
+    $cropSrc = is_array($cropUpload) ? (string) ($cropUpload['path'] ?? '') : '';
+    check($status === 200 && $cropSrc !== '' && is_file($uploads . preg_replace('#^/uploads#', '', $cropSrc)), 'Kırpma testi için 40×30 görsel geçici klasöre yüklenir');
+
+    $cropBase = basename($cropSrc);
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?q=' . urlencode($cropBase), null, $sessionCookie);
+    $cropList = json_decode((string) $body, true);
+    check(
+        $status === 200 && count($cropList['items'] ?? []) === 1 && ($cropList['items'][0]['path'] ?? '') === $cropSrc
+            && (int) ($cropList['items'][0]['width'] ?? 0) === 40 && (int) ($cropList['items'][0]['height'] ?? 0) === 30,
+        'Medya listesi arama filtresi ada göre eşleşen tek görseli döner'
+    );
+    $cropExt = strtolower(pathinfo($cropSrc, PATHINFO_EXTENSION));
+    $otherType = $cropExt === 'jpg' ? 'png' : 'jpg';
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?q=' . urlencode($cropBase) . '&type=' . $cropExt, null, $sessionCookie);
+    $cropSameList = json_decode((string) $body, true);
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?q=' . urlencode($cropBase) . '&type=' . $otherType, null, $sessionCookie);
+    $cropOtherList = json_decode((string) $body, true);
+    check(count($cropSameList['items'] ?? []) === 1 && count($cropOtherList['items'] ?? []) === 0, 'Medya listesi tür filtresi doğru türü içerir, diğer türü dışarıda bırakır');
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?type=' . $cropExt . '&from=' . date('Y-m-d') . '&to=' . date('Y-m-d'), null, $sessionCookie);
+    $cropDateToday = json_decode((string) $body, true);
+    $cropTodayPaths = array_column($cropDateToday['items'] ?? [], 'path');
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?q=' . urlencode($cropBase) . '&from=2099-01-01', null, $sessionCookie);
+    $cropFuture = json_decode((string) $body, true);
+    check(in_array($cropSrc, $cropTodayPaths, true) && count($cropFuture['items'] ?? []) === 0, 'Medya listesi tarih filtresi bugünü içerir, geleceği dışarıda bırakır');
+
+    [$status, $body] = http_request('GET', $base . '/admin/medya?filtre=kullanilmayan', null, $sessionCookie);
+    check(
+        $status === 200 && str_contains($body, 'Kullanılmayanlar') && str_contains($body, $cropBase) && str_contains($body, 'Kullanılmıyor'),
+        'Kullanılmayan görseller sayfası yeni yüklenen kullanılmayan görseli listeler'
+    );
+    check(is_file($uploads . preg_replace('#^/uploads#', '', $cropSrc)), 'Kullanılmayanlar sayfasını açmak görseli silmez (otomatik silme yok)');
+
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie);
+    $beforeCropList = json_decode((string) $body, true);
+    $beforePaths = array_column($beforeCropList['items'] ?? [], 'path');
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/medya/kirp', http_build_query([
+        '_token' => $cropToken,
+        'path' => $cropSrc,
+        'x' => '0.25', 'y' => '0.25', 'w' => '0.5', 'h' => '0.5',
+    ]), $sessionCookie);
+    [$statusAfter, $bodyAfter] = http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie);
+    $afterCropList = json_decode((string) $bodyAfter, true);
+    $newCropItems = array_values(array_filter($afterCropList['items'] ?? [], static fn (array $item): bool => !in_array($item['path'], $beforePaths, true)));
+    $newCrop = $newCropItems[0] ?? null;
+    check(
+        $status === 302 && $statusAfter === 200 && count($newCropItems) === 1 && is_array($newCrop)
+            && (int) ($newCrop['width'] ?? 0) === 20 && (int) ($newCrop['height'] ?? 0) === 15,
+        'Görsel kırpma yeni bir 20×15 kopya üretir ve yönlendirir'
+    );
+    check(is_file($uploads . preg_replace('#^/uploads#', '', $cropSrc)), 'Kırpma özgün görseli silmez');
+    [$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    check(str_contains($body, 'Görsel kırpıldı'), 'Kırpma sonrası başarı bildirimi gösterilir');
+
+    [$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    $cropToken2 = csrf_token($body);
+    $countBeforeInvalid = count($afterCropList['items'] ?? []);
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/medya/kirp', http_build_query([
+        '_token' => $cropToken2,
+        'path' => $cropSrc,
+        'x' => '0', 'y' => '0', 'w' => '0.01', 'h' => '0.5',
+    ]), $sessionCookie);
+    [$status2, $body2] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    $afterInvalidList = json_decode((string) (http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie)[1]), true);
+    check(
+        $status === 302 && $status2 === 200 && str_contains($body2, 'Geçersiz kırpma alanı')
+            && count($afterInvalidList['items'] ?? []) === $countBeforeInvalid,
+        'Geçersiz kırpma alanı (çok küçük) reddedilir ve yeni dosya üretmez'
+    );
+
+    $sentinelCrop = $uploads . '/../crop-sentinel.txt';
+    file_put_contents($sentinelCrop, 'preserve');
+    $beforeSentinelList = json_decode((string) (http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie)[1]), true);
+    [$status, $body, $c, $loc] = http_request('POST', $base . '/admin/medya/kirp', http_build_query([
+        '_token' => $cropToken2,
+        'path' => '/uploads/../crop-sentinel.txt',
+        'x' => '0', 'y' => '0', 'w' => '0.5', 'h' => '0.5',
+    ]), $sessionCookie);
+    [$status2, $body2] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+    $afterSentinelList = json_decode((string) (http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie)[1]), true);
+    check(
+        $status === 302 && str_contains($body2, 'Geçersiz görsel yolu')
+            && file_get_contents($sentinelCrop) === 'preserve'
+            && count($afterSentinelList['items'] ?? []) === count($beforeSentinelList['items'] ?? []),
+        'Kırpma yükleme klasörü dışındaki dosyayı reddeder'
+    );
+    @unlink($sentinelCrop);
+
+    $cropBeforeCsrf = json_decode((string) (http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie)[1]), true);
+    [$status, $body] = http_request('POST', $base . '/admin/medya/kirp', http_build_query([
+        'path' => $cropSrc,
+        'x' => '0', 'y' => '0', 'w' => '0.5', 'h' => '0.5',
+    ]), $sessionCookie);
+    $cropAfterCsrf = json_decode((string) (http_request('GET', $base . '/admin/medya/liste/json', null, $sessionCookie)[1]), true);
+    check(
+        $status === 419 && count($cropAfterCsrf['items'] ?? []) === count($cropBeforeCsrf['items'] ?? []),
+        'Kırpma isteği geçersiz CSRF belirtecini reddeder'
+    );
+
+    if (is_array($newCrop) && isset($newCrop['path'])) {
+        [$status, $body] = http_request('GET', $base . '/admin/medya', null, $sessionCookie);
+        $delToken = csrf_token($body);
+        http_request('POST', $base . '/admin/medya/sil', http_build_query(['_token' => $delToken, 'path' => $newCrop['path']]), $sessionCookie);
+        http_request('POST', $base . '/admin/medya/sil', http_build_query(['_token' => $delToken, 'path' => $cropSrc]), $sessionCookie);
+    }
+}
+
 // ---- Tema özelleştirme: varsayılanlar tema paletinden gelir, kayıt yalnızca o temayı etkiler ----
 [$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);
 $themeToken = csrf_token($body);

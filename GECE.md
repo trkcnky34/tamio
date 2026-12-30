@@ -2,6 +2,20 @@
 
 ## Gece 2
 
+### Paket 3 — Medya
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l`, `node --check public/assets/js/admin.js`, `node --check public/assets/js/editor.js`, `tests/run.php`, `tests/bot.php`, `tests/installer.php`, `tests/overflow.mjs` geçti. Tarayıcıda (Brave headless) 15 adımlı medya senaryosu geçti: seçicide arama ve tür filtresi, 390 px taşma yok, öne çıkan görselin kütüphaneden seçilmesi, galeri için çoklu seçim ve sıralamayla ekleme, kırpma diyaloğunun sürükleyerek alan seçmesi ve kırpılmış kopyanın kütüphaneye eklenmesi; `/admin/medya` 390/1280 px taşmıyor. 390 px seçici ve kırpma diyaloğu ekran görüntülerine bakıldı.
+- **Kararlar:**
+  - `Media::crop`: Görselin 0-1 oranındaki `x,y,w,h` dikdörtgenini GD ile kırpıp aynı klasöre yeni kopya olarak yazar; özgün dosya silinmez (geri alınabilir). En az %5 alan zorunlu, alan dışına taşma ve 8 px altı kopya reddedilir. JPEG/PNG kopyası WebP'ye (GD destekliyorsa) çevrilir; diğer türler kendi türünde kalır. Duyarlı varyantlar yeni kopya için de üretilir.
+  - `POST /admin/medya/kirp`: CSRF, düzenleyici yetkisi (mevcut denetleyici) ve `managedFilePath` yol doğrulaması; hata/başarı `flash` ile `/admin/medya` sayfasına döner.
+  - Medya sayfası: karta “Kırp” düğmesi ve sürükleyerek alan seçilen `#crop-dialog`; alan %5'ten küçükse istemcide uyarı verilir. “Kullanılmayanlar” sekmesi (`?filtre=kullanilmayan`) yalnızca listeler; otomatik silme yoktur, silme yine kullanıcı onaylı mevcut düğmeyle yapılır.
+  - `listJson`: `q` (ad veya alt metin, Türkçe duyarsız), `type` (jpg/jpeg→jpg, png, webp, gif), `from`/`to` (YYYY-MM-DD, `modified` tarihine göre) süzgeçleri; `Cache-Control: no-store`. JSON yanıtına artık `modified` ve `used` de eklenir (`fullPath`, `size`, `usedBy` çıkarılmaya devam eder).
+  - Editör seçici: arama/tür/tarih alanları; her kartta onay kutusu ve görsele tıklayarak seçme; seçilenler listesi (`#media-selected`) sürükle-bırak ve Yukarı/Aşağı/Kaldır düğmeleriyle sıralanır. “Galeri” bloğundaki “Kütüphaneden seç” çoklu seçim ve sıralı aktarım yapar; öne çıkan görsel panelindeki “Kütüphaneden seç” tek seçimle alanı doldurur. İçeriğe ekleme modunda çoklu seçim tek seferde eklenir.
+  - Galeri bloğu açılırken kütüphane diyaloğu üstte açılır; kapatınca galeri diyaloğu açık kalır.
+  - Regresyon testleri: kullanılmayanlar listesi, kullanılmayanlar sayfasının silmediği, arama/tür/tarih süzgeçleri, kırpmanın 20×15 kopya üretip özgünü koruması, çok küçük alan ve klasör dışı yol reddi, kırpma CSRF reddi; `bot.php` kırpma red doğrulamaları.
+- **Denenmeyenler:** Gerçek sürükle-bırak fare hareketiyle HTML5 `dragstart/drop` (sıralama düğmelerle tarayıcıda, sürükleme kodu incelemeyle doğrulandı); JPEG/GIF kırpma (PNG ile denendi, GD aynı yolu kullanır).
+
 ### Paket 2 — Görsel editör
 
 - **Durum:** Tamamlandı; bu kayıtla aynı commit'te.

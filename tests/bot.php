@@ -442,6 +442,12 @@ if (is_array($headlineRow)) {
 }
 check(\App\Models\Post::headline() === null, 'Manşet seçeneği kaldırılınca manşet kalmaz');
 
+// Medya kırpma doğrulamaları (dosya yazmadan reddedilen durumlar).
+$cropInvalidPath = \App\Models\Media::crop('/uploads/../../disarida.png', 0.1, 0.1, 0.5, 0.5);
+check($cropInvalidPath[0] === null && $cropInvalidPath[1] !== null, 'Medya kırpma yükleme dışındaki yolu reddeder');
+$cropInvalidRatios = \App\Models\Media::crop('/uploads/yok.png', 0.1, 0.1, 0.5, 0.5);
+check($cropInvalidRatios[0] === null && $cropInvalidRatios[1] !== null, 'Medya kırpma olmayan dosyayı reddeder');
+
 // Deprecation regresyonları: PHP 8.3+ uyumlu çağrılar.
 $auditSrc = (string) file_get_contents(dirname(__DIR__) . '/src/Controllers/AuditAdminController.php');
 check(str_contains($auditSrc, ", ',', '\"', '')"), 'fputcsv açık escape parametresiyle çağrılır');

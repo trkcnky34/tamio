@@ -560,6 +560,34 @@ dialog.dialog { animation: dialog-in .18s cubic-bezier(0.2, 0.7, 0.3, 1); }
 }
 .media-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .media-item-actions .table-action { display: inline-flex; flex: 1 1 auto; min-height: 24px; padding: 4px 6px; align-items: center; justify-content: center; }
+.media-filters {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 10px;
+}
+.media-filters .field-label { margin: 0 0 -4px; font-size: .74rem; color: var(--muted); }
+.media-filters input, .media-filters select { width: 100%; min-height: 38px; }
+.media-selected-wrap { margin-top: 10px; }
+.media-selected {
+    list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+    max-height: 160px; overflow: auto;
+}
+.media-selected-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: grab;
+}
+.media-selected-item.dragging { opacity: .55; }
+.media-selected-name { font-size: .78rem; overflow-wrap: anywhere; min-width: 0; }
+.media-selected-controls { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.media-selected-controls .table-action { min-height: 24px; padding: 4px 6px; }
+.media-item-pick { display: flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); min-height: 24px; }
+.media-item img { cursor: pointer; }
+.crop-dialog { max-width: 620px; }
+.crop-stage {
+    position: relative; display: inline-block; max-width: 100%; margin: 10px 0; overflow: hidden;
+    touch-action: none; user-select: none; border-radius: 8px; background: #f3f4f6;
+}
+.crop-stage img { display: block; max-width: 100%; max-height: 60vh; border-radius: 8px; }
+.crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(15, 23, 42, .45); pointer-events: none; }
+@media (max-width: 520px) { .media-filters { grid-template-columns: 1fr; } }
 .revision-list .table-action { min-height: 24px; padding: 4px 6px; }
 .editor-status {
     min-height: 1.3em; margin-top: 6px; font-size: .82rem; color: var(--muted);

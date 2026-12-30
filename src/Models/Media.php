@@ -477,6 +477,64 @@ final class Media
         }
     }
 
+    /**
+     * Görselden dikdörtgen bir alanı kırpıp yeni bir kopya olarak kaydeder; özgün dosya korunur.
+     * Oranlar 0-1 arasındadır (x, y, w, h).
+     *
+     * @return array{0: string|null, 1: string|null} [yeni yol, hata]
+     */
+    public static function crop(string $path, float $x, float $y, float $w, float $h): array
+    {
+        $full = self::managedFilePath($path);
+        if ($full === null) {
+            return [null, 'Geçersiz görsel yolu.'];
+        }
+        $info = @getimagesize($full);
+        if (!is_array($info)) {
+            return [null, 'Görsel okunamadı.'];
+        }
+        $width = (int) $info[0];
+        $height = (int) $info[1];
+        $mime = (string) ($info['mime'] ?? '');
+        $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+        if (!isset($allowed[$mime]) || $width < 1 || $height < 1) {
+            return [null, 'Desteklenmeyen görsel türü.'];
+        }
+        if (!is_finite($x) || !is_finite($y) || !is_finite($w) || !is_finite($h)
+            || $x < 0 || $y < 0 || $w < 0.05 || $h < 0.05 || $x + $w > 1.0001 || $y + $h > 1.0001) {
+            return [null, 'Geçersiz kırpma alanı. Alan görselin en az %5’i olmalı ve dışına taşmamalı.'];
+        }
+        $cx = (int) round($width * $x);
+        $cy = (int) round($height * $y);
+        $cw = (int) round($width * $w);
+        $ch = (int) round($height * $h);
+        $cx = max(0, min($width - 1, $cx));
+        $cy = max(0, min($height - 1, $cy));
+        $cw = max(1, min($width - $cx, $cw));
+        $ch = max(1, min($height - $cy, $ch));
+        if ($cw < 8 || $ch < 8) {
+            return [null, 'Kırpma alanı çok küçük.'];
+        }
+        $data = @file_get_contents($full);
+        $source = is_string($data) ? @imagecreatefromstring($data) : false;
+        if ($source === false) {
+            return [null, 'Görsel dosyası açılamadı.'];
+        }
+        $target = imagecreatetruecolor($cw, $ch);
+        if ($target === false) {
+            return [null, 'Kırpma görseli oluşturulamadı.'];
+        }
+        imagecopyresampled($target, $source, 0, 0, $cx, $cy, $cw, $ch, $cw, $ch);
+        $outputMime = in_array($mime, ['image/jpeg', 'image/png'], true) ? 'image/webp' : $mime;
+        if ($outputMime === 'image/webp' && !function_exists('imagewebp')) {
+            $outputMime = $mime;
+        }
+        $outputExt = $outputMime === 'image/webp' ? 'webp' : $allowed[$mime];
+        $result = self::storeImageResource($target, $outputMime, $outputExt);
+        PageCache::clearAll();
+        return $result;
+    }
+
     public static function setAlt(string $path, string $alt): void
     {
         $stmt = Database::pdo()->prepare('INSERT INTO media_meta (path, alt_text) VALUES (:p, :a) ON CONFLICT(path) DO UPDATE SET alt_text = :a');

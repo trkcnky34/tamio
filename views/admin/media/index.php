@@ -23,13 +23,14 @@ declare(strict_types=1);
     <div class="tabs">
         <a class="tab<?= $filter === '' ? ' active' : '' ?>" href="<?= e(url('/admin/medya')) ?>"<?= $filter === '' ? ' aria-current="page"' : '' ?>>Tümü</a>
         <a class="tab<?= $filter === 'alt-eksik' ? ' active' : '' ?>" href="<?= e(url('/admin/medya?filtre=alt-eksik')) ?>"<?= $filter === 'alt-eksik' ? ' aria-current="page"' : '' ?>>Alt metni eksik</a>
+        <a class="tab<?= $filter === 'kullanilmayan' ? ' active' : '' ?>" href="<?= e(url('/admin/medya?filtre=kullanilmayan')) ?>"<?= $filter === 'kullanilmayan' ? ' aria-current="page"' : '' ?>>Kullanılmayanlar</a>
     </div>
 </div>
 
 <div class="panel">
     <h2 class="panel-title">Medya kütüphanesi</h2>
     <?php if ($items === []): ?>
-        <p class="muted"><?= $filter === 'alt-eksik' ? 'Alt metni eksik görsel bulunmuyor.' : 'Henüz görsel yok. Yukarıdan yükleyin.' ?></p>
+        <p class="muted"><?= $filter === 'alt-eksik' ? 'Alt metni eksik görsel bulunmuyor.' : ($filter === 'kullanilmayan' ? 'Kullanılmayan görsel bulunmuyor.' : 'Henüz görsel yok. Yukarıdan yükleyin.') ?></p>
     <?php else: ?>
         <div class="media-grid">
             <?php foreach ($items as $item): ?>
@@ -78,6 +79,7 @@ declare(strict_types=1);
                         <input type="text" name="source" value="<?= e((string) ($item['source'] ?? '')) ?>" placeholder="Görsel kaynağı" aria-label="<?= e((string) $item['name']) ?> kaynağı">
                         <button type="submit" class="btn btn-primary btn-sm">Kaynak</button>
                     </form>
+                    <button type="button" class="btn btn-ghost btn-sm" data-media-crop data-path="<?= e((string) $item['path']) ?>" data-src="<?= e(url((string) $item['path'])) ?>" data-name="<?= e((string) $item['name']) ?>">Kırp</button>
                     <form method="post" action="<?= e(url('/admin/medya/degistir')) ?>" enctype="multipart/form-data" class="media-replace-form">
                         <?= csrf_field() ?>
                         <input type="hidden" name="path" value="<?= e((string) $item['path']) ?>">
@@ -94,3 +96,26 @@ declare(strict_types=1);
         </div>
     <?php endif; ?>
 </div>
+
+<dialog id="crop-dialog" class="dialog crop-dialog" aria-labelledby="crop-dialog-title">
+    <form id="crop-form" method="post" action="<?= e(url('/admin/medya/kirp')) ?>">
+        <?= csrf_field() ?>
+        <h2 id="crop-dialog-title" class="dialog-title">Görseli kırp</h2>
+        <p class="hint">Kırpmak istediğiniz alanı görsel üzerinde sürükleyerek seçin. Özgün görsel korunur; kırpılmış yeni bir kopya kaydedilir.</p>
+        <input type="hidden" name="path" id="crop-path" value="">
+        <input type="hidden" name="x" id="crop-x" value="">
+        <input type="hidden" name="y" id="crop-y" value="">
+        <input type="hidden" name="w" id="crop-w" value="">
+        <input type="hidden" name="h" id="crop-h" value="">
+        <div id="crop-stage" class="crop-stage">
+            <img id="crop-image" alt="Kırpılacak görsel" draggable="false">
+            <div id="crop-box" class="crop-box" hidden></div>
+        </div>
+        <p id="crop-info" class="hint" aria-live="polite"></p>
+        <p id="crop-error" class="field-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" id="crop-cancel" class="btn btn-ghost">Vazgeç</button>
+            <button type="submit" id="crop-submit" class="btn btn-primary">Kırp ve kaydet</button>
+        </div>
+    </form>
+</dialog>

@@ -29,6 +29,11 @@ final class MediaAdminController extends AdminController
                 $items,
                 static fn (array $item): bool => trim((string) ($item['alt'] ?? '')) === ''
             ));
+        } elseif ($filter === 'kullanilmayan') {
+            $items = array_values(array_filter(
+                $items,
+                static fn (array $item): bool => empty($item['used'])
+            ));
         } else {
             $filter = '';
         }
@@ -107,10 +112,48 @@ final class MediaAdminController extends AdminController
     public function listJson(): void
     {
         header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        $query = mb_strtolower(trim((string) ($_GET['q'] ?? '')), 'UTF-8');
+        $type = strtolower(trim((string) ($_GET['type'] ?? '')));
+        if ($type === 'jpeg') {
+            $type = 'jpg';
+        }
+        if (!in_array($type, ['jpg', 'png', 'webp', 'gif'], true)) {
+            $type = '';
+        }
+        $fromTs = null;
+        $toTs = null;
+        $fromRaw = trim((string) ($_GET['from'] ?? ''));
+        $toRaw = trim((string) ($_GET['to'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromRaw) === 1) {
+            $ts = strtotime($fromRaw . ' 00:00:00');
+            $fromTs = $ts !== false ? $ts : null;
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $toRaw) === 1) {
+            $ts = strtotime($toRaw . ' 23:59:59');
+            $toTs = $ts !== false ? $ts : null;
+        }
         $items = array_values(array_filter(
             Media::all(),
             // Sorumlu varyantlar (-320w. gibi) seçiciye gösterilmez; yalnızca ana dosyalar listelenir.
-            static fn (array $item): bool => preg_match('/-\d+w\./', basename((string) $item['path'])) === 0
+            static function (array $item) use ($query, $type, $fromTs, $toTs): bool {
+                if (preg_match('/-\d+w\./', basename((string) $item['path'])) !== 0) {
+                    return false;
+                }
+                if ($type !== '' && strtolower(pathinfo((string) $item['path'], PATHINFO_EXTENSION)) !== $type) {
+                    return false;
+                }
+                if ($fromTs !== null && (int) ($item['modified'] ?? 0) < $fromTs) {
+                    return false;
+                }
+                if ($toTs !== null && (int) ($item['modified'] ?? 0) > $toTs) {
+                    return false;
+                }
+                if ($query !== '' && mb_stripos((string) $item['name'] . ' ' . (string) ($item['alt'] ?? ''), $query, 0, 'UTF-8') === false) {
+                    return false;
+                }
+                return true;
+            }
         ));
         foreach ($items as &$item) {
             $url = image_url((string) $item['path']);
@@ -125,7 +168,7 @@ final class MediaAdminController extends AdminController
             } else {
                 $item['thumb'] = $url;
             }
-            unset($item['fullPath'], $item['size'], $item['modified'], $item['used'], $item['usedBy']);
+            unset($item['fullPath'], $item['size'], $item['usedBy']);
         }
         unset($item);
         echo json_encode(['ok' => true, 'items' => $items], JSON_UNESCAPED_UNICODE);
@@ -140,6 +183,23 @@ final class MediaAdminController extends AdminController
             flash('success', 'Görsel silindi.');
         } else {
             flash('error', $error ?? 'Görsel silinemedi.');
+        }
+        redirect('/admin/medya');
+    }
+
+    public function crop(): void
+    {
+        verify_csrf();
+        $path = trim((string) ($_POST['path'] ?? ''));
+        $x = (float) ($_POST['x'] ?? 0);
+        $y = (float) ($_POST['y'] ?? 0);
+        $w = (float) ($_POST['w'] ?? 0);
+        $h = (float) ($_POST['h'] ?? 0);
+        [$newPath, $error] = Media::crop($path, $x, $y, $w, $h);
+        if ($error !== null || $newPath === null) {
+            flash('error', $error ?? 'Görsel kırpılamadı.');
+        } else {
+            flash('success', 'Görsel kırpıldı ve yeni kopya kaydedildi: ' . $newPath);
         }
         redirect('/admin/medya');
     }

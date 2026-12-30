@@ -62,6 +62,14 @@
     const mediaList = document.getElementById('media-list');
     const mediaState = document.getElementById('media-state');
     const mediaClose = document.getElementById('media-close');
+    const mediaTitle = document.getElementById('media-dialog-title');
+    const mediaSearch = document.getElementById('media-search');
+    const mediaType = document.getElementById('media-type');
+    const mediaDateFrom = document.getElementById('media-date-from');
+    const mediaDateTo = document.getElementById('media-date-to');
+    const mediaSelectedEl = document.getElementById('media-selected');
+    const mediaSelectedWrap = document.getElementById('media-selected-wrap');
+    const mediaConfirm = document.getElementById('media-confirm');
 
     function val(name) {
         const el = form.querySelector('[name="' + name + '"]');
@@ -608,7 +616,7 @@
         if (type === 'gallery') {
             if (blockTitle) blockTitle.textContent = 'Galeri ekle';
             if (blockDesc) blockDesc.textContent = 'Her satıra bir görsel adresi yazın (http(s) veya / ile başlayan). Görseller duyarlı bir galeri ızgarasında gösterilir.';
-            blockFields.innerHTML = '<label class="field-label" for="block-gallery-urls">Görsel adresleri</label><textarea id="block-gallery-urls" rows="4" placeholder="/uploads/gorsel-1.jpg\n/uploads/gorsel-2.jpg"></textarea>';
+            blockFields.innerHTML = '<label class="field-label" for="block-gallery-urls">Görsel adresleri</label><textarea id="block-gallery-urls" rows="4" placeholder="/uploads/gorsel-1.jpg\n/uploads/gorsel-2.jpg"></textarea><button type="button" id="block-gallery-pick" class="btn btn-ghost btn-sm">Kütüphaneden seç</button>';
         } else if (type === 'button') {
             if (blockTitle) blockTitle.textContent = 'Düğme ekle';
             if (blockDesc) blockDesc.textContent = 'Bağlantılı bir düğme bloğu ekler.';
@@ -836,38 +844,70 @@
     // ---- Medya kütüphanesi seçim diyalogu ----
     let mediaLastFocus = null;
     let mediaHandled = false;
+    let mediaMode = 'insert';
+    let mediaCallback = null;
+    let mediaSelected = [];
+    let mediaLoadSeq = 0;
+    let mediaFilterTimer = null;
 
-    function openMediaDialog() {
+    function openMediaDialog(mode, callback) {
         if (!mediaDialog) return;
+        mediaMode = typeof mode === 'string' ? mode : 'insert';
+        mediaCallback = typeof mode === 'function' ? mode : (typeof callback === 'function' ? callback : null);
+        if (mediaTitle) {
+            mediaTitle.textContent = mediaMode === 'gallery'
+                ? 'Galeri için görsel seçin'
+                : (mediaMode === 'featured' ? 'Öne çıkan görsel seçin' : 'Medya kütüphanesinden görsel ekle');
+        }
         mediaHandled = false;
         mediaLastFocus = document.activeElement;
+        mediaSelected = [];
+        renderMediaSelected();
         if (typeof mediaDialog.showModal === 'function') mediaDialog.showModal();
         else mediaDialog.setAttribute('open', '');
         if (mediaClose) mediaClose.focus();
         loadMediaList();
     }
 
+    function scheduleMediaReload() {
+        if (mediaFilterTimer) clearTimeout(mediaFilterTimer);
+        mediaFilterTimer = setTimeout(function () { mediaFilterTimer = null; loadMediaList(); }, 200);
+    }
+
     async function loadMediaList() {
-        if (!mediaList || mediaList.childElementCount > 0) return;
+        if (!mediaList) return;
         if (!mediaListUrl) {
             if (mediaState) mediaState.textContent = 'Kütüphane ucu tanımlı değil.';
             return;
         }
+        const params = new URLSearchParams();
+        if (mediaSearch && mediaSearch.value.trim() !== '') params.set('q', mediaSearch.value.trim());
+        if (mediaType && mediaType.value !== '') params.set('type', mediaType.value);
+        if (mediaDateFrom && mediaDateFrom.value !== '') params.set('from', mediaDateFrom.value);
+        if (mediaDateTo && mediaDateTo.value !== '') params.set('to', mediaDateTo.value);
+        const query = params.toString();
+        const seq = ++mediaLoadSeq;
         if (mediaState) mediaState.textContent = 'Görseller yükleniyor…';
         try {
-            const r = await fetch(mediaListUrl, { credentials: 'same-origin' });
+            const r = await fetch(mediaListUrl + (query !== '' ? '?' + query : ''), { credentials: 'same-origin' });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const data = await r.json();
+            if (seq !== mediaLoadSeq || !mediaDialog || !mediaDialog.open) return;
             const items = Array.isArray(data.items) ? data.items : [];
             mediaList.textContent = '';
             if (items.length === 0) {
-                if (mediaState) mediaState.textContent = 'Kütüphanede görsel yok. Sürükle-bırak ile yükleyin.';
+                if (mediaState) {
+                    mediaState.textContent = (mediaSearch && mediaSearch.value.trim() !== '') || (mediaType && mediaType.value !== '')
+                        || (mediaDateFrom && mediaDateFrom.value !== '') || (mediaDateTo && mediaDateTo.value !== '')
+                        ? 'Bu filtreye uyan görsel yok.' : 'Kütüphanede görsel yok. Sürükle-bırak ile yükleyin.';
+                }
                 return;
             }
             if (mediaState) mediaState.textContent = '';
             items.forEach(function (item) {
                 const card = document.createElement('div');
                 card.className = 'media-item';
+                card.dataset.path = String(item.path || '');
                 const img = document.createElement('img');
                 img.src = item.thumb || item.url;
                 img.alt = 'Önizleme: ' + (item.name || '');
@@ -875,9 +915,25 @@
                 img.addEventListener('error', function () {
                     if (item.url && img.src !== item.url) img.src = item.url;
                 });
+                img.addEventListener('click', function () {
+                    const check = card.querySelector('.media-item-check');
+                    if (check) {
+                        check.checked = !check.checked;
+                        toggleMediaSelected(item, check.checked);
+                    }
+                });
                 const caption = document.createElement('span');
                 caption.className = 'media-item-name';
                 caption.textContent = String(item.name || '').slice(0, 24);
+                const pick = document.createElement('label');
+                pick.className = 'media-item-pick';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.className = 'media-item-check';
+                check.checked = mediaSelected.some(function (selected) { return selected.path === item.path; });
+                check.addEventListener('change', function () { toggleMediaSelected(item, check.checked); });
+                pick.appendChild(check);
+                pick.appendChild(document.createTextNode(' Seç'));
                 const actions = document.createElement('div');
                 actions.className = 'media-item-actions';
                 const insertBtn = document.createElement('button');
@@ -896,19 +952,123 @@
                 actions.appendChild(featBtn);
                 card.appendChild(img);
                 card.appendChild(caption);
+                card.appendChild(pick);
                 card.appendChild(actions);
                 mediaList.appendChild(card);
             });
         } catch (err) {
+            if (seq !== mediaLoadSeq) return;
             if (mediaState) mediaState.textContent = 'Kütüphane listelenemedi: ' + err.message;
         }
     }
 
-    function insertMediaItem(item) {
+    function syncMediaChecks() {
+        if (!mediaList) return;
+        mediaList.querySelectorAll('.media-item').forEach(function (card) {
+            const check = card.querySelector('.media-item-check');
+            if (!check) return;
+            check.checked = mediaSelected.some(function (selected) { return selected.path === card.dataset.path; });
+        });
+    }
+
+    function toggleMediaSelected(item, checked) {
+        if (mediaMode === 'featured') {
+            mediaSelected = checked ? [item] : [];
+        } else if (checked) {
+            if (!mediaSelected.some(function (selected) { return selected.path === item.path; })) {
+                mediaSelected.push(item);
+            }
+        } else {
+            mediaSelected = mediaSelected.filter(function (selected) { return selected.path !== item.path; });
+        }
+        renderMediaSelected();
+        syncMediaChecks();
+    }
+
+    function moveMediaSelected(from, to) {
+        if (from < 0 || to < 0 || from >= mediaSelected.length || to >= mediaSelected.length || from === to) return;
+        const moved = mediaSelected.splice(from, 1)[0];
+        mediaSelected.splice(to, 0, moved);
+        renderMediaSelected();
+        syncMediaChecks();
+    }
+
+    function renderMediaSelected() {
+        if (mediaSelectedEl) {
+            mediaSelectedEl.textContent = '';
+            mediaSelected.forEach(function (item, index) {
+                const li = document.createElement('li');
+                li.className = 'media-selected-item';
+                li.draggable = true;
+                li.dataset.path = String(item.path || '');
+                li.addEventListener('dragstart', function (event) {
+                    if (event.dataTransfer) {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', String(item.path || ''));
+                    }
+                    li.classList.add('dragging');
+                });
+                li.addEventListener('dragend', function () { li.classList.remove('dragging'); });
+                li.addEventListener('dragover', function (event) { event.preventDefault(); });
+                li.addEventListener('drop', function (event) {
+                    event.preventDefault();
+                    const fromPath = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
+                    const fromIndex = mediaSelected.findIndex(function (selected) { return selected.path === fromPath; });
+                    if (fromIndex >= 0) moveMediaSelected(fromIndex, index);
+                });
+                const order = document.createElement('span');
+                order.className = 'media-selected-name';
+                order.textContent = (index + 1) + '. ' + (item.name || item.path);
+                const controls = document.createElement('span');
+                controls.className = 'media-selected-controls';
+                const up = document.createElement('button');
+                up.type = 'button';
+                up.className = 'table-action';
+                up.textContent = 'Yukarı';
+                up.setAttribute('aria-label', (item.name || item.path) + ' yukarı taşı');
+                up.disabled = index === 0;
+                up.addEventListener('click', function () { moveMediaSelected(index, index - 1); });
+                const down = document.createElement('button');
+                down.type = 'button';
+                down.className = 'table-action';
+                down.textContent = 'Aşağı';
+                down.setAttribute('aria-label', (item.name || item.path) + ' aşağı taşı');
+                down.disabled = index === mediaSelected.length - 1;
+                down.addEventListener('click', function () { moveMediaSelected(index, index + 1); });
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'table-action danger';
+                remove.textContent = 'Kaldır';
+                remove.setAttribute('aria-label', (item.name || item.path) + ' seçimden kaldır');
+                remove.addEventListener('click', function () {
+                    mediaSelected = mediaSelected.filter(function (selected) { return selected.path !== item.path; });
+                    renderMediaSelected();
+                    syncMediaChecks();
+                });
+                controls.appendChild(up);
+                controls.appendChild(down);
+                controls.appendChild(remove);
+                li.appendChild(order);
+                li.appendChild(controls);
+                mediaSelectedEl.appendChild(li);
+            });
+        }
+        if (mediaSelectedWrap) mediaSelectedWrap.hidden = mediaSelected.length === 0;
+        if (mediaConfirm) {
+            mediaConfirm.hidden = mediaSelected.length === 0;
+            mediaConfirm.disabled = mediaSelected.length === 0;
+            mediaConfirm.textContent = mediaMode === 'gallery'
+                ? 'Galeriye ekle (' + mediaSelected.length + ')'
+                : (mediaMode === 'featured' ? 'Öne çıkan yap (' + mediaSelected.length + ')' : 'Seçilenleri ekle (' + mediaSelected.length + ')');
+        }
+    }
+
+    function insertMediaItem(item, keepOpen) {
         if (!content) return;
         const snippet = '<p><img src="' + esc(item.path) + '" alt="' + esc(item.alt || '') + '"></p>';
         if (editorMode === 'visual' && visual) {
             insertVisualHtml(snippet);
+            if (keepOpen) return;
             setStatus('Görsel içeriğe eklendi: ' + item.path);
             closeMediaDialog();
             return;
@@ -918,6 +1078,7 @@
         content.focus();
         content.setRangeText(textSnippet, pos, pos, 'end');
         content.dispatchEvent(new Event('input', { bubbles: true }));
+        if (keepOpen) return;
         setStatus('Görsel içeriğe eklendi: ' + item.path);
         closeMediaDialog();
     }
@@ -941,6 +1102,72 @@
                 mediaLastFocus.focus();
             }
             mediaHandled = false;
+        });
+        [mediaSearch, mediaType, mediaDateFrom, mediaDateTo].forEach(function (el) {
+            if (!el) return;
+            el.addEventListener('input', scheduleMediaReload);
+            el.addEventListener('change', scheduleMediaReload);
+        });
+        if (mediaConfirm) {
+            mediaConfirm.addEventListener('click', function () {
+                if (mediaSelected.length === 0) return;
+                const chosen = mediaSelected.slice();
+                if (mediaMode === 'gallery') {
+                    const paths = chosen.map(function (item) { return String(item.path || ''); });
+                    if (mediaCallback) {
+                        mediaCallback(paths);
+                    } else {
+                        const field = document.getElementById('block-gallery-urls');
+                        if (field) field.value = paths.join('\n');
+                    }
+                    setStatus(paths.length + ' görsel galeriye seçildi.');
+                    closeMediaDialog();
+                    return;
+                }
+                if (mediaMode === 'featured') {
+                    setFeaturedMedia(chosen[0]);
+                    return;
+                }
+                if (mediaCallback) {
+                    mediaCallback(chosen);
+                    closeMediaDialog();
+                    return;
+                }
+                if (editorMode === 'visual' && visual) {
+                    const html = chosen.map(function (item) {
+                        return '<p><img src="' + esc(item.path) + '" alt="' + esc(item.alt || '') + '"></p>';
+                    }).join('');
+                    insertVisualHtml(html);
+                } else if (content) {
+                    const text = chosen.map(function (item) {
+                        return '<p><img src="' + esc(item.path) + '" alt="' + esc(item.alt || '') + '"></p>';
+                    }).join('\n');
+                    const pos = content.selectionEnd ?? content.value.length;
+                    content.focus();
+                    content.setRangeText('\n' + text + '\n', pos, pos, 'end');
+                    content.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                setStatus(chosen.length + ' görsel içeriğe eklendi.');
+                closeMediaDialog();
+            });
+        }
+    }
+
+    const featuredPick = document.getElementById('featured-pick');
+    if (featuredPick) {
+        featuredPick.addEventListener('click', function () { openMediaDialog('featured'); });
+    }
+    if (blockFields) {
+        blockFields.addEventListener('click', function (event) {
+            const target = event.target instanceof Element ? event.target.closest('#block-gallery-pick') : null;
+            if (!target) return;
+            openMediaDialog('gallery', function (paths) {
+                const field = document.getElementById('block-gallery-urls');
+                if (field) {
+                    field.value = paths.join('\n');
+                    field.focus();
+                }
+            });
         });
     }
 

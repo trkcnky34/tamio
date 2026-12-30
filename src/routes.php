@@ -94,6 +94,7 @@ $router->post('/admin/medya/sil', [App\Controllers\MediaAdminController::class, 
 $router->post('/admin/medya/degistir', [App\Controllers\MediaAdminController::class, 'replace']);
 $router->post('/admin/medya/yaziya-ekle', [App\Controllers\MediaAdminController::class, 'addToPost']);
 $router->post('/admin/medya/alt', [App\Controllers\MediaAdminController::class, 'setAlt']);
+$router->post('/admin/medya/kirp', [App\Controllers\MediaAdminController::class, 'crop']);
 
 // Reklam alanları
 $router->get('/admin/reklamlar', [App\Controllers\AdAdminController::class, 'index']);
