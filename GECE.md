@@ -4,6 +4,18 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 5 — Bileşenler
+
+- **Durum:** Tamamlandı.
+- **Commit:** `7a26367`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Bileşenler sayfası, varsayılan kenar çubuğunun korunması, metin bileşeni ekleme ve HTML temizliği, ikinci bileşen, yukarı taşıyınca sıranın ön yüze yansıması, alt alan bileşeni, CSRF reddi ve yazar rolünün 403 alması test edildi. Bileşenler sayfası 390/1280 px, özel bileşenli ön yüz 390/1280 px kontrol edildi; sayfa taşması yok. Yönetim tablosundaki `sr-only` başlık 390 px’te taşmaya yol açtığı için görünür “İşlemler” başlığına çevrildi.
+- **Kararlar:**
+  - `App\Models\Widget` eklendi; bileşenler `widgets_sidebar` / `widgets_footer` ayarlarında JSON olarak tutulur. Bu anahtar hiç kaydedilmediyse mevcut varsayılan kenar çubuğu/alt bilgi görünümü aynen kullanılır; ilk özel bileşen kaydedilince o alanda yalnızca özel liste gösterilir (boş liste de mümkün).
+  - Türler: son yazılar, popüler yazılar, kategoriler, metin, sosyal bağlantılar, reklam. Metin içeriği `Security::sanitizeHtml` ile temizlenir; sosyal bağlantılar yalnızca kayıtlı `social_*` ayarlarından ve güvenli http/https adreslerden üretilir; reklam bileşeni alanın mevcut reklam yerleşimini kullanır.
+  - Yönetim: `/admin/bilesenler` sayfasından ekleme, silme ve ↑/↓ ile sıralama; tüm POST’lar CSRF korumalı, yalnızca yönetici erişimli.
+  - Kenar çubuğu özel bileşenleri `views/layouts/public.php`, `atlas` ve `gece` düzenlerinde; alt alan bileşenleri tüm 6 tema düzeninde ve çekirdek düzende `footer` içinde `.footer-widgets` kapsayıcısıyla gösterilir. Alt alan için koyu zemine uygun CSS eklendi.
+- **Denenmeyenler:** Gerçek AdSense reklam koduyla reklam bileşeni (yer tutucu/boş reklam yeri denendi); tema bazlı özel bileşen stilleri ayrı ayrı görsel olarak incelenmedi, tüm temalarda ortak CSS kullanılır.
+
 ## Paket 4 — WordPress (WXR) aktarımı
 
 - **Durum:** Tamamlandı.
