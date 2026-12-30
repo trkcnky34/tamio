@@ -4,6 +4,18 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 8 — Editör blokları
+
+- **Durum:** Tamamlandı.
+- **Commit:** `b302f0d`.
+- **Test:** `php -l`, `node --check public/assets/js/editor.js`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Araç çubuğu düğmeleri ve blok diyaloğu, kaydedilen galeri/bilgi kutusu/sütun/düğme bloklarının ön yüzde güvenli sınıflarla çıkması, izin dışı sınıf ve `onclick` özniteliğinin temizlenmesi, eski biçimli içeriğin değişmeden kalması test edildi. Yazı formu 390/1280 px kontrol edildi; taşma yok, Sütun düğmesi içerik alanına şablon ekliyor.
+- **Kararlar:**
+  - Araç çubuğuna `Galeri`, `Düğme`, `Bilgi kutusu`, `Sütun` düğmeleri eklendi. Galeri, düğme ve bilgi kutusu erişilebilir bir `<dialog>` ile veri alır; sütun şablonu doğrudan eklenir ve ilk sütun metni seçilir.
+  - Blok işaretlemesi: `.gallery` > `figure.gallery-item` > `img`; `.info-box`; `.columns` > `.column`; `p.button-block` > `a.button`.
+  - `Security` beyaz listesine `div`, `p` ve `figure` için sınırlı `class` eklendi (`ALLOWED_CLASSES`: gallery, gallery-item, info-box, columns, column, button-block, button). `a` etiketine `class` eklendi. Diğer sınıflar ve tüm `onclick` gibi öznitelikler temizlenir. Mevcut etiket kuralları gevşetilmedi; bilinmeyen etiketler eskisi gibi içeriği korunarak kaldırılır.
+  - Blok stilleri `site.css` ve `admin.css` içinde `.prose` / `.editor-preview` altında duyarlı ızgara olarak eklendi; dar ekranda sütunlar tek sütuna iner.
+- **Denenmeyenler:** Gerçek görsel yükleyip galeri bloğunu tarayıcıda kaydetme (blok ekleme ve ön yüz çıktısı HTTP testiyle doğrulandı); galeri diyaloğu yalnızca adres listesi alır, medya kütüphanesinden çoklu seçim yoktur.
+
 ## Paket 7 — Yayın akışı
 
 - **Durum:** Tamamlandı.
