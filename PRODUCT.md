@@ -38,6 +38,7 @@ Content is managed through a web admin panel. The site runs on PHP with SQLite b
 - Plugin API with hooks for head, content before/after, content filter, post save/publish, comments, admin menu, plugin settings page and cron; faulty plugins are isolated, deactivated and reported in the admin panel (see `EKLENTI.md`).
 - WordPress WXR importer with preview, chunked processing, resume/cancel, duplicate skip on re-import, comment and author mapping, media import via HttpClient safety checks, 301 redirects for old paths, and DOCTYPE/ENTITY rejection.
 - Sortable sidebar and footer widgets (latest/popular posts, categories, text, social links, ad) managed from the admin panel; the existing default markup is kept until custom widgets are saved.
+- Custom content types with admin-defined fields (text, number, date, image, url, select), entry CRUD, archive/detail pages under `/tur/<type>` and entry slug, search, sitemap, authenticated API, and JSON export with field values.
 - Browser-based installer wizard (requirements check, install key, strong admin password, theme and optional demo content) plus shared CLI installer; settings stored in `storage/config.php`.
 - No heavy framework; PDO with prepared statements.
 

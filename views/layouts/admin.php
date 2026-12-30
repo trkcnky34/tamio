@@ -123,6 +123,9 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
                         <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
                         <?php $navLink('Medya', '/admin/medya', '◫'); ?>
                         <?php $navLink('Kategoriler', '/admin/kategoriler', '◇'); ?>
+                        <?php if ($isAdmin): ?>
+                            <?php $navLink('İçerik türleri', '/admin/icerik-turleri', '▥'); ?>
+                        <?php endif; ?>
                         <?php $navLink('Yorumlar', '/admin/yorumlar', '◌'); ?>
                     <?php endif; ?>
                     <?php if ($isAdmin): ?>

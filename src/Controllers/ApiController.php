@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Database;
+use App\Models\ContentType;
 use App\Models\Post;
 
 final class ApiController
@@ -54,6 +55,33 @@ final class ApiController
             echo json_encode(['error' => 'Not found']);
             return;
         }
-        echo json_encode(['post' => $post], JSON_UNESCAPED_UNICODE);
+        $payload = ['post' => $post];
+        if (ContentType::isCustom((string) $post['type'])) {
+            $payload['fields'] = ContentType::values((int) $post['id']);
+        }
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    }
+
+    public function contentType(string $slug): void
+    {
+        if (!self::authenticate()) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['error' => 'Unauthorized']);
+            return;
+        }
+        $type = ContentType::find($slug);
+        header('Content-Type: application/json; charset=utf-8');
+        if ($type === null) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Not found']);
+            return;
+        }
+        $items = [];
+        foreach (Post::paginate($type['slug'], 1, 50, null, 'published')['items'] as $post) {
+            $post['fields'] = ContentType::values((int) $post['id']);
+            $items[] = $post;
+        }
+        echo json_encode(['type' => $type, 'fields' => ContentType::fields($type['slug']), 'items' => $items], JSON_UNESCAPED_UNICODE);
     }
 }

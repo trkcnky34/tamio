@@ -321,6 +321,12 @@ input[type="text"], input[type="search"], input[type="email"], input[type="url"]
 .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark); font-size: .8rem; text-decoration: none; }
 .tag:hover { background: #99f6e4; color: var(--brand-dark); }
 
+/* Özel içerik alanları */
+.entry-fields { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 8px 18px; margin: 0 0 24px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.entry-fields dt { font-weight: 600; color: var(--muted); font-size: .88rem; }
+.entry-fields dd { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.entry-field-image { max-width: 100%; height: auto; border-radius: 8px; }
+
 /* Footer */
 .site-footer { background: #162821; color: #d6d3d1; margin-top: 20px; }
 .footer-inner { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 28px; padding: 44px 22px; }

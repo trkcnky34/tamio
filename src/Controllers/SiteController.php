@@ -11,6 +11,7 @@ use App\Core\Settings;
 use App\Models\AdSlot;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\ContentType;
 use App\Models\PageView;
 use App\Models\Post;
 use App\Models\Tag;
@@ -95,6 +96,49 @@ final class SiteController
         ]);
     }
 
+    public function contentType(string $slug, string $page = '1'): void
+    {
+        $type = ContentType::find($slug);
+        if ($type === null) {
+            $this->notFound();
+            return;
+        }
+        $pageNumber = max(1, (int) $page);
+        $perPage = max(1, min(30, (int) setting('posts_per_page', '9')));
+        $result = Post::paginate($type['slug'], $pageNumber, $perPage, null, 'published');
+        if ($pageNumber > 1 && $result['items'] === []) {
+            $this->notFound();
+            return;
+        }
+        $canonical = url('/tur/' . $type['slug'] . ($pageNumber > 1 ? '/sayfa/' . $pageNumber : ''));
+        $seo = [
+            'title' => $type['name'] . ' | ' . setting('site_title', 'Tamio'),
+            'description' => $type['name'] . ' listesi.',
+            'canonical' => $canonical,
+            'robots' => 'index,follow,max-image-preview:large',
+            'type' => 'website',
+            'image' => '',
+            'jsonld' => [[
+                '@context' => 'https://schema.org',
+                '@type' => 'CollectionPage',
+                'name' => $type['name'],
+                'url' => $canonical,
+                'inLanguage' => setting('language', 'tr'),
+            ]],
+        ];
+        $totalPages = max(1, (int) ceil($result['total'] / $perPage));
+        $seo['next'] = $pageNumber < $totalPages ? url('/tur/' . $type['slug'] . '/sayfa/' . ($pageNumber + 1)) : null;
+        $this->cachedView('site/content-type', [
+            'contentType' => $type,
+            'posts' => $result['items'],
+            'total' => $result['total'],
+            'page' => $pageNumber,
+            'perPage' => $perPage,
+            'seo' => $seo,
+            'showSidebar' => true,
+        ]);
+    }
+
     public function show(string $slug): void
     {
         $post = Post::findBySlug($slug);
@@ -110,6 +154,17 @@ final class SiteController
                 }
             }
             $this->notFound();
+            return;
+        }
+
+        if (ContentType::isCustom((string) $post['type'])) {
+            $this->cachedView('site/custom', [
+                'post' => $post,
+                'fields' => ContentType::fields((string) $post['type']),
+                'values' => ContentType::values((int) $post['id']),
+                'seo' => Seo::page($post),
+                'showSidebar' => false,
+            ]);
             return;
         }
 
@@ -179,6 +234,16 @@ final class SiteController
         $results = mb_strlen($query, 'UTF-8') >= 2
             ? Post::paginate('post', 1, 20, null, 'published', $query)['items']
             : [];
+        if (mb_strlen($query, 'UTF-8') >= 2) {
+            foreach (ContentType::all() as $customType) {
+                $customItems = Post::paginate($customType['slug'], 1, 20, null, 'published', $query)['items'];
+                foreach ($customItems as $customItem) {
+                    $customItem['type_name'] = $customType['name'];
+                    $results[] = $customItem;
+                }
+            }
+            $results = array_slice($results, 0, 20);
+        }
 
         view('site/search', [
             'query' => $query,
@@ -227,6 +292,7 @@ final class SiteController
     {
         $posts = Post::publishedForSitemap();
         $pages = Post::publishedPages();
+        $customEntries = Post::publishedCustom();
         $categories = Category::all();
 
         header('Content-Type: application/xml; charset=utf-8');
@@ -242,6 +308,12 @@ final class SiteController
         }
         foreach ($posts as $post) {
             $xml .= $this->sitemapUrl(url('/' . $post['slug']), iso_date((string) ($post['updated_at'] ?? $post['published_at'])), image_url((string) ($post['featured_image'] ?? '')));
+        }
+        foreach ($customEntries as $entry) {
+            $xml .= $this->sitemapUrl(url('/' . $entry['slug']), iso_date((string) ($entry['updated_at'] ?? $entry['published_at'])));
+        }
+        foreach (ContentType::all() as $customType) {
+            $xml .= $this->sitemapUrl(url('/tur/' . $customType['slug']), null);
         }
         $xml .= "</urlset>\n";
         echo $xml;

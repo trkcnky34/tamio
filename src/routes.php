@@ -10,6 +10,8 @@ $router->get('/sayfa/{page}', [App\Controllers\SiteController::class, 'home']);
 $router->get('/kategori/{slug}', [App\Controllers\SiteController::class, 'category']);
 $router->get('/etiket/{slug}', [App\Controllers\SiteController::class, 'tag']);
 $router->get('/kategori/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'category']);
+$router->get('/tur/{slug}', [App\Controllers\SiteController::class, 'contentType']);
+$router->get('/tur/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'contentType']);
 $router->get('/ara', [App\Controllers\SiteController::class, 'search']);
 $router->get('/iletisim', [App\Controllers\ContactController::class, 'show']);
 $router->post('/iletisim', [App\Controllers\ContactController::class, 'submit']);
@@ -145,6 +147,16 @@ $router->post('/admin/seo/analyze', [App\Controllers\SeoAdminController::class, 
 
 // Ayarlar
 $router->get('/admin/ayarlar', [App\Controllers\SettingsAdminController::class, 'index']);
+$router->get('/admin/icerik-turleri', [App\Controllers\ContentTypeAdminController::class, 'index']);
+$router->post('/admin/icerik-turleri/ekle', [App\Controllers\ContentTypeAdminController::class, 'store']);
+$router->post('/admin/icerik-turleri/sil', [App\Controllers\ContentTypeAdminController::class, 'destroy']);
+$router->get('/admin/icerik-turleri/alanlar', [App\Controllers\ContentTypeAdminController::class, 'fields']);
+$router->post('/admin/icerik-turleri/alanlar/ekle', [App\Controllers\ContentTypeAdminController::class, 'addField']);
+$router->post('/admin/icerik-turleri/alanlar/sil', [App\Controllers\ContentTypeAdminController::class, 'deleteField']);
+$router->get('/admin/icerik-turleri/kayitlar', [App\Controllers\ContentTypeAdminController::class, 'entries']);
+$router->get('/admin/icerik-turleri/kayit', [App\Controllers\ContentTypeAdminController::class, 'entry']);
+$router->post('/admin/icerik-turleri/kayit', [App\Controllers\ContentTypeAdminController::class, 'saveEntry']);
+$router->post('/admin/icerik-turleri/kayit/sil', [App\Controllers\ContentTypeAdminController::class, 'deleteEntry']);
 $router->get('/admin/bilesenler', [App\Controllers\WidgetAdminController::class, 'index']);
 $router->post('/admin/bilesenler/ekle', [App\Controllers\WidgetAdminController::class, 'add']);
 $router->post('/admin/bilesenler/sil', [App\Controllers\WidgetAdminController::class, 'delete']);
@@ -200,6 +212,7 @@ $router->post('/admin/kullanicilar/rol', [App\Controllers\UserAdminController::c
 // ---- API ----
 $router->get('/api/posts', [App\Controllers\ApiController::class, 'posts']);
 $router->get('/api/posts/{slug}', [App\Controllers\ApiController::class, 'show']);
+$router->get('/api/icerik/{tur}', [App\Controllers\ApiController::class, 'contentType']);
 
 // ---- Genel içerik rotaları (en sonda olmalı; /admin gibi sabit yolları gölgelemesin) ----
 $router->get('/{key}.txt', [App\Controllers\SiteController::class, 'indexNowKey']);

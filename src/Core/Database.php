@@ -11,7 +11,7 @@ use PDO;
  */
 final class Database
 {
-    private const SCHEMA_VERSION = 2;
+    private const SCHEMA_VERSION = 3;
     private static ?PDO $pdo = null;
 
     public static function init(string $path, string $schemaFile): void
@@ -119,13 +119,13 @@ final class Database
         $postsExists = (int) self::$pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'posts'")->fetchColumn();
         if ($postsExists === 1) {
             $postsSql = (string) self::$pdo->query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'posts'")->fetchColumn();
-            if (!str_contains($postsSql, "'pending'")) {
+            if (!str_contains($postsSql, "'pending'") || str_contains($postsSql, 'CHECK (type IN')) {
                 self::$pdo->exec('PRAGMA foreign_keys = OFF');
                 try {
                     self::$pdo->beginTransaction();
                     self::$pdo->exec('CREATE TABLE posts_new (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        type TEXT NOT NULL DEFAULT \'post\' CHECK (type IN (\'post\', \'page\')),
+                        type TEXT NOT NULL DEFAULT \'post\',
                         title TEXT NOT NULL,
                         slug TEXT NOT NULL UNIQUE,
                         excerpt TEXT NOT NULL DEFAULT \'\',

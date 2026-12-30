@@ -41,7 +41,7 @@ function check(bool $condition, string $message): void
     }
 }
 
-function http_request(string $method, string $url, ?string $body = null, string $cookie = ''): array
+function http_request(string $method, string $url, ?string $body = null, string $cookie = '', string $extraHeaders = ''): array
 {
     $parts = parse_url($url);
     $host = $parts['host'] ?? '127.0.0.1';
@@ -58,6 +58,9 @@ function http_request(string $method, string $url, ?string $body = null, string 
     $request .= 'Host: ' . $host . "\r\n";
     if ($cookie !== '') {
         $request .= 'Cookie: ' . $cookie . "\r\n";
+    }
+    if ($extraHeaders !== '') {
+        $request .= $extraHeaders;
     }
     if ($body !== null) {
         $request .= "Content-Type: application/x-www-form-urlencoded\r\n";
@@ -681,6 +684,75 @@ http_request('POST', $base . '/admin/bilesenler/ekle', http_build_query(['_token
 check($status === 200 && str_contains($body, 'Alt Bileşen') && str_contains($body, 'Alt metin') && str_contains($body, 'footer-widgets'), 'Alt alan bileşeni ön yüz alt bilgide görünür');
 [$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $authorCookie);
 check($status === 403, 'Yazar bileşen yönetimine erişemez (403)');
+
+// ---- Paket 6: Özel içerik türleri ve alanlar ----
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'İçerik türleri') && str_contains($body, 'Yeni içerik türü'), 'İçerik türleri sayfası açılır');
+$ctToken = csrf_token($body);
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri', null, $authorCookie);
+check($status === 403, 'Yazar içerik türleri yönetimine erişemez (403)');
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/ekle', http_build_query(['_token' => $ctToken, 'name' => 'Kitaplar', 'singular' => 'Kitap', 'slug' => 'kitap']), $sessionCookie);
+check($status === 302, 'Özel içerik türü oluşturulur');
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/alanlar?tur=kitap', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Kitaplar — alanlar'), 'İçerik türü alan sayfası açılır');
+$ctToken = csrf_token($body);
+$ctFieldDefs = [
+    ['key' => 'yazar', 'label' => 'Yazar', 'type' => 'text', 'options' => '', 'required' => '1'],
+    ['key' => 'sayfa', 'label' => 'Sayfa sayısı', 'type' => 'number', 'options' => '', 'required' => ''],
+    ['key' => 'cikis', 'label' => 'Çıkış tarihi', 'type' => 'date', 'options' => '', 'required' => ''],
+    ['key' => 'kapak', 'label' => 'Kapak', 'type' => 'image', 'options' => '', 'required' => ''],
+    ['key' => 'baglanti', 'label' => 'Bağlantı', 'type' => 'url', 'options' => '', 'required' => ''],
+    ['key' => 'durum', 'label' => 'Durum', 'type' => 'select', 'options' => 'Yeni, Eski', 'required' => '1'],
+];
+foreach ($ctFieldDefs as $ctFieldDef) {
+    http_request('POST', $base . '/admin/icerik-turleri/alanlar/ekle', http_build_query(['_token' => $ctToken, 'tur' => 'kitap'] + $ctFieldDef), $sessionCookie);
+}
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/alanlar?tur=kitap', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'yazar') && str_contains($body, 'durum') && substr_count($body, 'table-action danger') >= 6, 'Metin, sayı, tarih, görsel, bağlantı ve seçim alanları tanımlanır');
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/kayit?tur=kitap', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Yeni: Kitap') && str_contains($body, 'name="fields[yazar]"'), 'Özel içerik kayıt formu alanları gösterir');
+$ctToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/kayit', http_build_query(['_token' => $ctToken, 'tur' => 'kitap', 'id' => '0', 'title' => 'Eksik Kayıt', 'content' => '<p>içerik</p>', 'status' => 'published', 'fields' => ['yazar' => '', 'sayfa' => 'abc', 'durum' => 'Yanlış']]), $sessionCookie);
+check($status === 422 && str_contains($body, 'zorunludur') && str_contains($body, 'sayı olmalı') && str_contains($body, 'geçersiz seçim'), 'Zorunlu alan, sayı ve seçim doğrulaması çalışır');
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/kayit?tur=kitap', null, $sessionCookie);
+$ctToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/kayit', http_build_query(['_token' => $ctToken, 'tur' => 'kitap', 'id' => '0', 'title' => 'Kitap Örneği', 'slug' => 'kitap-ornegi', 'content' => '<p>Kitap açıklaması</p>', 'status' => 'published', 'fields' => ['yazar' => '<b>Yazar</b><script>alert(6)</script>', 'sayfa' => '320', 'cikis' => '2024-05-01', 'kapak' => '/uploads/kapak.png', 'baglanti' => 'https://example.com/kitap', 'durum' => 'Yeni']]), $sessionCookie);
+check($status === 302, 'Özel içerik kaydı oluşturulur');
+$ctProbe = new PDO('sqlite:' . $dbPath);
+$ctEntry = $ctProbe->query("SELECT * FROM posts WHERE slug = 'kitap-ornegi'")->fetch(PDO::FETCH_ASSOC);
+$ctValues = $ctProbe->query('SELECT field_key, value FROM post_fields WHERE post_id = ' . (int) ($ctEntry['id'] ?? 0))->fetchAll(PDO::FETCH_KEY_PAIR);
+$ctProbe = null;
+check(is_array($ctEntry) && $ctEntry['type'] === 'kitap' && $ctEntry['status'] === 'published' && ($ctValues['yazar'] ?? '') === 'Yazar' && ($ctValues['sayfa'] ?? '') === '320' && ($ctValues['cikis'] ?? '') === '2024-05-01' && ($ctValues['durum'] ?? '') === 'Yeni', 'Kayıt özel tür ve alan değerleriyle saklanır, metin alanı temizlenir');
+[$status, $body] = http_request('GET', $base . '/tur/kitap', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Kitaplar') && str_contains($body, 'Kitap Örneği'), 'Özel içerik liste sayfası açılır');
+[$status, $body] = http_request('GET', $base . '/kitap-ornegi', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Kitap Örneği') && str_contains($body, 'Yazar') && str_contains($body, '320') && str_contains($body, 'entry-fields') && !str_contains($body, 'alert(6)'), 'Özel içerik detay sayfası alanları güvenli gösterir');
+[$status, $body] = http_request('GET', $base . '/sitemap.xml', null, $sessionCookie);
+check($status === 200 && str_contains($body, '/kitap-ornegi') && str_contains($body, '/tur/kitap'), 'Özel içerik site haritasına eklenir');
+[$status, $body] = http_request('GET', $base . '/ara?q=' . rawurlencode('Kitap Örneği'), null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Kitap Örneği'), 'Özel içerik aramada bulunur');
+[$status, $body] = http_request('GET', $base . '/admin/icerik/disari-aktar', null, $sessionCookie);
+check($status === 200 && str_contains($body, '"fields"') && str_contains($body, 'kitap-ornegi') && str_contains($body, '"yazar": "Yazar"'), 'Özel içerik alanlarıyla dışa aktarılır');
+$ctProbe = new PDO('sqlite:' . $dbPath);
+$ctUserId = (int) $ctProbe->query("SELECT id FROM users WHERE username = 'admin'")->fetchColumn();
+$ctApiToken = 'gece-api-token-paket6';
+$ctApiStmt = $ctProbe->prepare('INSERT INTO api_tokens (user_id, name, token_hash) VALUES (:uid, :name, :hash)');
+$ctApiStmt->execute([':uid' => $ctUserId, ':name' => 'Paket 6 Test', ':hash' => hash('sha256', $ctApiToken)]);
+$ctProbe = null;
+[$status, $body] = http_request('GET', $base . '/api/icerik/kitap', null, '', "Authorization: Bearer {$ctApiToken}\r\n");
+check($status === 200 && str_contains($body, 'Kitap Örneği') && str_contains($body, '"yazar":"Yazar"'), 'Özel içerik API üzerinden alanlarıyla döner');
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/sil', http_build_query(['_token' => $ctToken, 'slug' => 'kitap']), $sessionCookie);
+check($status === 302, 'Kaydı olan türü silme denemesi yönlendirir');
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri/kayitlar?tur=kitap', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Kitap Örneği'), 'Kaydı olan içerik türü silinmez');
+$ctToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/kayit/sil', http_build_query(['_token' => $ctToken, 'tur' => 'kitap', 'id' => (int) ($ctEntry['id'] ?? 0)]), $sessionCookie);
+check($status === 302, 'Özel içerik kaydı silinir');
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri', null, $sessionCookie);
+$ctToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/icerik-turleri/sil', http_build_query(['_token' => $ctToken, 'slug' => 'kitap']), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/icerik-turleri', null, $sessionCookie);
+check($status === 200 && !str_contains($body, '/tur/kitap'), 'Boşalan özel içerik türü silinir');
 
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS categories (
 
 CREATE TABLE IF NOT EXISTS posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    type TEXT NOT NULL DEFAULT 'post' CHECK (type IN ('post', 'page')),
+    type TEXT NOT NULL DEFAULT 'post',
     title TEXT NOT NULL,
     slug TEXT NOT NULL UNIQUE,
     excerpt TEXT NOT NULL DEFAULT '',
@@ -216,6 +216,13 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     token_hash TEXT NOT NULL,
     last_used_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS post_fields (
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    field_key TEXT NOT NULL,
+    value TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (post_id, field_key)
 );
 
 CREATE TABLE IF NOT EXISTS media_meta (

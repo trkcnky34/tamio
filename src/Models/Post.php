@@ -153,6 +153,16 @@ final class Post
         return $stmt->fetchAll();
     }
 
+    /** @return list<array<string, mixed>> */
+    public static function publishedCustom(): array
+    {
+        $stmt = Database::pdo()->query(
+            self::SELECT . " WHERE p.type NOT IN ('post', 'page') AND p.status = 'published' AND p.deleted_at IS NULL AND " . self::DUE
+            . ' ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC'
+        );
+        return $stmt->fetchAll();
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -431,6 +441,7 @@ final class Post
         foreach ($rows as &$row) {
             $tags->execute([':id' => (int) $row['id']]);
             $row['tags'] = array_map('strval', $tags->fetchAll(PDO::FETCH_COLUMN));
+            $row['fields'] = \App\Models\ContentType::values((int) $row['id']);
             unset($row['id']);
         }
         unset($row);
