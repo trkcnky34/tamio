@@ -14,3 +14,4 @@ tests/run.*.log
 .impeccable/
 dist/
 .agents/
+skills-lock.json

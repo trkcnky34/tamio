@@ -4,7 +4,7 @@
 
 - **Tamamlananlar:** Paket 0–9 sırayla bitti ve her paket `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` ile doğrulandı. Öne çıkanlar: WXR içe aktarma (medya tekrar atlama düzeltmesiyle), panelden yönetilen bileşenler, özel içerik türleri ve alanları, yayın akışı (yazar > editör onayı, editör notu, yayın takvimi, eşzamanlı düzenleme uyarısı), editör blokları (galeri, düğme, bilgi kutusu, sütun). Paket 9'da güvenlik regresyon testleri eklendi, 5.000 yazılı ölçümde arama 1,4 sn'den ~0,02–0,04 sn'ye indirildi (FTS JOIN + bm25), README/KURULUM/VERSION (`1.1.0`) güncellendi, `dist/tamio-1.1.0.zip` üretildi ve boş klasöre kurulum testi geçti. Tüm değişiklikler `feature/gece` dalında commit edildi; push yapılmadı.
 - **Yarım kalanlar:** Yok. Paket 0–9 tamam.
-- **Bilinen sorunlar / sınırlar:** Galeri bloğu adres listesiyle çalışır, medya kütüphanesinden çoklu seçim yoktur. Eşzamanlı düzenleme izleri 3 dakikada sorguda elenir ama eski satırlar otomatik silinmez. Gerçek iki tarayıcı oturumu ve gerçek dış WXR/görsel aktarımı denenmedi; iki kullanıcılı akış HTTP testleriyle, WXR ve görsel aktarımı yerel kaynaklarla denendi. `skills-lock.json` untracked bırakıldı. Geçici UI test veritabanı `/tmp` altındaydı ve temizlendi.
+- **Bilinen sorunlar / sınırlar:** Galeri bloğu adres listesiyle çalışır, medya kütüphanesinden çoklu seçim yoktur. Eşzamanlı düzenleme izleri 3 dakikada sorguda elenir ama eski satırlar otomatik silinmez. Gerçek iki tarayıcı oturumu ve gerçek dış WXR/görsel aktarımı denenmedi; iki kullanıcılı akış HTTP testleriyle, WXR ve görsel aktarımı yerel kaynaklarla denendi. `skills-lock.json` `.gitignore`'a eklendi (`.agents/` gibi git dışında; dağıtım paketine ve güncelleme yedeğine de girmiyor). Geçici UI test veritabanı `/tmp` altındaydı ve temizlendi.
 - **Kararlar:** `VERSION` 1.1.0'a yükseltildi; eski zip kaldırıldı, yeni zip `dist/tamio-1.1.0.zip`. Yazar rolü doğrudan yayınlayamaz (`published` → `pending`), onay editör/yöneticide. `posts.editor_note` ve `post_locks` şema sürümü 4 ile geriye dönük (idempotent) göç eder. Blok HTML'i yalnızca `ALLOWED_CLASSES` listesindeki sınıflarla temizlenir; eski içerik değişmez. Güncelleme testi artık sürümü `VERSION` dosyasından türetir.
 - **Elle bakılacak en fazla 10 şey:**
   1. Yeni bir yazıda araç çubuğundan galeri/düğme/bilgi kutusu/sütun ekleyip ön yüzde temanızla görünümünü kontrol edin.
@@ -20,10 +20,11 @@
 
 ## Paket 4–9 inceleme düzeltmeleri
 
-- **Durum:** Tamamlandı; çalışma ağacında, commit edilmedi.
+- **Durum:** Tamamlandı; `fa5dfd8` ile commit edildi, push yapılmadı.
 - **Test:** `php -l` tüm PHP dosyaları, `node --check public/assets/js/editor.js`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti; `dist/tamio-1.1.0.zip` yeniden üretildi. Medya eklemenin editör notunu koruduğu, özel içerik doğrulama hatasının form değerlerini koruduğu ve slug değişiminin 301 yönlendirdiği, WXR eşzamanlı parça kilidi ve ters sıralı 4 yorumluk zincirin bağlandığı, form veri öznitelikleri ve takvim menüsünün tek etkin göründüğü regresyon testleriyle doğrulandı.
 - **Kararlar:** `Post::select()` ile FTS JOIN kırılgan metin değişiminden kurtarıldı; `editor_note` verilmezse korunuyor. `WxrImporter` parça işleme dosya kilidi eklendi, yorum zinciri ilerleme olmayana kadar bağlanıyor ve kök `old_path` yönlendirmesi atlanıyor. Görsel önizleme izinli blok sınıflarını `data-allowed-classes` üzerinden koruyor; yayın özeti bekleyen durumu ve yazar akışını gösteriyor. Ölü `ContentType::validateAndSave`, tekrarlanan görsel kaydetme kodu ve gereksiz WXR `saveState` çağrısı kaldırıldı.
-- **Denenmeyenler:** Editör JavaScript önizlemesi, yayın özeti ve yeni `pending` rengi gerçek tarayıcıda görülmedi; yalnızca sözdizimi ve HTTP testleriyle doğrulandı.
+- **Tarayıcı kontrolü:** Editör önizlemesi, yayın özeti ve takvim menüsü 390 px ve 1280 px genişlikte Chromium'da kontrol edildi; yatay taşma ve üst üste binme yok. Önizleme galeri, bilgi kutusu, sütun ve düğme bloklarını izinli sınıflarla gösterdi; sütunlar 390 px'te tek, 1280 px'te iki sütun oldu. Yayın özeti yönetici için “Editör onayı bekliyor”, yazar için “Yayına gönder” seçiminde mavi `pending` stilini gösterdi. Takvim menüsünde yalnızca “Yayın takvimi” etkin göründü.
+- **Denenmeyenler:** Tarayıcı kontrolü geçici veritabanı, geçici sunucu ve geçici yazar hesabıyla yapıldı; sonra bu geçici ortam silindi. Gerçek içerikle ayrıca denenmedi.
 
 ## Paket 9 — Son kontrol
 
