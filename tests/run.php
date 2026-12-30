@@ -804,6 +804,19 @@ $blockToken = csrf_token($body);
 [$status, $body] = http_request('GET', $base . '/eski-icerik-testi');
 check($status === 200 && str_contains($body, '<p>Eski yazı içeriği aynen kalır.</p>') && str_contains($body, '<figure><img src="/uploads/b.jpg" alt="B" loading="lazy"><figcaption>Eski başlık</figcaption></figure>'), 'Eski yazı içeriği blok değişikliğinden etkilenmez');
 
+// ---- Paket 9: Güvenlik regresyonları (yayın akışı yetki ve not koruma) ----
+[$status, $body] = http_request('GET', $base . '/admin/posts/' . $flowId . '/edit', null, $authorCookie);
+$flowToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts/' . $flowId, http_build_query(['_token' => $flowToken, 'title' => 'Akış Test Yazısı', 'slug' => 'akis-test-yazisi', 'content' => '<p>Akış içeriği</p>', 'status' => 'published', 'editor_note' => 'Yetkisiz not']), $authorCookie);
+$flowProbe = new PDO('sqlite:' . $dbPath);
+$flowRow = $flowProbe->query('SELECT status, editor_note FROM posts WHERE id = ' . $flowId)->fetch(PDO::FETCH_ASSOC);
+$flowProbe = null;
+check($status === 302 && ($flowRow['status'] ?? '') === 'pending' && ($flowRow['editor_note'] ?? '') === 'Başlığı kısaltın.', 'Yazar yayın durumunu ve editör notunu değiştiremez');
+[$status, $body] = http_request('POST', $base . '/admin/posts/' . $flowId . '/onayla', http_build_query(['_token' => $flowToken]), $authorCookie);
+check($status === 403, 'Yazar editör onay uç noktasına erişemez (403)');
+[$status, $body] = http_request('POST', $base . '/admin/posts/' . $flowId . '/onayla', '', $sessionCookie);
+check($status === 419, 'Onay isteği CSRF belirteci olmadan reddedilir (419)');
+
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
 $catToken = csrf_token($body);

@@ -16,7 +16,11 @@ $root = dirname(__DIR__);
 require_once $root . '/src/Core/Database.php';
 require_once $root . '/src/Core/Installer.php';
 $work = sys_get_temp_dir() . '/tamio-installer-test-' . getmypid();
-$zipPath = $root . '/dist/tamio-' . trim((string) file_get_contents($root . '/VERSION')) . '.zip';
+$currentVersion = trim((string) file_get_contents($root . '/VERSION'));
+$zipPath = $root . '/dist/tamio-' . $currentVersion . '.zip';
+$nextVersionParts = explode('.', $currentVersion);
+$nextVersionParts[count($nextVersionParts) - 1] = (string) ((int) end($nextVersionParts) + 1);
+$nextVersion = implode('.', $nextVersionParts);
 $failures = 0;
 $servers = [];
 
@@ -559,8 +563,8 @@ file_put_contents($mainSite . '/public/themes/kullanici-tema/style.css', "/*\nTh
 file_put_contents($mainSite . '/plugins/hello/plugin.php', "\n// KULLANICI-EKLENTI\n", FILE_APPEND);
 
 $siteCssSource = (string) file_get_contents($root . '/public/assets/css/site.css');
-$updateZip = $work . '/update-1.0.1.zip';
-$built = build_update_zip($zipPath, $updateZip, '1.0.1', [
+$updateZip = $work . '/update-' . $nextVersion . '.zip';
+$built = build_update_zip($zipPath, $updateZip, $nextVersion, [
     'public/assets/css/site.css' => $siteCssSource . "\n/* GUNCELLEME-TESTI */\n",
     'plugins/hello/plugin.php' => "<?php\n// YENI-SURUM-EKLENTI\n",
     'public/themes/kullanici-tema/style.css' => "/* KOTU-GUNCELLEME */\n",
@@ -568,12 +572,12 @@ $built = build_update_zip($zipPath, $updateZip, '1.0.1', [
 check($built && is_file($updateZip), 'Güncelleme testi zip paketi hazırlanır');
 [$status, $body, $location] = http('POST', $base . '/admin/guncelleme/yukle', [
     '_token' => $updateToken,
-    'update_zip' => new CURLFile($updateZip, 'application/zip', 'tamio-1.0.1.zip'),
+    'update_zip' => new CURLFile($updateZip, 'application/zip', 'tamio-' . $nextVersion . '.zip'),
 ], $updateJar, true);
 check($status === 302 && str_contains($location, '/admin/guncelleme'), 'Zip güncellemesi yönlendirir');
 [$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
-check(str_contains($body, 'Güncelleme tamamlandı: 1.0.0 → 1.0.1'), 'Başarılı güncelleme panelde bildirilir');
-check(trim((string) file_get_contents($mainSite . '/VERSION')) === '1.0.1', 'Güncelleme sonrası VERSION yeni sürüme döner');
+check(str_contains($body, 'Güncelleme tamamlandı: ' . $currentVersion . ' → ' . $nextVersion), 'Başarılı güncelleme panelde bildirilir');
+check(trim((string) file_get_contents($mainSite . '/VERSION')) === $nextVersion, 'Güncelleme sonrası VERSION yeni sürüme döner');
 check(str_contains((string) file_get_contents($mainSite . '/public/assets/css/site.css'), 'GUNCELLEME-TESTI'), 'Güncelleme uygulama dosyalarını günceller');
 check(str_contains((string) file_get_contents($mainSite . '/storage/config.php'), 'KORUNAN-AYAR'), 'Güncelleme storage/config.php yapılandırmasını korur');
 check((string) @file_get_contents($mainSite . '/public/uploads/kullanici-dosyasi.txt') === 'KULLANICI-GORSEL' && is_file($uploadFile), 'Güncelleme yüklenen görselleri korur');
@@ -594,7 +598,7 @@ $uploadToken = csrf($body);
 ], $updateJar, true);
 [$status, $body] = http('GET', $base . '/admin/guncelleme', null, $updateJar);
 check(str_contains($body, 'Güncelleme yapılamadı') && str_contains($body, 'bozuk'), 'Bozuk zip reddedilir ve hata panelde görünür');
-check(trim((string) file_get_contents($mainSite . '/VERSION')) === '1.0.1' && !is_file($mainSite . '/storage/maintenance.flag'), 'Bozuk zip mevcut sürümü değiştirmez ve bakım modu bırakmaz');
+check(trim((string) file_get_contents($mainSite . '/VERSION')) === $nextVersion && !is_file($mainSite . '/storage/maintenance.flag'), 'Bozuk zip mevcut sürümü değiştirmez ve bakım modu bırakmaz');
 
 // Zip içinde yol kaçışı reddedilir.
 $evilZip = $work . '/kacis.zip';
@@ -610,7 +614,7 @@ http('POST', $base . '/admin/guncelleme/yukle', [
     '_token' => $evilToken,
     'update_zip' => new CURLFile($evilZip, 'application/zip', 'kacis.zip'),
 ], $updateJar, true);
-check(!is_file($mainSite . '/kacis.txt') && !is_file(dirname($mainSite) . '/kacis.txt') && trim((string) file_get_contents($mainSite . '/VERSION')) === '1.0.1', 'Zip içindeki yol kaçışı reddedilir');
+check(!is_file($mainSite . '/kacis.txt') && !is_file(dirname($mainSite) . '/kacis.txt') && trim((string) file_get_contents($mainSite . '/VERSION')) === $nextVersion, 'Zip içindeki yol kaçışı reddedilir');
 
 // Yarıda kesilme: etkin güncellemede site bakım modunda; süreç ölünce otomatik geri alma.
 @mkdir($mainSite . '/storage/updates/test-crash/backup/public', 0775, true);

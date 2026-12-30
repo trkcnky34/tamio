@@ -2,7 +2,7 @@
 
 WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve sayfalar) sade bir PHP kod tabanıyla sunan hafif bir CMS. AdSense uyumlu reklam alanları, teknik SEO ve LLM (yapay zekâ) aramaları için hazır yapı içerir.
 
-Çerçeve ve harici bağımlılık yoktur. PHP 8.1+ ve SQLite (PDO) yeterlidir.
+Çerçeve ve harici bağımlılık yoktur. PHP 8.1+ ve SQLite (PDO) yeterlidir. Güncel sürüm: **1.1.0** (`VERSION`).
 
 ## Özellikler
 

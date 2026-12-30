@@ -74,13 +74,15 @@ final class Post
             $where[] = 'p.author_id = :author_id';
             $params[':author_id'] = $authorId;
         }
+        $useFts = false;
         if ($search !== null && $search !== '') {
             $safe = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $search);
             $terms = preg_split('/\s+/u', trim((string) $safe), -1, PREG_SPLIT_NO_EMPTY);
             $match = implode(' ', array_map(static fn (string $t): string => '"' . str_replace('"', '', $t) . '"*', $terms));
             if ($match !== '') {
-                $where[] = 'p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH :match)';
+                $where[] = 'f.posts_fts MATCH :match';
                 $params[':match'] = $match;
+                $useFts = true;
             } else {
                 $like = '%' . addcslashes($search, '%_\\') . '%';
                 $where[] = "(p.title LIKE :search ESCAPE '\\' OR p.excerpt LIKE :search ESCAPE '\\' OR p.content LIKE :search ESCAPE '\\')";
@@ -90,19 +92,23 @@ final class Post
 
         $whereSql = implode(' AND ', $where);
         $pdo = Database::pdo();
+        $fromSql = $useFts ? 'posts p JOIN posts_fts f ON f.rowid = p.id' : 'posts p';
 
-        $countStmt = $pdo->prepare('SELECT COUNT(*) FROM posts p WHERE ' . $whereSql);
+        $countStmt = $pdo->prepare('SELECT COUNT(*) FROM ' . $fromSql . ' WHERE ' . $whereSql);
         $countStmt->execute($params);
         $total = (int) $countStmt->fetchColumn();
 
         $order = $status === 'trash' ? 'p.deleted_at' : ($status === 'published' ? 'COALESCE(p.published_at, p.created_at)' : 'p.updated_at');
-        if (isset($params[':match']) && $params[':match'] !== '') {
-            // Arama sonuçlarını FTS5 bm25 sıralamasına göre önceliklendir.
-            $order = 'COALESCE((SELECT bm25(posts_fts) FROM posts_fts WHERE posts_fts MATCH :match AND rowid = p.id), 999999) ASC, ' . $order;
+        if ($useFts) {
+            // Arama sonuçlarını FTS5 bm25 sıralamasına göre önceliklendir (korelasyonlu alt sorgu yerine JOIN).
+            $order = 'bm25(f.posts_fts) ASC, ' . $order;
         }
         $offset = max(0, ($page - 1) * $perPage);
+        $selectSql = $useFts
+            ? str_replace('FROM posts p', 'FROM posts p JOIN posts_fts f ON f.rowid = p.id', self::SELECT)
+            : self::SELECT;
 
-        $sql = self::SELECT . ' WHERE ' . $whereSql
+        $sql = $selectSql . ' WHERE ' . $whereSql
             . ' ORDER BY ' . $order . ' DESC, p.id DESC'
             . ' LIMIT :limit OFFSET :offset';
         $stmt = $pdo->prepare($sql);
