@@ -2,7 +2,33 @@
 
 ## Sabah özeti
 
-Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
+- **Tamamlananlar:** Paket 0–9 sırayla bitti ve her paket `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` ile doğrulandı. Öne çıkanlar: WXR içe aktarma (medya tekrar atlama düzeltmesiyle), panelden yönetilen bileşenler, özel içerik türleri ve alanları, yayın akışı (yazar > editör onayı, editör notu, yayın takvimi, eşzamanlı düzenleme uyarısı), editör blokları (galeri, düğme, bilgi kutusu, sütun). Paket 9'da güvenlik regresyon testleri eklendi, 5.000 yazılı ölçümde arama 1,4 sn'den ~0,02–0,04 sn'ye indirildi (FTS JOIN + bm25), README/KURULUM/VERSION (`1.1.0`) güncellendi, `dist/tamio-1.1.0.zip` üretildi ve boş klasöre kurulum testi geçti. Tüm değişiklikler `feature/gece` dalında commit edildi; push yapılmadı.
+- **Yarım kalanlar:** Yok. Paket 0–9 tamam.
+- **Bilinen sorunlar / sınırlar:** Galeri bloğu adres listesiyle çalışır, medya kütüphanesinden çoklu seçim yoktur. Eşzamanlı düzenleme izleri 3 dakikada sorguda elenir ama eski satırlar otomatik silinmez. Gerçek iki tarayıcı oturumu ve gerçek dış WXR/görsel aktarımı denenmedi; iki kullanıcılı akış HTTP testleriyle, WXR ve görsel aktarımı yerel kaynaklarla denendi. `skills-lock.json` untracked bırakıldı. Geçici UI test veritabanı `/tmp` altındaydı ve temizlendi.
+- **Kararlar:** `VERSION` 1.1.0'a yükseltildi; eski zip kaldırıldı, yeni zip `dist/tamio-1.1.0.zip`. Yazar rolü doğrudan yayınlayamaz (`published` → `pending`), onay editör/yöneticide. `posts.editor_note` ve `post_locks` şema sürümü 4 ile geriye dönük (idempotent) göç eder. Blok HTML'i yalnızca `ALLOWED_CLASSES` listesindeki sınıflarla temizlenir; eski içerik değişmez. Güncelleme testi artık sürümü `VERSION` dosyasından türetir.
+- **Elle bakılacak en fazla 10 şey:**
+  1. Yeni bir yazıda araç çubuğundan galeri/düğme/bilgi kutusu/sütun ekleyip ön yüzde temanızla görünümünü kontrol edin.
+  2. Galeri bloğuna gerçek `/uploads/...` görselleri koyup 390 px ve masaüstünde ızgara/sütun davranışına bakın.
+  3. Yazar rolüyle yazı gönderip editör hesabıyla onaylayın; editör notunun yazarda göründüğünü doğrulayın.
+  4. `/admin/posts/takvim` sayfasında zamanlanmış bir yazının doğru güne düştüğünü kontrol edin.
+  5. Aynı yazıyı iki farklı tarayıcıda açıp 3 dakika içinde düzenleme uyarısının çıktığını deneyin.
+  6. `storage/backups` ve `storage/php-error.log` içinde beklenmeyen kayıt olup olmadığına bakın.
+  7. `dist/tamio-1.1.0.zip` dosyasını temiz bir hosting/klasörde kurup giriş, yazı yayınlama ve görsel yüklemeyi bir kez deneyin.
+  8. Mevcut bir 1.0.0 sitesini yeni zip ile güncellemeyi (önce yedek alarak) deneyin; yazıların ve ayarların korunduğunu doğrulayın.
+  9. Ön yüz aramasında Türkçe karakterli sorguları ve büyük yazı sayısında hızı kontrol edin.
+  10. Değişiklikleri gözden geçirip uygun olduğunda `git push` ile uzak dala gönderin.
+
+## Paket 9 — Son kontrol
+
+- **Durum:** Tamamlandı.
+- **Commit:** `4cd1bb5`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Yazarın yayın durumunu ve editör notunu değiştiremediği, onay ucunda 403, CSRF'siz onayda 419 test edildi. 5.000 yazılı geçici veritabanında (`/tmp/tamio-perf`) ana sayfa ~0,045 sn, sayfalama ~0,028 sn, yazı detayı ~0,015 sn, site haritası ~0,029 sn, arama `Yazi` ~0,037 sn ve `performans` ~0,023 sn ölçüldü (öncesinde arama ~1,3–1,4 sn idi). `bin/build-release.php` ile `dist/tamio-1.1.0.zip` üretildi (278 dosya, 603,5 KB); zip içinde `GECE.md`, testler, veritabanı ve yüklenen görseller yok. Boş klasöre kurulum, giriş, yazı yayınlama, görsel yükleme, zip güncelleme ve geri dönüş `tests/installer.php` ile baştan sona denendi.
+- **Kararlar:**
+  - Güvenlik incelemesi: yeni `onayla` ucu CSRF + editör rolü ile korunuyor; editör notu yalnızca editör girdisiyle güncelleniyor ve formda escape ediliyor; `PostLock` sorguları hazırlanmış ifade; yayın takvimi editöre sınırlı; blok sınıfları beyaz liste dışında temizleniyor. Bu davranışlar için `tests/run.php`'ye regresyon testleri eklendi.
+  - Arama performansı: `Post::paginate` içinde FTS için korelasyonlu `bm25` alt sorgusu yerine `posts_fts` ile JOIN ve `bm25(f.posts_fts)` sıralaması kullanılıyor; sayım da aynı JOIN üzerinden yapılıyor.
+  - `VERSION` 1.1.0; `README` sürüm ve özellikleri, `KURULUM` 1.1.0 yenilikleri ve güncelleme notları güncellendi. `tests/installer.php` güncelleme testi sürümü artık `VERSION` dosyasından türetiyor.
+  - Eski `dist/tamio-1.0.0.zip` kaldırıldı; geçici ölçüm veritabanı ve sunucusu temizlendi.
+- **Denenmeyenler:** Gerçek hosting üzerinde zip kurulumu ve gerçek GitHub sürüm denetimi; kategori/etiket arşivleri 5.000 yazıyla ayrıca ölçülmedi (boş arşivler 404 döndü).
 
 ## Paket 8 — Editör blokları
 
