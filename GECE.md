@@ -4,6 +4,18 @@
 
 Henüz tamamlanmadı; paketler ilerledikçe güncellenecek.
 
+## Paket 7 — Yayın akışı
+
+- **Durum:** Tamamlandı.
+- **Commit:** `4154c76`.
+- **Test:** `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Yazarın `published` göndermesinin `pending`e dönüşmesi, editörün onay düğmesi ve not alanını görmesi, onayla yayınlama, editör notunun kaydı ve yazarın görmesi, iki kullanıcı aynı yazıyı açınca düzenleme uyarısı, zamanlanmış yazı ve yayın takvimi, yazarın takvime 403 alması test edildi. Yayın takvimi ve yazı formu 390/1280 px kontrol edildi; taşma yok.
+- **Kararlar:**
+  - Yazar (editor altı) `published` gönderirse durum `pending` olur ve `published_at` temizlenir; yayın yalnızca editör/yönetici onayıyla olur. Onay `POST /admin/posts/{id}/onayla` ile çalışır (CSRF + editör rolü), yazıyı yayınlar ve `published_at` boşsa şimdiki zamanı yazar.
+  - `posts.editor_note` sütunu eklendi (şema sürümü 4, mevcut veritabanlarında idempotent `ALTER TABLE`). Editör formunda not yazabilir; yazar formunda not salt okunur uyarı olarak görünür. Notlar 1000 karakterle sınırlı.
+  - Yayın takvimi `/admin/posts/takvim` sayfasıdır; yalnızca editör/yönetici erişir, zamanlanmış yazıları güne göre gruplar (mevcut `scheduled` altyapısı kullanılır).
+  - Aynı yazıyı açan ikinci kişi uyarısı için yeni `post_locks` tablosu eklendi (`PostLock` modeli): form açıldığında kullanıcı+zaman izi yazılır, son 3 dakika içinde başka kullanıcı varsa formda uyarı gösterilir, kayıtta kendi izi silinir. Uyarı kaydı engellemez, bilgilendirir.
+- **Denenmeyenler:** Gerçek iki tarayıcı oturumuyla eşzamanlı düzenleme (HTTP testinde iki farklı kullanıcı oturumuyla denendi); 3 dakikadan eski izlerin otomatik temizliği yoktur (sorguda süreyle filtrelenir, tablo küçük kalır).
+
 ## Paket 6 — Özel içerik
 
 - **Durum:** Tamamlandı.
