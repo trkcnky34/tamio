@@ -76,8 +76,8 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
 
                 <label class="field-label" for="content">İçerik <span class="req" aria-hidden="true">*</span></label>
                 <div class="editor-mode-switch" role="tablist" aria-label="Düzenleme görünümü">
-                    <button type="button" class="editor-mode active" role="tab" aria-selected="true" aria-controls="content-edit" data-editor-mode="code">Kod</button>
-                    <button type="button" class="editor-mode" role="tab" aria-selected="false" aria-controls="content-preview" data-editor-mode="visual">Görsel</button>
+                    <button type="button" class="editor-mode active" role="tab" aria-selected="true" aria-controls="content-visual" data-editor-mode="visual">Görsel</button>
+                    <button type="button" class="editor-mode" role="tab" aria-selected="false" aria-controls="content-edit" data-editor-mode="code">Kod</button>
                 </div>
                 <div class="editor-toolbar" role="toolbar" aria-label="Biçimlendirme">
                     <button type="button" tabindex="0" data-wrap="strong" title="Kalın (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B"><strong>Kalın</strong></button>
@@ -88,26 +88,33 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                     <span class="tb-sep" aria-hidden="true"></span>
                     <button type="button" tabindex="-1" data-wrap="a" title="Bağlantı ekle (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">Bağlantı</button>
                     <button type="button" tabindex="-1" data-insert="ul" title="Madde işaretli liste">Liste</button>
+                    <button type="button" tabindex="-1" data-insert="ol" title="Numaralı liste">Numaralı liste</button>
                     <button type="button" tabindex="-1" data-insert="blockquote" title="Alıntı">Alıntı</button>
                     <button type="button" tabindex="-1" data-insert="code" title="Satır içi kod">Kod</button>
                     <button type="button" tabindex="-1" data-media-picker title="Medya kütüphanesinden görsel ekle">Görsel</button>
+                    <button type="button" tabindex="-1" data-block="video" title="Video gömme ekle">Video</button>
+                    <button type="button" tabindex="-1" data-block="table" title="Tablo ekle">Tablo</button>
                     <span class="tb-sep" aria-hidden="true"></span>
                     <button type="button" tabindex="-1" data-block="gallery" title="Galeri bloğu ekle">Galeri</button>
                     <button type="button" tabindex="-1" data-block="button" title="Düğme bloğu ekle">Düğme</button>
                     <button type="button" tabindex="-1" data-block="info" title="Bilgi kutusu ekle">Bilgi kutusu</button>
                     <button type="button" tabindex="-1" data-block="columns" title="İki sütunlu düzen ekle">Sütun</button>
+                    <span class="tb-sep" aria-hidden="true"></span>
+                    <button type="button" tabindex="-1" data-cmd="undo" title="Geri al (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z">Geri al</button>
+                    <button type="button" tabindex="-1" data-cmd="redo" title="Yinele (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Yinele</button>
                     <span class="toolbar-hint">Görseli içerik alanına sürükleyin veya dosya seçin</span>
                 </div>
-                <div id="content-edit" class="editor-edit-pane" role="tabpanel">
-                    <textarea id="content" name="content" rows="20" required aria-required="true" class="code-area content-drop" placeholder="İçeriğinizi buraya yazın; görselleri buraya sürükleyebilir ya da araç çubuğundaki Görsel düğmesini kullanabilirsiniz." data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
+                <div id="content-edit" class="editor-edit-pane" role="tabpanel" hidden>
+                    <textarea id="content" name="content" rows="20" aria-required="true" class="code-area content-drop" placeholder="İçeriğinizi buraya yazın; görselleri buraya sürükleyebilir ya da araç çubuğundaki Görsel düğmesini kullanabilirsiniz." data-content-drop<?= $fieldAttrs('content', 'content', 'content-hint') ?>><?= e($post['content']) ?></textarea>
                 </div>
-                <div id="content-preview" class="editor-preview prose" role="tabpanel" aria-label="İçeriğin görsel önizlemesi" hidden></div>
+                <div id="content-visual" class="editor-preview prose content-visual content-drop" role="tabpanel" contenteditable="true" aria-multiline="true" aria-label="İçerik görsel düzenleyici" data-placeholder="İçeriğinizi buraya yazın…" data-content-drop tabindex="0"></div>
+                <noscript><p class="hint">Görsel düzenleyici için JavaScript gerekir. İçeriği düzenlemek için lütfen tarayıcı betiklerini açın.</p></noscript>
                 <div id="upload-progress" class="upload-progress" hidden>
                     <div id="upload-progress-bar" class="upload-progress-bar" role="progressbar" aria-label="Görsel yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
                     <span id="upload-progress-text" class="sr-only"></span>
                 </div>
                 <?= $errorHtml('content', 'content') ?>
-                <p id="content-hint" class="hint">İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, figure, table ve galeri, düğme, bilgi kutusu, sütun blokları. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet. <span id="content-wordcount" class="char-count" aria-hidden="true"></span></p>
+                <p id="content-hint" class="hint">Görsel sekmede doğrudan yazın; başlık, tablo, video ve blokları araç çubuğundan ekleyin. İzin verilen etiketler: p, h2-h4, ul, ol, li, blockquote, pre, code, strong, em, a, img, iframe, figure, table ve galeri, düğme, bilgi kutusu, sütun blokları. Betik ve stiller kaydederken temizlenir. Kısayollar: Ctrl/Cmd+B, I, K, S ve Ctrl/Cmd+Enter ile kaydet. <span id="content-wordcount" class="char-count" aria-hidden="true"></span></p>
                 <div id="editor-status" class="editor-status" role="status" aria-live="polite"></div>
                 <div id="autosave-banner" class="autosave-banner" role="status" aria-live="polite" tabindex="-1" hidden>
                     <span id="autosave-message"></span>

@@ -2,6 +2,19 @@
 
 ## Gece 2
 
+### Paket 2 — Görsel editör
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l`, `node --check public/assets/js/editor.js`, `node --check public/assets/js/admin.js`, `tests/run.php`, `tests/bot.php`, `tests/installer.php`, `tests/overflow.mjs` geçti. Tarayıcıda (Brave headless) 15 adımlı editör senaryosu geçti: varsayılan Görsel sekme, Kod sekmesine geçiş, eski yazıyı değiştirmeden kaydetme, yazma, kalın, bağlantı, tablo, video, Word/web yapıştırma temizliği, geri al, otomatik taslak, kaydetme ve sürüm geçmişi. Düzenleme ekranı 390 px'te taşmıyor; 390 ve 1280 px ekran görüntülerine bakıldı.
+- **Kararlar:**
+  - `views/admin/posts/form.php`: “Görsel” sekmesi varsayılan ve `contenteditable` düzenleyici (`#content-visual`); “Kod” sekmesi HTML metin alanını gösterir. Araç çubuğuna Numaralı liste, Video, Tablo, Geri al, Yinele düğmeleri eklendi; H2/H3, kalın, italik, bağlantı, listeler, alıntı, kod, görsel, galeri, düğme, bilgi kutusu ve sütun korunur.
+  - `editor.js`: Görsel düzenleyici `document.execCommand` ile çalışır (harici kütüphane yok). Diyaloglar kapanmadan önce seçim saklanır; modal açıkken odaklanma engellendiği için ekleme diyalog kapandıktan sonra yapılır. Araç çubuğu tıklamasında seçim kaybolmaz.
+  - Yapıştırmada `text/html` sunucudaki beyaz listenin istemci kopyasından geçirilir: script/style/svg gibi etiketler atılır, stil ve sınıf çöpü, Word `o:p` gibi bilinmeyen etiketler temizlenir; düz metin kaçırılır. Kayıt yine sunucuda `Security::sanitizeHtml` ile temizlenir.
+  - Eski içerik bozulmaz: görsel alan yüklenirken metin alanına dokunulmaz; kullanıcı değişiklik yapmadıysa (`visualDirty` yanlışken) gönderimde HTML yeniden yazılmaz. Sunucu temizliği tablo, YouTube gömme ve `pre/code` için idempotenttir.
+  - Otomatik taslak ve sürüm geçmişi mevcut akışla çalışmaya devam eder; görsel alandaki değişiklik gizli metin alanına yazılıp `input` olayı yayılır.
+  - Regresyon testleri: görsel sekmenin varsayılan/düzenlenebilir olması, yeni araç çubuğu düğmeleri, eski yazının tablo/video/kodla açılması ve değiştirilmeden kaydedilince aynen kalması, `sanitizeHtml` idempotentliği.
+- **Denenmeyenler:** Gerçek Microsoft Word/Chrome yapıştırması (ClipboardEvent ile üretilmiş Word benzeri HTML denendi); dokunmatik cihazda seçim davranışı.
+
 ### Paket 1 — Düzeltmeler
 
 - **Durum:** Tamamlandı; bu kayıtla aynı commit'te.

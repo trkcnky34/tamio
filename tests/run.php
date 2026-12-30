@@ -898,6 +898,28 @@ check(preg_match('#<a class="nav-item active" href="[^"]*" title="Yayın takvimi
 [$status, $body] = http_request('GET', $base . '/admin/posts/takvim', null, $authorCookie);
 check($status === 403, 'Yazar yayın takvimine erişemez (403)');
 
+// ---- Gece 2 / Paket 2: Görsel düzenleyici ----
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+check($status === 200 && preg_match('#class="editor-mode active"[^>]*data-editor-mode="visual"#', $body) === 1 && str_contains($body, 'id="content-visual"') && str_contains($body, 'contenteditable="true"') && str_contains($body, 'data-editor-mode="code"'), 'Görsel sekme varsayılan ve düzenlenebilir; Kod sekmesi korunur');
+check(str_contains($body, 'data-block="table"') && str_contains($body, 'data-block="video"') && str_contains($body, 'data-cmd="undo"') && str_contains($body, 'data-cmd="redo"') && str_contains($body, 'data-insert="ol"'), 'Görsel editör araç çubuğu tablo, video, geri al/yinele ve numaralı liste içerir');
+$visualOldContent = '<h2>Başlık</h2><p>Metin <strong>kalın</strong> <em>italik</em></p><table><thead><tr><th>Ad</th><th>Değer</th></tr></thead><tbody><tr><td>Bir</td><td>1</td></tr></tbody></table><pre><code>&lt;?php echo "merhaba"; ?&gt;</code></pre><iframe src="https://www.youtube.com/embed/abc123" title="Video" allowfullscreen></iframe>';
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$visualToken = csrf_token($body);
+[$status, $body, , $visualLoc] = http_request('POST', $base . '/admin/posts', http_build_query(['_token' => $visualToken, 'title' => 'Görsel Editör Testi', 'slug' => 'gorsel-editor-testi', 'content' => $visualOldContent, 'status' => 'draft']), $sessionCookie);
+preg_match('#/admin/posts/(\d+)/edit#', (string) $visualLoc, $visualMatch);
+$visualId = (int) ($visualMatch[1] ?? 0);
+$visualProbe = new PDO('sqlite:' . $dbPath);
+$visualFirst = (string) $visualProbe->query('SELECT content FROM posts WHERE id = ' . $visualId)->fetchColumn();
+$visualProbe = null;
+[$status, $editBody] = http_request('GET', $base . '/admin/posts/' . $visualId . '/edit', null, $sessionCookie);
+$editToken = csrf_token($editBody);
+check($status === 200 && $visualId > 0 && str_contains($editBody, 'id="content-visual"') && str_contains($editBody, '&lt;table&gt;'), 'Eski yazı görsel düzenleyicide tablo ve kod içeriğiyle açılır');
+[$status] = http_request('POST', $base . '/admin/posts/' . $visualId, http_build_query(['_token' => $editToken, 'title' => 'Görsel Editör Testi', 'slug' => 'gorsel-editor-testi', 'content' => $visualFirst, 'status' => 'draft']), $sessionCookie);
+$visualProbe = new PDO('sqlite:' . $dbPath);
+$visualSecond = (string) $visualProbe->query('SELECT content FROM posts WHERE id = ' . $visualId)->fetchColumn();
+$visualProbe = null;
+check($status === 302 && $visualFirst !== '' && $visualFirst === $visualSecond && str_contains($visualSecond, '<table>') && str_contains($visualSecond, 'youtube.com/embed/abc123') && str_contains($visualSecond, '<pre><code>'), 'Eski yazı değiştirilmeden yeniden kaydedilince tablo, gömme ve kod içeriği aynen korunur');
+
 // ---- Paket 8: Editör blokları (galeri, düğme, bilgi kutusu, sütun) ----
 [$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'data-block="gallery"') && str_contains($body, 'data-block="button"') && str_contains($body, 'data-block="info"') && str_contains($body, 'data-block="columns"') && str_contains($body, 'id="block-dialog"'), 'Editör araç çubuğu blok düğmelerini gösterir');

@@ -240,6 +240,13 @@ if (is_resource($httpProc)) {
 @unlink($httpDir . '/srv.err');
 @rmdir($httpDir);
 
+// Eski içerik temizlemeden sonra ikinci kez değişmeden kalır (tablo, gömme, kod).
+$oldVisualHtml = '<h2>Eski başlık</h2><p>Metin <strong>kalın</strong> <em>italik</em> <a href="/ic-link">bağ</a></p><ul><li>Bir</li></ul><blockquote>Alıntı</blockquote><pre><code>&lt;div&gt; kod &lt;/div&gt;</code></pre><figure class="gallery-item"><img src="/uploads/a.jpg" alt="A"></figure><div class="info-box"><strong>Not</strong><p>Metin</p></div><table><thead><tr><th>Başlık</th><th>Değer</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table><iframe src="https://www.youtube.com/embed/abc123" title="Video" allowfullscreen></iframe>';
+$visualOnce = \App\Core\Security::sanitizeHtml($oldVisualHtml);
+$visualTwice = \App\Core\Security::sanitizeHtml($visualOnce);
+check($visualOnce === $visualTwice && str_contains($visualOnce, '<table>') && str_contains($visualOnce, 'youtube.com/embed/abc123') && str_contains($visualOnce, '<pre><code>'), 'Eski içerik tablo, gömme ve kodla temizlendikten sonra değişmeden kalır');
+check(str_contains($visualOnce, 'gallery-item') && str_contains($visualOnce, 'info-box'), 'Eski içerikteki izinli blok sınıfları korunur');
+
 // PageCache: statik __TAMIO_CSP_NONCE__ degistirilmez ve cookie_consent cache anahtarini ayirir.
 unset($_COOKIE['cookie_consent']);
 $_SERVER['REQUEST_URI'] = '/cache-consent-test';

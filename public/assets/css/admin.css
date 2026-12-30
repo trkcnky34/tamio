@@ -459,6 +459,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); outline:
 .editor-mode.active { background: var(--surface); color: var(--brand-dark); box-shadow: 0 1px 3px rgba(31,51,39,.1); }
 .editor-preview { min-height: 300px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); overflow-wrap: anywhere; }
 .editor-preview[hidden] { display: none; }
+.content-visual { cursor: text; }
+.content-visual:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.content-visual:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+.content-visual table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+.content-visual th, .content-visual td { padding: 8px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.content-visual th { background: #f5f7f6; font-weight: 600; }
+.content-visual iframe { max-width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; }
+.content-visual blockquote { margin: 1em 0; padding: 8px 14px; border-left: 4px solid var(--brand); background: var(--brand-soft); }
+.content-visual pre code { padding: 0; background: transparent; color: inherit; }
+.content-visual a.button { display: inline-block; }
 .editor-preview > :first-child { margin-top: 0; }
 .editor-preview img { max-width: 100%; height: auto; border-radius: 8px; }
 .editor-preview pre { overflow-x: auto; padding: 14px; border-radius: 8px; background: #162821; color: #f6f7f3; }
