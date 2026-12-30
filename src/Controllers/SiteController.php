@@ -585,6 +585,7 @@ final class SiteController
             && !\App\Models\Widget::hasType('newsletter')
             && \App\Core\Auth::user() === null
             && empty($_SESSION['_flash'] ?? []);
+        $canCache = \App\Core\Plugin::applyFilters('page_cache', $canCache, $template, $data) === true;
         $key = $canCache ? PageCache::key() : null;
         if ($key !== null) {
             $cached = PageCache::get($key);

@@ -1781,6 +1781,144 @@ foreach ((array) json_decode($p5WidgetsJson, true) as $p5Widget) {
 $p5AdminToken = csrf_token($body);
 http_request('POST', $base . '/admin/bilesenler/sil', http_build_query(['_token' => $p5AdminToken, 'area' => 'sidebar', 'id' => $p5WidgetId]), $sessionCookie);
 
+// ---- Gece 2 / Paket 6: anket ve test eklentileri (kısa kod, tekrar sınırı, sonuç grafiği, panel) ----
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$p6Token = csrf_token($body);
+check($status === 200 && str_contains($body, 'Anket') && str_contains($body, 'Test'), 'Anket ve Test eklentileri Eklentiler sayfasında listelenir');
+http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query(['slug' => 'anket', '_token' => $p6Token]), $sessionCookie);
+http_request('POST', $base . '/admin/eklentiler/etkinlestir', http_build_query(['slug' => 'test', '_token' => $p6Token]), $sessionCookie);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6Active = (string) $p6Probe->query("SELECT value FROM settings WHERE key = 'active_plugins'")->fetchColumn();
+$p6Probe = null;
+check(str_contains($p6Active, 'anket') && str_contains($p6Active, 'test'), 'Anket ve Test eklentileri etkinleştirilir');
+[$status, $body] = http_request('GET', $base . '/admin/anket', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Yeni anket') && str_contains($body, 'Anketler'), 'Anket yönetim sayfası açılır');
+check(str_contains($body, '/admin/anket') && str_contains($body, 'Anketler'), 'Anket eklentisi panel menüsüne eklenir');
+[$status] = http_request('POST', $base . '/admin/anket/olustur', http_build_query(['question' => 'CSRF', 'options' => "A\nB"]), $sessionCookie);
+check($status === 419, 'Anket oluşturma CSRF belirteci olmadan reddedilir (419)');
+[$status, $body] = http_request('GET', $base . '/admin/anket', null, $sessionCookie);
+$p6Token = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/anket/olustur', http_build_query(['_token' => $p6Token, 'question' => 'En sevilen renk?', 'options' => "Kırmızı\nMavi\nYeşil"]), $sessionCookie);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6Poll = $p6Probe->query("SELECT * FROM anket_polls WHERE question = 'En sevilen renk?'")->fetch(PDO::FETCH_ASSOC);
+$p6Probe = null;
+$p6PollId = (int) ($p6Poll['id'] ?? 0);
+check($status === 302 && $p6PollId > 0 && count((array) json_decode((string) ($p6Poll['options'] ?? '[]'), true)) === 3, 'Panelden anket oluşturulur');
+
+$p6PollSlug = 'paket6-anket-yazisi-' . $p5Suffix;
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+http_request('POST', $base . '/admin/posts', http_build_query([
+    '_token' => csrf_token($body),
+    'title' => 'Paket 6 Anket Yazısı',
+    'slug' => $p6PollSlug,
+    'content' => '<p>Anket denemesi.</p>[anket=' . $p6PollId . ']',
+    'status' => 'published',
+]), $sessionCookie);
+[$status, $body, $p6VoterCookie] = http_request('GET', $base . '/' . $p6PollSlug);
+check($status === 200 && str_contains($body, 'id="anket-' . $p6PollId . '"') && str_contains($body, 'action="' . $base . '/anket/oy"') && str_contains($body, 'En sevilen renk?') && substr_count($body, 'name="option"') === 3, 'Anket kısa kodu yazıda oy formunu gösterir');
+$p6VoterSession = 'tamio_session=' . $p6VoterCookie;
+$p6VoteToken = csrf_token($body);
+[$status] = http_request('POST', $base . '/anket/oy', http_build_query(['poll_id' => $p6PollId, 'option' => '0', 'return' => '/' . $p6PollSlug]));
+check($status === 419, 'Anket oyu CSRF belirteci olmadan reddedilir (419)');
+[$status, $body, , $loc] = http_request('POST', $base . '/anket/oy', http_build_query([
+    '_token' => $p6VoteToken, 'poll_id' => $p6PollId, 'option' => '0', 'return' => '/' . $p6PollSlug,
+]), $p6VoterSession);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6Votes = $p6Probe->query('SELECT option_index FROM anket_votes WHERE poll_id = ' . $p6PollId)->fetchAll(PDO::FETCH_COLUMN);
+$p6Probe = null;
+check($status === 302 && count($p6Votes) === 1 && (int) $p6Votes[0] === 0, 'Anket oyu kaydedilir');
+[$status, $body] = http_request('GET', $base . '/' . $p6PollSlug, null, $p6VoterSession);
+check($status === 200 && str_contains($body, 'Bu ankette oy kullandınız') && str_contains($body, 'anket-results') && str_contains($body, 'anket-bar-fill') && str_contains($body, 'width:100.0%') && str_contains($body, 'Toplam 1 oy'), 'Oy sonrası anket sonuç grafiği gösterilir');
+[$status, $body] = http_request('GET', $base . '/' . $p6PollSlug, null, $p6VoterSession);
+$p6VoteToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/anket/oy', http_build_query([
+    '_token' => $p6VoteToken, 'poll_id' => $p6PollId, 'option' => '1', 'return' => '/' . $p6PollSlug,
+]), $p6VoterSession);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6VoteCount = (int) $p6Probe->query('SELECT COUNT(*) FROM anket_votes WHERE poll_id = ' . $p6PollId)->fetchColumn();
+$p6VoteOption = (int) $p6Probe->query('SELECT option_index FROM anket_votes WHERE poll_id = ' . $p6PollId)->fetchColumn();
+$p6Probe = null;
+check($status === 302 && $p6VoteCount === 1 && $p6VoteOption === 0, 'Aynı ziyaretçi ikinci kez oy veremez (tekrar oy sınırı)');
+[$status, $body] = http_request('GET', $base . '/admin/anket', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'anket-admin-chart') && str_contains($body, 'Toplam 1 oy') && str_contains($body, '[anket=' . $p6PollId . ']'), 'Panel anket sonuç grafiğini ve kısa kodu gösterir');
+
+// Test eklentisi.
+[$status, $body] = http_request('GET', $base . '/admin/test', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Yeni test') && str_contains($body, 'Testler'), 'Test yönetim sayfası açılır');
+[$status] = http_request('POST', $base . '/admin/test/olustur', http_build_query(['title' => 'CSRF', 'questions' => 'A | B | 1']), $sessionCookie);
+check($status === 419, 'Test oluşturma CSRF belirteci olmadan reddedilir (419)');
+$p6Token = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/test/olustur', http_build_query([
+    '_token' => $p6Token,
+    'title' => 'Temel Matematik Testi',
+    'questions' => "2 + 2 kaçtır? | 3 | 4 | 5 | 2\n1 + 1 kaçtır? | 1 | 2 | 3 | 2",
+]), $sessionCookie);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6Quiz = $p6Probe->query("SELECT * FROM test_quizzes WHERE title = 'Temel Matematik Testi'")->fetch(PDO::FETCH_ASSOC);
+$p6Probe = null;
+$p6QuizId = (int) ($p6Quiz['id'] ?? 0);
+check($status === 302 && $p6QuizId > 0 && count((array) json_decode((string) ($p6Quiz['questions'] ?? '[]'), true)) === 2, 'Panelden iki soruluk test oluşturulur');
+$p6QuizSlug = 'paket6-test-yazisi-' . $p5Suffix;
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+http_request('POST', $base . '/admin/posts', http_build_query([
+    '_token' => csrf_token($body),
+    'title' => 'Paket 6 Test Yazısı',
+    'slug' => $p6QuizSlug,
+    'content' => '<p>Test denemesi.</p>[test=' . $p6QuizId . ']',
+    'status' => 'published',
+]), $sessionCookie);
+[$status, $body, $p6QuizCookie] = http_request('GET', $base . '/' . $p6QuizSlug);
+check($status === 200 && str_contains($body, 'id="test-' . $p6QuizId . '"') && substr_count($body, '<fieldset') === 2 && substr_count($body, 'name="answers[') === 6, 'Test kısa kodu yazıda soruları ve seçenekleri gösterir');
+$p6QuizSession = 'tamio_session=' . $p6QuizCookie;
+$p6QuizToken = csrf_token($body);
+[$status] = http_request('POST', $base . '/test/coz', http_build_query(['quiz_id' => $p6QuizId, 'answers' => ['0' => '1', '1' => '1']]));
+check($status === 419, 'Test gönderimi CSRF belirteci olmadan reddedilir (419)');
+[$status, $body, , $loc] = http_request('POST', $base . '/test/coz', http_build_query([
+    '_token' => $p6QuizToken, 'quiz_id' => $p6QuizId, 'return' => '/' . $p6QuizSlug,
+    'answers' => ['0' => '0', '1' => '1'],
+]), $p6QuizSession);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6Result = $p6Probe->query('SELECT * FROM test_results WHERE quiz_id = ' . $p6QuizId)->fetch(PDO::FETCH_ASSOC);
+$p6Probe = null;
+check($status === 302 && is_array($p6Result) && (int) $p6Result['score'] === 1 && (int) $p6Result['total'] === 2, 'Test yanıtları puanlanır (1 / 2)');
+[$status, $body] = http_request('GET', $base . '/' . $p6QuizSlug, null, $p6QuizSession);
+check($status === 200 && str_contains($body, 'Sonucunuz: <strong>1 / 2</strong>') && str_contains($body, 'test-results') && str_contains($body, 'test-bar-fill') && str_contains($body, 'doğru cevap') && str_contains($body, 'sizin cevabınız'), 'Test sonucu ve soru bazlı sonuç grafiği gösterilir');
+$p6FirstToken = $p6QuizToken;
+[$status, $body] = http_request('GET', $base . '/' . $p6QuizSlug, null, $p6QuizSession);
+$p6QuizToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/test/coz', http_build_query([
+    '_token' => $p6QuizToken, 'quiz_id' => $p6QuizId, 'return' => '/' . $p6QuizSlug,
+    'answers' => ['0' => '1', '1' => '1'],
+]), $p6QuizSession);
+$p6Probe = new PDO('sqlite:' . $dbPath);
+$p6ResultCount = (int) $p6Probe->query('SELECT COUNT(*) FROM test_results WHERE quiz_id = ' . $p6QuizId)->fetchColumn();
+$p6Probe = null;
+check($status === 302 && $p6ResultCount === 1, 'Aynı ziyaretçi testi ikinci kez çözemez (tekrar sınırı)');
+[$status, $body] = http_request('GET', $base . '/admin/test', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'test-admin-chart') && str_contains($body, '1 çözüm') && str_contains($body, '[test=' . $p6QuizId . ']'), 'Panel test sonuç grafiğini ve kısa kodu gösterir');
+
+// Kısa kod içeren sayfa önbelleğe yazılmaz.
+$p6PageSlug = 'paket6-anket-sayfasi-' . $p5Suffix;
+[$status, $body] = http_request('GET', $base . '/admin/pages/new', null, $sessionCookie);
+http_request('POST', $base . '/admin/pages', http_build_query([
+    '_token' => csrf_token($body),
+    'title' => 'Paket 6 Anket Sayfası',
+    'slug' => $p6PageSlug,
+    'content' => '<p>Sayfa anketi.</p>[anket=' . $p6PollId . ']',
+    'status' => 'published',
+]), $sessionCookie);
+foreach (glob($tmp . '/cache/pages/*.html') ?: [] as $p6CacheFile) {
+    @unlink($p6CacheFile);
+}
+[$status, $body] = http_request('GET', $base . '/' . $p6PageSlug);
+check($status === 200 && str_contains($body, 'id="anket-' . $p6PollId . '"') && count(glob($tmp . '/cache/pages/*.html') ?: []) === 0, 'Kısa kod içeren sayfa önbelleğe yazılmaz');
+
+// Temizlik: eklentileri devre dışı bırak.
+[$status, $body] = http_request('GET', $base . '/admin/eklentiler', null, $sessionCookie);
+$p6Token = csrf_token($body);
+http_request('POST', $base . '/admin/eklentiler/devre-disi', http_build_query(['slug' => 'anket', '_token' => $p6Token]), $sessionCookie);
+http_request('POST', $base . '/admin/eklentiler/devre-disi', http_build_query(['slug' => 'test', '_token' => $p6Token]), $sessionCookie);
+
 // ---- Tema özelleştirme: varsayılanlar tema paletinden gelir, kayıt yalnızca o temayı etkiler ----
 [$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);
 $themeToken = csrf_token($body);

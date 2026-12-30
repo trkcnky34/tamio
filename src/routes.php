@@ -238,6 +238,9 @@ $router->get('/api/posts', [App\Controllers\ApiController::class, 'posts']);
 $router->get('/api/posts/{slug}', [App\Controllers\ApiController::class, 'show']);
 $router->get('/api/icerik/{tur}', [App\Controllers\ApiController::class, 'contentType']);
 
+// ---- Eklenti rotaları ----
+App\Core\Plugin::doAction('routes', $router);
+
 // ---- Genel içerik rotaları (en sonda olmalı; /admin gibi sabit yolları gölgelemesin) ----
 $router->get('/{key}.txt', [App\Controllers\SiteController::class, 'indexNowKey']);
 $router->get('/{slug}.md', [App\Controllers\SiteController::class, 'markdown']);

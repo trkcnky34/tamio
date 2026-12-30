@@ -1,0 +1,6 @@
+{
+  "name": "Anket",
+  "version": "1.0",
+  "api_version": "1",
+  "description": "Yazı ve sayfa içine [anket=1] kısa koduyla anket ekler. Tekrar oy sınırı (aynı ziyaretçi bir kez oy verir), sonuç grafiği ve panelden anket yönetimi sağlar."
+}

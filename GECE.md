@@ -2,6 +2,20 @@
 
 ## Gece 2
 
+### Paket 6 — Anket ve Test eklentileri
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l` tüm PHP dosyaları (eklentiler dahil), `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Yeni regresyonlar: Anket ve Test eklentilerinin Eklentiler sayfasında listelenmesi ve etkinleştirilmesi, anket yönetim sayfası ve panel menüsü, anket oluşturma CSRF reddi, panelden anket oluşturma, `[anket=ID]` kısa kodunun yazıda oy formunu göstermesi, oy CSRF reddi, oy kaydı, oy sonrası sonuç grafiği (çubuk yüzdesi ve toplam oy), aynı ziyaretçinin ikinci oyunun reddedilmesi (tekrar oy sınırı), panelde anket sonuç grafiği; test yönetim sayfası, test oluşturma CSRF reddi, iki soruluk test oluşturma, `[test=ID]` kısa kodunun soruları göstermesi, çözme CSRF reddi, puanlama (1/2), soru bazlı sonuç grafiği ve doğru/sizin cevabınız işaretleri, aynı ziyaretçinin ikinci çözümünün reddedilmesi, panelde test sonuç grafiği; kısa kod içeren sayfanın önbelleğe yazılmaması; eklentilerin devre dışı bırakılması.
+- **Kararlar:**
+  - İki ayrı eklenti `plugins/anket/` ve `plugins/test/` altında yazıldı; çekirdek tablolara dokunulmadı. Her eklenti kendi tablolarını (`anket_polls`, `anket_votes`; `test_quizzes`, `test_results`) ilk kullanımda `CREATE TABLE IF NOT EXISTS` ile oluşturur.
+  - Çekirdeğe eksik kancalar eklendi: `routes` (action, `$router`; `src/routes.php` içinde genel `/{slug}` öncesi çağrılır), `plugin_activated` ve `plugin_deactivated` (action; etkinleştirme sırasında eklenti dosyası yüklenip etkinleştirme kancası çalıştırılır), `page_cache` (filter; `$allow, $template, $data`; eklentiler önbelleği kapatabilir). `EKLENTI.md` yeni kancalar, eklenti rotaları ve iki örnek eklentiyle güncellendi.
+  - Kısa kodlar: `[anket=ID]` ve `[test=ID]`; `content` filtresiyle işlenir. Kısa kod içeren yazı/sayfalar oturuma bağlı CSRF belirteci taşıdığı için `page_cache` filtresiyle önbellek dışı bırakılır.
+  - Tekrar sınırı: aynı ziyaretçi (IP + tarayıcı bilgisi hash'i) bir ankette bir kez oy verir, bir testi bir kez çözer. Veritabanında `UNIQUE(poll_id, voter_hash)` / `UNIQUE(quiz_id, voter_hash)` kısıtı vardır; ikinci istekte mevcut kayıt kontrol edilir ve eşzamanlı istekte kısıt yakalanır. Paylaşımlı IP kullanan ziyaretçiler aynı sayılabilir; bu sınırlama GECE.md'ye yazıldı.
+  - Sonuç grafiği: CSS tabanlı yatay çubuklar (harici kütüphane ve satır içi betik yok). Anket grafiği oy sonrası ön yüzde ve panelde; test grafiği her sorunun seçenek dağılımını, doğru cevabı ve ziyaretçinin cevabını gösterir. Stil kuralları eklentinin `head` kancasından basılır.
+  - Yönetim: `/admin/anket` ve `/admin/test` sayfaları eklenti rotasıyla açılır (yalnızca yönetici, CSRF, `AuditLog`, panel menüsü). Anket: soru + satır satır seçenekler. Test: başlık + `Soru | Seçenek 1 | Seçenek 2 | Doğru seçenek numarası` satırları (en fazla 20 soru, 2–10 seçenek).
+  - Ön yüz oylama/çözme uçları `/anket/oy` ve `/test/coz` CSRF korumalıdır; `return` alanı yalnızca site içi yol kabul eder.
+- **Denenmeyenler:** Gerçek tarayıcıda anket/test formu ve grafiklerin 390/1280 px görünümü gözle incelenmedi; akış HTTP testleriyle doğrulandı. Paylaşımlı IP (NAT) arkasındaki farklı ziyaretçilerin aynı sayılması beklenen bir sınırlamadır.
+
 ### Paket 5 — Bülten
 
 - **Durum:** Tamamlandı; bu kayıtla aynı commit'te.

@@ -1,0 +1,6 @@
+{
+  "name": "Test",
+  "version": "1.0",
+  "api_version": "1",
+  "description": "Yazı ve sayfa içine [test=1] kısa koduyla çoktan seçmeli test ekler. Tekrar çözme sınırı, puanlama, soru bazlı sonuç grafiği ve panelden test yönetimi sağlar."
+}

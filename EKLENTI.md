@@ -52,6 +52,30 @@ Bu kancalar çekirdek görünümlerde ve tüm yerleşik tema şablonlarında (`d
 | `post_publish` | action | `($postId, $data)` — yazı yayına geçtiğinde. |
 | `comment_created` | action | `($commentId, $commentData)` — yorum kaydedildikten sonra. |
 | `comment_approved` | action | `($commentId, $commentRow)` — yorum onaylandığında. |
+| `page_cache` | filter | Ön yüz sayfası önbelleğe yazılmadan önce `($allow, $template, $data)` döner. Form/CSRF belirteci veya ziyaretçiye özel içerik basan eklentiler `false` döndürerek önbelleği kapatabilir. |
+
+### Yönlendirme ve yaşam döngüsü kancaları
+
+| Kanca | Tür | Açıklama |
+| --- | --- | --- |
+| `routes` | action | Çekirdek rotalar yüklendikten, genel `/{slug}` rotasından önce `$router` (`App\Core\Router`) ile çağrılır. Eklenti kendi GET/POST adreslerini burada kaydeder. |
+| `plugin_activated` | action | Eklenti ilk kez etkinleştirildiğinde `($slug)` ile çağrılır. Eklenti dosyası bu sırada yüklenir; tablo/ayar hazırlığı burada yapılabilir. |
+| `plugin_deactivated` | action | Eklenti devre dışı bırakılmadan önce `($slug)` ile çağrılır. |
+
+#### Eklenti rotaları
+
+```php
+Plugin::addAction('routes', static function (App\Core\Router $router): void {
+    $router->post('/ornek/gonder', [OrnekEklenti::class, 'gonder']);
+    $router->get('/admin/ornek', [OrnekEklenti::class, 'adminSayfa']);
+});
+```
+
+- Yönlendirici işleyicisi `[SınıfAdı::class, 'metod']` dizisidir; sınıf `plugin.php` içinde tanımlanır.
+- Genel adresler (`/`, `/kategori/...`, `/{slug}`) çekirdek sırasını korur; eklenti rotaları `/{slug}` öncesinde eşleşir.
+- Ön yüz POST işleyicileri `verify_csrf()` çağırmalıdır. Yönetim işleyicileri ayrıca `App\Core\Auth::requireRole('admin')` (veya `editor`) ile yetki denetimi yapmalı ve formlarda `csrf_field()` kullanmalıdır.
+- Eklenti yönetim sayfası çekirdek panel düzenini `App\Core\View::partial('layouts/admin', ['pageTitle' => '...', 'content' => $html])` ile kullanabilir.
+- Kısa kodlar `content` filtresiyle işlenir; kısa kod içeren sayfalarda oturuma bağlı form gerekiyorsa `page_cache` filtresiyle önbellek kapatılmalıdır (`plugins/anket` ve `plugins/test` bunu böyle yapar).
 
 ### Yönetim ve zamanlanmış görev kancaları
 
@@ -84,6 +108,8 @@ Bir eklenti yüklenirken veya bir kanca çalışırken ParseError, TypeError ya 
 
 Hatalı eklentiyi düzelttikten sonra yeniden etkinleştirebilirsiniz. Eklenti ayarları ve hata kayıtları `storage/database.sqlite` içindeki `settings` tablosunda tutulur.
 
-## Örnek eklenti
+## Örnek eklentiler
 
-`plugins/hello/` klasöründeki **Merhaba Eklenti**; `head`, `footer`, `admin_menu`, `plugin_settings` ve `plugin_settings_save` kancalarını gösterir. Etkinleştirdiğinizde alt bilgide metin görünür ve panelde ayar sayfası açılır.
+- `plugins/hello/` — **Merhaba Eklenti**: `head`, `footer`, `admin_menu`, `plugin_settings` ve `plugin_settings_save` kancalarını gösterir. Etkinleştirdiğinizde alt bilgide metin görünür ve panelde ayar sayfası açılır.
+- `plugins/anket/` — **Anket**: `[anket=1]` kısa koduyla içeriğe anket ekler. Panelde `/admin/anket` sayfasından anket oluşturulur/silinir; her anketin oy sonuçları yatay çubuk grafikle gösterilir. Aynı ziyaretçi (IP + tarayıcı bilgisi) bir ankette yalnızca bir kez oy verebilir; ikinci oy reddedilir. Kendi tablolarını (`anket_polls`, `anket_votes`) ilk kullanımda oluşturur.
+- `plugins/test/` — **Test**: `[test=1]` kısa koduyla çoktan seçmeli test ekler. Panelde `/admin/test` sayfasından test oluşturulur/silinir; sorular `Soru | Seçenek 1 | Seçenek 2 | Doğru seçenek numarası` biçiminde satır satır girilir. Aynı ziyaretçi testi bir kez çözebilir; sonuçta puan ve her soru için seçenek dağılımını gösteren sonuç grafiği görünür. Kendi tablolarını (`test_quizzes`, `test_results`) ilk kullanımda oluşturur.

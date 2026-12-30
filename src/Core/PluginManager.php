@@ -191,20 +191,39 @@ final class PluginManager
             return;
         }
         $active = self::activeSlugs();
-        if (!in_array($slug, $active, true)) {
+        $wasActive = in_array($slug, $active, true);
+        if (!$wasActive) {
             $active[] = $slug;
         }
         unset(self::$failed[$slug], self::$handled[$slug]);
         self::clearWarning($slug);
         Settings::set('active_plugins', implode(',', $active));
+        if (!$wasActive) {
+            // Etkinleştirme sırasında eklenti dosyasını yükle ve etkinleştirme kancasını çalıştır.
+            if ($realFile !== false && $base !== false && str_starts_with($realFile, rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+                Plugin::setCurrentPlugin($slug);
+                try {
+                    require $realFile;
+                    Plugin::doAction('plugin_activated', $slug);
+                } catch (\Throwable $error) {
+                    self::handleError($slug, $error);
+                } finally {
+                    Plugin::setCurrentPlugin(null);
+                }
+            }
+        }
     }
 
     public static function deactivate(string $slug): void
     {
+        if (in_array($slug, self::activeSlugs(), true)) {
+            Plugin::doAction('plugin_deactivated', $slug);
+        }
         $active = array_values(array_filter(self::activeSlugs(), static fn (string $s): bool => $s !== $slug));
         Settings::set('active_plugins', implode(',', $active));
     }
 
+    /** @return array<string, mixed> */
     /** @return array<string, mixed> */
     private static function readMeta(string $path): array
     {
