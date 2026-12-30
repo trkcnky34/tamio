@@ -1502,7 +1502,7 @@ check($status === 200 && !str_contains($body, 'TEMA-LAYOUT-MARKER'), 'Varsayıla
 foreach ([$themeSlug, $dupSlug, $zipSlug] as $cleanupSlug) {
     http_request('POST', $base . '/admin/temalar/sil', http_build_query(['slug' => $cleanupSlug, '_token' => $dupToken]), $sessionCookie);
     $rmrf($themesDir . '/' . $cleanupSlug);
-    $rmrf($root . '/storage/theme-history/' . $cleanupSlug);
+    $rmrf($tmp . '/theme-history/' . $cleanupSlug);
 }
 check(!is_dir($themeDir) && !is_dir($themesDir . '/' . $dupSlug), 'Test temaları silinir');
 
@@ -1561,7 +1561,7 @@ check(
 );
 check($parentCss !== false && $childCss !== false && $parentCss < $childCss, 'Üst tema stili alt temadan önce yüklenir');
 
-foreach (glob($root . '/storage/cache/pages/*.html') ?: [] as $cacheFile) {
+foreach (glob($tmp . '/cache/pages/*.html') ?: [] as $cacheFile) {
     @unlink($cacheFile);
 }
 file_put_contents($childDir . '/templates/front-page.php', "<?php declare(strict_types=1); ?><div>FRONT-PAGE-MARKER</div>\n");
@@ -1577,7 +1577,7 @@ check($status === 200 && str_contains($body, 'INDEX-FALLBACK-MARKER'), 'search.p
 http_request('POST', $base . '/admin/temalar/aktif', http_build_query(['slug' => 'default', '_token' => $hThemeToken]), $sessionCookie);
 foreach ([$parentSlug, $childSlug, $indexSlug] as $cleanupSlug) {
     $rmrf($themesDir . '/' . $cleanupSlug);
-    $rmrf($root . '/storage/theme-history/' . $cleanupSlug);
+    $rmrf($tmp . '/theme-history/' . $cleanupSlug);
 }
 check(!is_dir($parentDir) && !is_dir($childDir) && !is_dir($indexDir), 'Hiyerarşi test temaları silinir');
 
@@ -1875,7 +1875,7 @@ check(
     'Manşet göstermeyen temada manşet yazısı listeden kaybolmaz'
 );
 $rmrf($noHeadlineDir);
-$rmrf($root . '/storage/theme-history/' . $noHeadlineSlug);
+$rmrf($tmp . '/theme-history/' . $noHeadlineSlug);
 
 if (preg_match('#/admin/posts/(\d+)/edit#', (string) $headlineLoc, $hm)) {
     [$status, $body] = http_request('GET', $base . '/admin/posts/' . $hm[1] . '/edit', null, $sessionCookie);

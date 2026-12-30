@@ -1,5 +1,21 @@
 # Gece çalışması günlüğü
 
+## Gece 2
+
+### Paket 0 — Test temizliği
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l` tüm PHP dosyaları, `tests/run.php`, `tests/bot.php`, `tests/installer.php` geçti. Test öncesi ve sonrası `storage/` altındaki dosyaların değişim zamanları karşılaştırıldı; hiçbir dosya değişmedi.
+- **Kararlar:**
+  - `PageCache` klasörü artık `config('storage_dir')/cache/pages` altındadır; gerçek `storage/cache` kullanılmaz.
+  - `src/bootstrap.php` hata günlüğünü `config('storage_dir')/php-error.log` altına yazar.
+  - Aynı sınıftan diğer gerçek `storage` yazımları da taşındı: tema geçmişi `storage_dir/theme-history`, taslak önizleme anahtarı `storage_dir/preview.key`.
+  - `tests/bot.php` kendi geçici depolama klasörünü (`/tmp/tamio-bot-storage-*`) kullanır ve sonunda siler; `tests/run.php` geçici tema geçmişi/önbellek temizliğini `/tmp` üzerinden yapar.
+  - Regresyon testleri: `tests/bot.php` hata günlüğü yolunun ve önbellek dosyasının geçici `storage_dir` altında olduğunu, gerçek `storage/cache` dosyası oluşmadığını doğrular.
+- **Tarayıcı kontrolü:** Arayüz değişmedi.
+
+# Gece 1
+
 ## Sabah özeti
 
 - **Tamamlananlar:** Paket 0–9 sırayla bitti ve her paket `php -l`, `tests/run.php`, `tests/bot.php`, `tests/installer.php` ile doğrulandı. Öne çıkanlar: WXR içe aktarma (medya tekrar atlama düzeltmesiyle), panelden yönetilen bileşenler, özel içerik türleri ve alanları, yayın akışı (yazar > editör onayı, editör notu, yayın takvimi, eşzamanlı düzenleme uyarısı), editör blokları (galeri, düğme, bilgi kutusu, sütun). Paket 9'da güvenlik regresyon testleri eklendi, 5.000 yazılı ölçümde arama 1,4 sn'den ~0,02–0,04 sn'ye indirildi (FTS JOIN + bm25), README/KURULUM/VERSION (`1.1.0`) güncellendi, `dist/tamio-1.1.0.zip` üretildi ve boş klasöre kurulum testi geçti. Tüm değişiklikler `feature/gece` dalında commit edildi; push yapılmadı.

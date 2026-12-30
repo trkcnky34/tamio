@@ -1094,7 +1094,7 @@ final class Theme
             return null;
         }
         $key = trim((string) preg_replace('/[^A-Za-z0-9_-]+/', '_', $normalized), '_');
-        return ROOT_PATH . '/storage/theme-history/' . $slug . '/' . $key;
+        return rtrim((string) config('storage_dir', ROOT_PATH . '/storage'), '/\\') . '/theme-history/' . $slug . '/' . $key;
     }
 
     private static function pushHistory(string $slug, string $relative, string $content): void

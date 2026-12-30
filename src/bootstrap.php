@@ -30,7 +30,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', config('debug') ? '1' : '0');
 ini_set('log_errors', '1');
 
-$storageDir = ROOT_PATH . '/storage';
+$storageDir = rtrim((string) config('storage_dir', ROOT_PATH . '/storage'), '/\\');
 if (!is_dir($storageDir)) {
     mkdir($storageDir, 0775, true);
 }

@@ -30,7 +30,7 @@ final class PreviewToken
             return self::$secret = $configured;
         }
 
-        $path = ROOT_PATH . '/storage/preview.key';
+        $path = rtrim((string) config('storage_dir', ROOT_PATH . '/storage'), '/\\') . '/preview.key';
         $handle = @fopen($path, 'c+b');
         if (!is_resource($handle) || !flock($handle, LOCK_EX)) {
             if (is_resource($handle)) { fclose($handle); }

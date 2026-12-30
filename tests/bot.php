@@ -3,11 +3,18 @@ declare(strict_types=1);
 
 $tmpDb = sys_get_temp_dir() . '/tamio-bot-test-' . getmypid() . '.sqlite';
 @unlink($tmpDb);
+$tmpStorage = sys_get_temp_dir() . '/tamio-bot-storage-' . getmypid();
+if (!is_dir($tmpStorage)) {
+    @mkdir($tmpStorage, 0777, true);
+}
+putenv('TAMIO_STORAGE_DIR=' . $tmpStorage);
 putenv('DB_PATH=' . $tmpDb);
 putenv('APP_URL=http://127.0.0.1:8099');
 putenv('APP_ENV=local');
 putenv('APP_DEBUG=1');
 require dirname(__DIR__) . '/src/bootstrap.php';
+
+check(ini_get('error_log') === $tmpStorage . '/php-error.log', 'PHP hata günlüğü storage_dir ayarına uyar');
 
 $failures = 0;
 function check(bool $condition, string $message): void
@@ -207,6 +214,7 @@ $liveNonce = \App\Core\Security::nonce();
 \App\Core\PageCache::set($cacheKeyOff, '<script nonce="' . $liveNonce . '">ok()</script><span>__TAMIO_CSP_NONCE__</span>', 60);
 $cachedOut = \App\Core\PageCache::get($cacheKeyOff);
 check(is_string($cachedOut) && str_contains($cachedOut, 'nonce="' . $liveNonce . '"') && str_contains($cachedOut, '<span>__TAMIO_CSP_NONCE__</span>'), 'PageCache statik __TAMIO_CSP_NONCE__ ifadesini canli nonce ile degistirmez');
+check(is_file($tmpStorage . '/cache/pages/' . $cacheKeyOff . '.html') && !is_file(dirname(__DIR__) . '/storage/cache/pages/' . $cacheKeyOff . '.html'), 'PageCache önbelleği storage_dir altına yazar, gerçek storage/cache kullanılmaz');
 \App\Core\PageCache::forgetUrl('/cache-consent-test');
 
 // Tema özelleştirme: palet varsayılanı, eski ayarların taşınması ve tema başına JSON.
@@ -374,5 +382,19 @@ check(!str_contains($mediaSrc, 'imagedestroy('), 'Media.php imagedestroy kullanm
 $dbSrc = (string) file_get_contents(dirname(__DIR__) . '/src/Core/Database.php');
 check(str_contains($dbSrc, "class_exists('Pdo") && str_contains($dbSrc, 'sqliteCreateFunction'), 'Database.php Pdo\\Sqlite varsa yeni APIyi, yoksa eski APIyi kullanır');
 @unlink($tmpDb);
+$botRmrf = static function (string $dir) use (&$botRmrf): void {
+    if (!is_dir($dir)) {
+        return;
+    }
+    foreach (scandir($dir) ?: [] as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+        $path = $dir . '/' . $item;
+        is_dir($path) ? $botRmrf($path) : @unlink($path);
+    }
+    @rmdir($dir);
+};
+$botRmrf($tmpStorage);
 echo "\n";
 exit($failures === 0 ? 0 : 1);

@@ -11,7 +11,8 @@ final class PageCache
     {
         if (self::$dir === '') {
             $root = defined('ROOT_PATH') ? ROOT_PATH : (__DIR__ . '/../..');
-            self::$dir = rtrim((string) $root, '/') . '/storage/cache/pages';
+            $storage = rtrim((string) config('storage_dir', rtrim((string) $root, '/') . '/storage'), '/\\');
+            self::$dir = $storage . '/cache/pages';
         }
         if (!is_dir(self::$dir)) {
             @mkdir(self::$dir, 0775, true);
