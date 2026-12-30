@@ -11,8 +11,8 @@ use PDO;
 
 final class Post
 {
-    private const SELECT_FROM = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM posts p';
-    private const CATEGORY_JOIN = ' LEFT JOIN categories c ON c.id = p.category_id';
+    private const SELECT_FROM = 'SELECT p.*, c.name AS category_name, c.slug AS category_slug, u.username AS author_username, u.display_name AS author_display_name FROM posts p';
+    private const CATEGORY_JOIN = ' LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN users u ON u.id = p.author_id';
     private const FTS_JOIN = ' JOIN posts_fts f ON f.rowid = p.id';
 
     private static function select(bool $fts = false): string

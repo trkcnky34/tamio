@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Security;
 use App\Core\Totp;
 use App\Models\User;
 
@@ -61,6 +62,49 @@ final class AccountAdminController extends AdminController
         $_SESSION['_last_activity'] = time();
         session_regenerate_id(true);
         flash('success', 'Hesap bilgileriniz güncellendi.');
+        redirect('/admin/hesap');
+    }
+
+    public function updateProfile(): void
+    {
+        verify_csrf();
+        $user = Auth::user();
+        if ($user === null) {
+            redirect('/admin/login');
+        }
+        $displayName = trim(strip_tags((string) ($_POST['display_name'] ?? '')));
+        if (mb_strlen($displayName, 'UTF-8') > 100) {
+            $displayName = mb_substr($displayName, 0, 100, 'UTF-8');
+        }
+        $bio = trim(strip_tags((string) ($_POST['bio'] ?? '')));
+        if (mb_strlen($bio, 'UTF-8') > 500) {
+            $bio = mb_substr($bio, 0, 500, 'UTF-8');
+        }
+        $avatar = trim((string) ($_POST['avatar'] ?? ''));
+        if ($avatar !== '' && strlen($avatar) <= 500) {
+            $isLocal = str_starts_with($avatar, '/uploads/') && !str_contains($avatar, '..') && !str_contains($avatar, '\\') && !str_starts_with($avatar, '//');
+            if (!$isLocal && !Security::isSafeUrl($avatar, ['http', 'https'])) {
+                flash('error', 'Fotoğraf adresi geçersiz. /uploads/... veya https:// adresi kullanın.');
+                redirect('/admin/hesap');
+            }
+        } else {
+            $avatar = '';
+        }
+        $platforms = ['website', 'x', 'github', 'linkedin', 'instagram', 'youtube'];
+        $links = [];
+        foreach ($platforms as $platform) {
+            $url = trim((string) ($_POST['social_' . $platform] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            if (strlen($url) > 300 || !Security::isSafeUrl($url, ['http', 'https'])) {
+                flash('error', 'Sosyal bağlantı geçersiz: yalnızca http/https adresi girin.');
+                redirect('/admin/hesap');
+            }
+            $links[$platform] = $url;
+        }
+        User::updateProfile((int) $user['id'], $displayName, $avatar, $bio, json_encode($links, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        flash('success', 'Profil bilgileri güncellendi.');
         redirect('/admin/hesap');
     }
 

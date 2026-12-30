@@ -10,6 +10,8 @@ $router->get('/sayfa/{page}', [App\Controllers\SiteController::class, 'home']);
 $router->get('/kategori/{slug}', [App\Controllers\SiteController::class, 'category']);
 $router->get('/etiket/{slug}', [App\Controllers\SiteController::class, 'tag']);
 $router->get('/kategori/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'category']);
+$router->get('/yazar/{username}', [App\Controllers\SiteController::class, 'author']);
+$router->get('/yazar/{username}/sayfa/{page}', [App\Controllers\SiteController::class, 'author']);
 $router->get('/tur/{slug}', [App\Controllers\SiteController::class, 'contentType']);
 $router->get('/tur/{slug}/sayfa/{page}', [App\Controllers\SiteController::class, 'contentType']);
 $router->get('/ara', [App\Controllers\SiteController::class, 'search']);
@@ -203,6 +205,7 @@ $router->get('/admin/yedekler/indir', [App\Controllers\BackupAdminController::cl
 // Hesap
 $router->get('/admin/hesap', [App\Controllers\AccountAdminController::class, 'index']);
 $router->post('/admin/hesap', [App\Controllers\AccountAdminController::class, 'update']);
+$router->post('/admin/hesap/profil', [App\Controllers\AccountAdminController::class, 'updateProfile']);
 $router->post('/admin/hesap/2fa/baslat', [App\Controllers\AccountAdminController::class, 'start2fa']);
 $router->post('/admin/hesap/2fa/etkinlestir', [App\Controllers\AccountAdminController::class, 'enable2fa']);
 $router->post('/admin/hesap/2fa/devre-disi', [App\Controllers\AccountAdminController::class, 'disable2fa']);
@@ -211,6 +214,11 @@ $router->post('/admin/hesap/2fa/devre-disi', [App\Controllers\AccountAdminContro
 $router->get('/admin/kullanicilar', [App\Controllers\UserAdminController::class, 'index']);
 $router->post('/admin/kullanicilar', [App\Controllers\UserAdminController::class, 'create']);
 $router->post('/admin/kullanicilar/rol', [App\Controllers\UserAdminController::class, 'updateRole']);
+$router->post('/admin/kullanicilar/askiya-al', [App\Controllers\UserAdminController::class, 'suspend']);
+$router->post('/admin/kullanicilar/geri-ac', [App\Controllers\UserAdminController::class, 'activate']);
+$router->post('/admin/kullanicilar/sil', [App\Controllers\UserAdminController::class, 'destroy']);
+$router->post('/admin/kullanicilar/sifirla', [App\Controllers\UserAdminController::class, 'sendReset']);
+$router->post('/admin/kullanicilar/oturumlari-kapat', [App\Controllers\UserAdminController::class, 'closeSessions']);
 
 // ---- API ----
 $router->get('/api/posts', [App\Controllers\ApiController::class, 'posts']);

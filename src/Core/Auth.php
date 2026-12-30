@@ -30,6 +30,10 @@ final class Auth
             }
         }
 
+        if ($user !== null && User::isSuspended($user)) {
+            return false;
+        }
+
         if ($user !== null && password_verify($password, (string) $user['password_hash'])) {
             User::clearFailedLogin((int) $user['id']);
             unset($_SESSION['_login_attempts']);
@@ -76,7 +80,7 @@ final class Auth
             return false;
         }
         $user = User::find((int) $_SESSION['user_id']);
-        if ($user === null) {
+        if ($user === null || User::isSuspended($user)) {
             self::logout();
             return false;
         }
@@ -119,7 +123,7 @@ final class Auth
             return false;
         }
         $user = User::find((int) $_SESSION['_2fa_pending']);
-        if ($user === null || empty($user['totp_secret'])) {
+        if ($user === null || User::isSuspended($user) || empty($user['totp_secret'])) {
             unset($_SESSION['_2fa_pending'], $_SESSION['_2fa_attempts']);
             return false;
         }

@@ -20,8 +20,93 @@ final class User
     /** @return list<array<string, mixed>> */
     public static function all(): array
     {
-        $stmt = Database::pdo()->query('SELECT id, username, email, role, created_at FROM users ORDER BY id ASC');
+        $stmt = Database::pdo()->query('SELECT id, username, display_name, email, role, created_at, suspended_at FROM users ORDER BY id ASC');
         return $stmt->fetchAll();
+    }
+
+    /** Askıya alınmış kullanıcı oturum açamaz ve herkese açık yazar sayfası gösterilmez. */
+    public static function isSuspended(array $user): bool
+    {
+        return trim((string) ($user['suspended_at'] ?? '')) !== '';
+    }
+
+    public static function countActiveAdmins(): int
+    {
+        $stmt = Database::pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND (suspended_at IS NULL OR suspended_at = '')");
+        return (int) $stmt->fetchColumn();
+    }
+
+    public static function suspend(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET suspended_at = :now, session_version = session_version + 1 WHERE id = :id');
+        $stmt->execute([':now' => date('Y-m-d H:i:s'), ':id' => $id]);
+    }
+
+    public static function activate(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET suspended_at = NULL WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    public static function invalidateSessions(int $id): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET session_version = session_version + 1 WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+    }
+
+    /** Kullanıcıyı siler; yazıları ve diğer içerikleri seçilen kullanıcıya devreder. */
+    public static function deleteWithTransfer(int $id, int $transferToId): void
+    {
+        $pdo = Database::pdo();
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare('UPDATE posts SET author_id = :new_id WHERE author_id = :id');
+            $stmt->execute([':new_id' => $transferToId, ':id' => $id]);
+            try {
+                $lock = $pdo->prepare('DELETE FROM post_locks WHERE user_id = :id');
+                $lock->execute([':id' => $id]);
+            } catch (\Throwable $ignore) {
+                // post_locks tablosu eski kurulumlarda olmayabilir.
+            }
+            $del = $pdo->prepare('DELETE FROM users WHERE id = :id');
+            $del->execute([':id' => $id]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    public static function updateProfile(int $id, string $displayName, string $avatar, string $bio, string $socialLinksJson): void
+    {
+        $stmt = Database::pdo()->prepare('UPDATE users SET display_name = :dn, avatar = :avatar, bio = :bio, social_links = :social WHERE id = :id');
+        $stmt->execute([':dn' => $displayName, ':avatar' => $avatar, ':bio' => $bio, ':social' => $socialLinksJson, ':id' => $id]);
+    }
+
+    /** Herkese açık yazar profili (askıdaki kullanıcılar için null). */
+    public static function publicByUsername(string $username): ?array
+    {
+        $user = self::findByUsername($username);
+        if ($user === null || self::isSuspended($user)) {
+            return null;
+        }
+        return $user;
+    }
+
+    /** @return array<string, string> */
+    public static function socialLinks(array $user): array
+    {
+        $decoded = json_decode((string) ($user['social_links'] ?? '{}'), true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $links = [];
+        foreach ($decoded as $platform => $url) {
+            if (is_string($platform) && is_string($url) && trim($url) !== '') {
+                $links[$platform] = trim($url);
+            }
+        }
+        return $links;
     }
 
     public static function updateRole(int $id, string $role): void

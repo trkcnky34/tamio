@@ -1393,7 +1393,9 @@ if (function_exists('imagecreatetruecolor')) {
     [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?q=' . urlencode($cropBase) . '&type=' . $otherType, null, $sessionCookie);
     $cropOtherList = json_decode((string) $body, true);
     check(count($cropSameList['items'] ?? []) === 1 && count($cropOtherList['items'] ?? []) === 0, 'Medya listesi tür filtresi doğru türü içerir, diğer türü dışarıda bırakır');
-    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?type=' . $cropExt . '&from=' . date('Y-m-d') . '&to=' . date('Y-m-d'), null, $sessionCookie);
+    // Sunucu uygulama saat dilimini kullan; CLI ile sunucu farklı saat diliminde olabilir (gece yarısı testi).
+    $p3Today = (new DateTimeImmutable('now', new DateTimeZone(getenv('APP_TIMEZONE') ?: 'Europe/Istanbul')))->format('Y-m-d');
+    [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?type=' . $cropExt . '&from=' . $p3Today . '&to=' . $p3Today, null, $sessionCookie);
     $cropDateToday = json_decode((string) $body, true);
     $cropTodayPaths = array_column($cropDateToday['items'] ?? [], 'path');
     [$status, $body] = http_request('GET', $base . '/admin/medya/liste/json?q=' . urlencode($cropBase) . '&from=2099-01-01', null, $sessionCookie);
@@ -1480,6 +1482,165 @@ if (function_exists('imagecreatetruecolor')) {
         http_request('POST', $base . '/admin/medya/sil', http_build_query(['_token' => $delToken, 'path' => $cropSrc]), $sessionCookie);
     }
 }
+
+// ---- Gece 2 / Paket 4: kullanıcı askıya alma, silme + devir, sıfırlama, oturum kapatma, profil ve yazar sayfası ----
+$p4Suffix = (string) time();
+$p4Name = 'p4yazar' . $p4Suffix;
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+check($status === 200 && str_contains($body, 'Askıya al') && str_contains($body, 'Sıfırlama bağlantısı gönder') && str_contains($body, 'Oturumları kapat'), 'Kullanıcılar sayfası yeni yönetim düğmelerini gösterir');
+http_request('POST', $base . '/admin/kullanicilar', http_build_query([
+    'username' => $p4Name,
+    'email' => $p4Name . '@example.com',
+    'password' => 'password123',
+    'role' => 'author',
+    '_token' => $p4Token,
+]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4User = $p4Probe->query("SELECT * FROM users WHERE username = '" . $p4Name . "'")->fetch(PDO::FETCH_ASSOC);
+$p4Admin = $p4Probe->query("SELECT * FROM users WHERE username = 'admin'")->fetch(PDO::FETCH_ASSOC);
+$p4Probe = null;
+$p4Id = (int) ($p4User['id'] ?? 0);
+$p4AdminId = (int) ($p4Admin['id'] ?? 0);
+check($p4Id > 0 && $p4User['suspended_at'] === null, 'Paket 4 test kullanıcısı oluşturulur');
+
+// Giriş ve profil güncelleme.
+[$status, $body, $p4LoginCookie] = http_request('GET', $base . '/admin/login');
+[$status, $body, $p4UserCookie, $loc] = http_request('POST', $base . '/admin/login', http_build_query([
+    'username' => $p4Name,
+    'password' => 'password123',
+    '_token' => csrf_token($body),
+]), 'tamio_session=' . $p4LoginCookie);
+$p4UserSession = 'tamio_session=' . $p4UserCookie;
+check($status === 302 && str_contains((string) $loc, '/admin'), 'Paket 4 kullanıcısı giriş yapar');
+[$status, $body] = http_request('GET', $base . '/admin/hesap', null, $p4UserSession);
+check($status === 200 && str_contains($body, 'name="display_name"') && str_contains($body, 'name="social_github"'), 'Hesap sayfası profil alanlarını gösterir');
+$p4ProfileToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/hesap/profil', http_build_query([
+    '_token' => $p4ProfileToken,
+    'display_name' => 'Deneme <b>Yazar</b>',
+    'bio' => 'Kısa <i>bilgi</i> satırı',
+    'avatar' => '/uploads/foto.png',
+    'social_website' => 'https://ornek.example/',
+    'social_github' => 'https://github.com/ornek',
+    'social_x' => 'javascript:alert(1)',
+]), $p4UserSession);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4AfterBad = $p4Probe->query('SELECT display_name, bio, social_links FROM users WHERE id = ' . $p4Id)->fetch(PDO::FETCH_ASSOC);
+$p4Probe = null;
+check($status === 302 && ($p4AfterBad['display_name'] ?? 'x') === '' && ($p4AfterBad['social_links'] ?? '') === '{}', 'Geçersiz sosyal bağlantı (javascript:) profil kaydını reddeder');
+[$status, $body] = http_request('GET', $base . '/admin/hesap', null, $p4UserSession);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/hesap/profil', http_build_query([
+    '_token' => csrf_token($body),
+    'display_name' => 'Deneme <b>Yazar</b>',
+    'bio' => 'Kısa <i>bilgi</i> satırı',
+    'avatar' => '/uploads/foto.png',
+    'social_website' => 'https://ornek.example/',
+    'social_github' => 'https://github.com/ornek',
+    'social_x' => '',
+]), $p4UserSession);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4AfterGood = $p4Probe->query('SELECT display_name, bio, avatar, social_links FROM users WHERE id = ' . $p4Id)->fetch(PDO::FETCH_ASSOC);
+$p4Probe = null;
+check($status === 302 && ($p4AfterGood['display_name'] ?? '') === 'Deneme Yazar' && ($p4AfterGood['bio'] ?? '') === 'Kısa bilgi satırı' && ($p4AfterGood['avatar'] ?? '') === '/uploads/foto.png' && str_contains((string) ($p4AfterGood['social_links'] ?? ''), 'github.com/ornek'), 'Profil alanları temizlenerek kaydedilir');
+[$status, $authorBody] = http_request('GET', $base . '/yazar/' . $p4Name);
+check($status === 200 && str_contains($authorBody, 'Deneme Yazar') && str_contains($authorBody, 'Kısa bilgi satırı') && str_contains($authorBody, 'https://github.com/ornek') && !str_contains($authorBody, '<b>Yazar</b>') && !str_contains($authorBody, 'javascript:'), 'Ön yüz yazar sayfası profili güvenli biçimde gösterir');
+[$status] = http_request('GET', $base . '/yazar/olmayan-yazar-' . $p4Suffix);
+check($status === 404, 'Olmayan yazar sayfası 404 döner');
+
+// Yazı yazar bağlantısı.
+$p4PostSlug = 'paket4-yazar-yazisi-' . $p4Suffix;
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+http_request('POST', $base . '/admin/posts', http_build_query([
+    'title' => 'Paket 4 Yazar Yazısı',
+    'slug' => $p4PostSlug,
+    'content' => '<p>Yazar bağlantısı testi.</p>',
+    'status' => 'published',
+    '_token' => csrf_token($body),
+]), $sessionCookie);
+[$status, $postBody] = http_request('GET', $base . '/' . $p4PostSlug);
+check($status === 200 && str_contains($postBody, '/yazar/admin'), 'Yazı sayfası yazar sayfasına bağlantı verir');
+
+// Askıya alma, giriş engeli ve geri açma.
+[$status, $body] = http_request('POST', $base . '/admin/kullanicilar/askiya-al', http_build_query(['id' => $p4Id]), $sessionCookie);
+check($status === 419, 'Askıya alma isteği CSRF belirteci olmadan reddedilir (419)');
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/kullanicilar/askiya-al', http_build_query(['id' => $p4Id, '_token' => $p4Token]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4Suspended = $p4Probe->query('SELECT suspended_at, session_version FROM users WHERE id = ' . $p4Id)->fetch(PDO::FETCH_ASSOC);
+$p4Probe = null;
+check($status === 302 && !empty($p4Suspended['suspended_at']) && (int) $p4Suspended['session_version'] > 0, 'Kullanıcı askıya alınır ve oturum sürümü artırılır');
+[$status] = http_request('GET', $base . '/admin', null, $p4UserSession);
+check($status === 302, 'Askıya alınan kullanıcının eski oturumu kapatılır');
+[$status, $body, $p4LoginCookie2] = http_request('GET', $base . '/admin/login');
+[$status, $body, $p4CookieNew, $loc] = http_request('POST', $base . '/admin/login', http_build_query([
+    'username' => $p4Name,
+    'password' => 'password123',
+    '_token' => csrf_token($body),
+]), 'tamio_session=' . $p4LoginCookie2);
+check($status === 302 && str_contains((string) $loc, '/admin/login'), 'Askıya alınan kullanıcı giriş yapamaz');
+[$status] = http_request('GET', $base . '/yazar/' . $p4Name);
+check($status === 404, 'Askıdaki kullanıcının yazar sayfası 404 döner');
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+http_request('POST', $base . '/admin/kullanicilar/geri-ac', http_build_query(['id' => $p4Id, '_token' => $p4Token]), $sessionCookie);
+[$status, $body, $p4LoginCookie3] = http_request('GET', $base . '/admin/login');
+[$status, $body, $p4CookieBack, $loc] = http_request('POST', $base . '/admin/login', http_build_query([
+    'username' => $p4Name,
+    'password' => 'password123',
+    '_token' => csrf_token($body),
+]), 'tamio_session=' . $p4LoginCookie3);
+$p4BackSession = 'tamio_session=' . $p4CookieBack;
+check($status === 302 && str_contains((string) $loc, '/admin'), 'Askısı kaldırılan kullanıcı yeniden giriş yapar');
+
+// Oturumları kapatma.
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+[$status] = http_request('POST', $base . '/admin/kullanicilar/oturumlari-kapat', http_build_query(['id' => $p4Id, '_token' => $p4Token]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin', null, $p4BackSession);
+check($status === 302, 'Tüm oturumları kapatılan kullanıcının oturumu geçersiz olur');
+
+// Sıfırlama bağlantısı.
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/kullanicilar/sifirla', http_build_query(['id' => $p4Id, '_token' => $p4Token]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4Reset = $p4Probe->query('SELECT password_reset_token, password_reset_expires FROM users WHERE id = ' . $p4Id)->fetch(PDO::FETCH_ASSOC);
+$p4Probe = null;
+check($status === 302 && !empty($p4Reset['password_reset_token']) && !empty($p4Reset['password_reset_expires']), 'Yönetici kullanıcı için sıfırlama bağlantısı oluşturur');
+
+// Son yönetici ve kendi hesabını koruma.
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+http_request('POST', $base . '/admin/kullanicilar/askiya-al', http_build_query(['id' => $p4AdminId, '_token' => $p4Token]), $sessionCookie);
+http_request('POST', $base . '/admin/kullanicilar/sil', http_build_query(['id' => $p4AdminId, 'transfer_to' => $p4Id, '_token' => $p4Token]), $sessionCookie);
+http_request('POST', $base . '/admin/kullanicilar/rol', http_build_query(['id' => $p4AdminId, 'role' => 'author', '_token' => $p4Token]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4AdminAfter = $p4Probe->query('SELECT role, suspended_at FROM users WHERE id = ' . $p4AdminId)->fetch(PDO::FETCH_ASSOC);
+$p4Probe = null;
+check(($p4AdminAfter['role'] ?? '') === 'admin' && $p4AdminAfter['suspended_at'] === null, 'Son yönetici askıya alınamaz, silinemez ve rolü düşürülemez');
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+http_request('POST', $base . '/admin/kullanicilar/sil', http_build_query(['id' => $p4Id, '_token' => $p4Token]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4StillThere = (int) $p4Probe->query('SELECT COUNT(*) FROM users WHERE id = ' . $p4Id)->fetchColumn();
+$p4Probe = null;
+check($p4StillThere === 1, 'Devir alıcısı seçilmeden kullanıcı silinmez');
+
+// Silme ve yazı devri.
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4Probe->exec('UPDATE posts SET author_id = ' . $p4Id . " WHERE slug = '" . $p4PostSlug . "'");
+$p4PostId = (int) $p4Probe->query("SELECT id FROM posts WHERE slug = '" . $p4PostSlug . "'")->fetchColumn();
+$p4Probe = null;
+[$status, $body] = http_request('GET', $base . '/admin/kullanicilar', null, $sessionCookie);
+$p4Token = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/kullanicilar/sil', http_build_query(['id' => $p4Id, 'transfer_to' => $p4AdminId, '_token' => $p4Token]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4UserGone = (int) $p4Probe->query('SELECT COUNT(*) FROM users WHERE id = ' . $p4Id)->fetchColumn();
+$p4PostAuthor = (int) $p4Probe->query('SELECT author_id FROM posts WHERE id = ' . $p4PostId)->fetchColumn();
+$p4Probe = null;
+check($status === 302 && $p4UserGone === 0 && $p4PostAuthor === $p4AdminId, 'Kullanıcı silinir ve yazıları seçilen kullanıcıya devredilir');
 
 // ---- Tema özelleştirme: varsayılanlar tema paletinden gelir, kayıt yalnızca o temayı etkiler ----
 [$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);

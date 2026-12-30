@@ -15,6 +15,7 @@ use App\Models\ContentType;
 use App\Models\PageView;
 use App\Models\Post;
 use App\Models\Tag;
+use App\Models\User;
 
 final class SiteController
 {
@@ -92,6 +93,56 @@ final class SiteController
             'tag' => $tag,
             'posts' => $items,
             'seo' => Seo::tag($tag),
+            'showSidebar' => true,
+        ]);
+    }
+
+    public function author(string $username, string $page = '1'): void
+    {
+        $author = User::publicByUsername($username);
+        if ($author === null) {
+            $this->notFound();
+            return;
+        }
+        $pageNumber = max(1, (int) $page);
+        $perPage = max(1, min(30, (int) setting('posts_per_page', '9')));
+        $result = Post::paginate('post', $pageNumber, $perPage, null, 'published', null, (int) $author['id']);
+        if ($pageNumber > 1 && $result['items'] === []) {
+            $this->notFound();
+            return;
+        }
+        $displayName = trim((string) ($author['display_name'] ?? ''));
+        $name = $displayName !== '' ? $displayName : (string) $author['username'];
+        $canonical = url('/yazar/' . rawurlencode((string) $author['username']) . ($pageNumber > 1 ? '/sayfa/' . $pageNumber : ''));
+        $bio = trim((string) ($author['bio'] ?? ''));
+        $seo = [
+            'title' => $name . ' | ' . setting('site_title', 'Tamio'),
+            'description' => $bio !== '' ? $bio : $name . ' yazar profili ve yazıları.',
+            'canonical' => $canonical,
+            'robots' => 'index,follow,max-image-preview:large',
+            'type' => 'profile',
+            'image' => '',
+            'jsonld' => [[
+                '@context' => 'https://schema.org',
+                '@type' => 'ProfilePage',
+                'name' => $name,
+                'url' => $canonical,
+                'mainEntity' => [
+                    '@type' => 'Person',
+                    'name' => $name,
+                    'description' => $bio,
+                ],
+            ]],
+        ];
+        $totalPages = max(1, (int) ceil($result['total'] / $perPage));
+        $seo['next'] = $pageNumber < $totalPages ? url('/yazar/' . rawurlencode((string) $author['username']) . '/sayfa/' . ($pageNumber + 1)) : null;
+        $this->cachedView('site/author', [
+            'author' => $author,
+            'posts' => $result['items'],
+            'total' => $result['total'],
+            'page' => $pageNumber,
+            'perPage' => $perPage,
+            'seo' => $seo,
             'showSidebar' => true,
         ]);
     }

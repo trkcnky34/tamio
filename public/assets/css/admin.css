@@ -777,3 +777,13 @@ dialog.dialog { animation: dialog-in .18s cubic-bezier(0.2, 0.7, 0.3, 1); }
     .theme-color-grid { grid-template-columns: minmax(0, 1fr); }
     .theme-customize-layout .panel { padding: 16px 14px; }
 }
+
+/* Kullanıcı yönetimi */
+.users-table td { vertical-align: top; }
+.users-table .table-action { min-height: 36px; }
+.user-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.user-actions form { margin: 0; }
+.user-delete-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.user-delete-form label { font-size: .8rem; }
+.danger-link { color: var(--danger); }
+.users-table .badge-danger { background: #fde8e8; color: var(--danger); }

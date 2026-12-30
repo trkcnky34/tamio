@@ -2,6 +2,21 @@
 
 ## Gece 2
 
+### Paket 4 — Kullanıcılar, profil ve yazar sayfası
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l` tüm PHP dosyaları, `tests/run.php`, `tests/bot.php`, `tests/installer.php`, `tests/overflow.mjs` (77 PASS) geçti. Yeni regresyonlar: kullanıcı yönetimi düğmeleri, askıya alma + CSRF 419, askıdaki kullanıcının eski oturumunun kapanması ve girişinin reddi, askıdaki yazar sayfasının 404 dönmesi, askının kaldırılmasıyla yeniden giriş, tüm oturumları kapatma, sıfırlama bağlantısı token'ı, son yöneticinin askıya alınamaması/silinememesi/rolünün düşürülememesi, devir alıcısı seçilmeden silmemenin reddi, silme ve yazı devri, profil alanlarının temizlenerek kaydı, `javascript:` sosyal bağlantısının reddi, yazar sayfasının profili güvenli göstermesi ve yazı sayfasındaki yazar bağlantısı. `run.php` içindeki medya tarih filtresi testi gece yarısı saat dilimi farkı yüzünden başarısız oluyordu; test sunucu uygulama saat dilimini kullanacak biçimde düzeltildi (gevşetilmedi).
+- **Kararlar:**
+  - Şema sürümü 5: `users` tablosuna `suspended_at`, `display_name`, `avatar`, `bio`, `social_links` sütunları eklendi; `schema.sql` ve idempotent `ALTER TABLE` göçü güncellendi.
+  - Askıya alınan kullanıcı giriş yapamaz, mevcut oturumları `session_version` artışıyla kapanır ve herkese açık yazar sayfası 404 döner. Askı kaldırılınca giriş yeniden çalışır.
+  - `Auth::attempt`, `Auth::check` ve 2FA doğrulaması askıdaki kullanıcıyı reddeder.
+  - Yönetici işlemleri (`/admin/kullanicilar/askiya-al`, `geri-ac`, `sil`, `sifirla`, `oturumlari-kapat`) yalnızca yöneticiye açık, CSRF korumalı ve `AuditLog`'a yazılır. Son etkin yönetici askıya alınamaz, silinemez ve rolü düşürülemez; kendi hesabını askıya alma/silme engellenir.
+  - Silmede yazılar (`posts.author_id`) seçilen başka bir kullanıcıya devredilir; alıcı zorunludur, kullanıcı ve `post_locks` izleri tek işlemde silinir, sayfa önbelleği temizlenir.
+  - Yönetici sıfırlama bağlantısı mevcut `setResetToken` + `Mailer::send` akışını kullanır; e-posta gönderilemezse bağlantı oluşturulur ve uyarı gösterilir.
+  - Profil (`/admin/hesap/profil`): görünen ad, fotoğraf adresi (`/uploads/...` veya http/https), kısa bilgi ve sosyal bağlantılar (web sitesi, X, GitHub, LinkedIn, Instagram, YouTube). Metinler etiketlerden arındırılır; bağlantılar `Security::isSafeUrl` ile yalnızca http/https kabul edilir. Fotoğraf yükleme akışı eklenmedi; var olan medya yolu veya dış adres kullanılır.
+  - Ön yüz yazar sayfası `/yazar/{username}` ve `/yazar/{username}/sayfa/{n}`; yalnızca yayımlanmış yazılar, profil bilgileri, sosyal bağlantılar ve sayfalama gösterilir. Yazı sorgularına yazar alanları eklendi; yazar bağlantısı çekirdek yazı şablonuna ve 6 temanın yazı şablonuna eklendi.
+- **Denenmeyenler:** Gerçek e-posta gönderimi (yerel `mail()` denenebilir, testlerde token ve yönlendirme doğrulandı); profil fotoğrafının gerçek görselle tarayıcıda görünümü; kullanıcı sayfası ve yazar sayfası 390/1280 px tarayıcıda ayrıca gözle incelenmedi (panel sayfaları `tests/overflow.mjs` ile taşma açısından denetlendi).
+
 ### Paket 3 — Medya
 
 - **Durum:** Tamamlandı; bu kayıtla aynı commit'te.

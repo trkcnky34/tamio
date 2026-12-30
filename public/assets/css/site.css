@@ -651,3 +651,16 @@ html[data-reader-font="lg"] .prose { font-size: 1.18rem; }
     .cookie-banner-actions { width: 100%; margin-left: 0; }
     .cookie-banner-actions button { flex: 1 1 auto; }
 }
+
+/* Yazar sayfası */
+.author-header { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.author-header > div { min-width: 0; }
+.author-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
+.author-links { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 0; margin: 8px 0; }
+.author-links a { font-weight: 600; }
+.author-bio { white-space: pre-line; }
+.post-author { font-weight: 600; }
+@media (max-width: 520px) {
+    .author-header { gap: 12px; }
+    .author-avatar { width: 56px; height: 56px; }
+}

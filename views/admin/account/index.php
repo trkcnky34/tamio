@@ -3,11 +3,43 @@
 declare(strict_types=1);
 
 /** @var array<string, mixed> $user */
+$socialLinks = App\Models\User::socialLinks($user);
+$socialFields = [
+    'website' => 'Web sitesi',
+    'x' => 'X (Twitter)',
+    'github' => 'GitHub',
+    'linkedin' => 'LinkedIn',
+    'instagram' => 'Instagram',
+    'youtube' => 'YouTube',
+];
 ?>
 <div class="panel narrow-panel">
     <h2 class="panel-title">Hesap bilgileri</h2>
     <p><strong>Kullanıcı adı:</strong> <?= e($user['username']) ?></p>
 </div>
+
+<form method="post" action="<?= e(url('/admin/hesap/profil')) ?>" class="panel narrow-panel">
+    <?= csrf_field() ?>
+    <h2 class="panel-title">Profil</h2>
+    <p class="muted">Bu bilgiler herkese açık yazar sayfanızda görünür.</p>
+    <label class="field-label" for="display_name">Görünen ad</label>
+    <input id="display_name" type="text" name="display_name" value="<?= e($user['display_name'] ?? '') ?>" maxlength="100">
+
+    <label class="field-label" for="avatar">Fotoğraf adresi</label>
+    <input id="avatar" type="text" name="avatar" value="<?= e($user['avatar'] ?? '') ?>" maxlength="500" placeholder="/uploads/foto.jpg veya https://...">
+
+    <label class="field-label" for="bio">Kısa bilgi</label>
+    <textarea id="bio" name="bio" rows="3" maxlength="500"><?= e($user['bio'] ?? '') ?></textarea>
+
+    <?php foreach ($socialFields as $key => $label): ?>
+        <label class="field-label" for="social_<?= e($key) ?>"><?= e($label) ?></label>
+        <input id="social_<?= e($key) ?>" type="url" name="social_<?= e($key) ?>" value="<?= e($socialLinks[$key] ?? '') ?>" maxlength="300" placeholder="https://">
+    <?php endforeach; ?>
+
+    <div class="form-buttons">
+        <button type="submit" class="btn btn-primary">Profili kaydet</button>
+    </div>
+</form>
 
 <form method="post" action="<?= e(url('/admin/hesap')) ?>" class="panel narrow-panel">
     <?= csrf_field() ?>

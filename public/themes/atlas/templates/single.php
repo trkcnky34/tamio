@@ -38,6 +38,10 @@ $body = (string) App\Core\Plugin::applyFilters('content', $body, $post);
         <?php endif; ?>
         <div class="post-meta">
             <time datetime="<?= e(iso_date($published)) ?>" itemprop="datePublished"><?= e(format_date($published)) ?></time>
+            <?php if (!empty($post['author_username'])): ?>
+                <span aria-hidden="true">·</span>
+                <a class="post-author" rel="author" href="<?= e(url('/yazar/' . rawurlencode((string) $post['author_username']))) ?>"><?= e(trim((string) ($post['author_display_name'] ?? '')) !== '' ? $post['author_display_name'] : $post['author_username']) ?></a>
+            <?php endif; ?>
             <span aria-hidden="true">·</span>
             <span><?= e(atlas_reading_label($post)) ?></span>
             <span aria-hidden="true">·</span>

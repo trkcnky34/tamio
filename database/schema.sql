@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS users (
     password_reset_expires TEXT,
     email_verified_at TEXT,
     verification_token TEXT,
+    suspended_at TEXT,
+    display_name TEXT NOT NULL DEFAULT '',
+    avatar TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    social_links TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -11,7 +11,7 @@ use PDO;
  */
 final class Database
 {
-    private const SCHEMA_VERSION = 4;
+    private const SCHEMA_VERSION = 5;
     private static ?PDO $pdo = null;
 
     public static function init(string $path, string $schemaFile): void
@@ -52,7 +52,7 @@ final class Database
             $uCols = self::$pdo->query('PRAGMA table_info(users)')->fetchAll();
             if ($uCols !== []) {
                 $uNames = array_map(static fn (array $r): string => (string) $r['name'], $uCols);
-                foreach (['totp_secret TEXT', 'totp_enabled INTEGER NOT NULL DEFAULT 0', 'totp_backup_codes TEXT', 'password_reset_token TEXT', 'password_reset_expires TEXT', 'email_verified_at TEXT', 'verification_token TEXT', 'session_version INTEGER NOT NULL DEFAULT 0', 'failed_login_count INTEGER NOT NULL DEFAULT 0', 'locked_until TEXT'] as $def) {
+                foreach (['totp_secret TEXT', 'totp_enabled INTEGER NOT NULL DEFAULT 0', 'totp_backup_codes TEXT', 'password_reset_token TEXT', 'password_reset_expires TEXT', 'email_verified_at TEXT', 'verification_token TEXT', 'session_version INTEGER NOT NULL DEFAULT 0', 'failed_login_count INTEGER NOT NULL DEFAULT 0', 'locked_until TEXT', 'suspended_at TEXT', "display_name TEXT NOT NULL DEFAULT ''", "avatar TEXT NOT NULL DEFAULT ''", "bio TEXT NOT NULL DEFAULT ''", "social_links TEXT NOT NULL DEFAULT '{}'"] as $def) {
                     [$col] = explode(' ', $def, 2);
                     if (!in_array($col, $uNames, true)) {
                         self::$pdo->exec('ALTER TABLE users ADD COLUMN ' . $def);
