@@ -664,3 +664,19 @@ html[data-reader-font="lg"] .prose { font-size: 1.18rem; }
     .author-header { gap: 12px; }
     .author-avatar { width: 56px; height: 56px; }
 }
+
+/* Bülten */
+.newsletter-form { display: flex; flex-direction: column; gap: 8px; }
+.newsletter-form input[type="email"] { width: 100%; padding: 9px 12px; border: 1px solid var(--input-line, #85948c); border-radius: var(--radius, 8px); font: inherit; background: var(--surface, #fff); color: var(--ink, inherit); }
+.newsletter-form .field-label { font-weight: 600; }
+.newsletter-consent { display: flex; align-items: flex-start; gap: 8px; font-size: .86rem; line-height: 1.4; cursor: pointer; }
+.newsletter-consent input { margin-top: 3px; flex: 0 0 auto; }
+.newsletter-form .btn { align-self: flex-start; }
+.newsletter-form .hint { margin: 0; font-size: .78rem; opacity: .85; }
+.newsletter-form-page { max-width: 520px; margin-top: 18px; }
+.newsletter-page .newsletter-consent a { text-decoration: underline; }
+.widget-newsletter .newsletter-form { margin-top: 8px; }
+.site-footer .widget-newsletter { max-width: 360px; }
+.site-footer .widget-newsletter .widget-title { color: inherit; }
+.site-footer .widget-newsletter .newsletter-form input[type="email"] { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .35); color: #f5f7f3; }
+.site-footer .widget-newsletter .newsletter-form .hint a { color: inherit; text-decoration: underline; }

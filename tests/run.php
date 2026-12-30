@@ -1642,6 +1642,145 @@ $p4PostAuthor = (int) $p4Probe->query('SELECT author_id FROM posts WHERE id = ' 
 $p4Probe = null;
 check($status === 302 && $p4UserGone === 0 && $p4PostAuthor === $p4AdminId, 'Kullanıcı silinir ve yazıları seçilen kullanıcıya devredilir');
 
+// ---- Gece 2 / Paket 5: bülten (form, çift onay, tek tıkla ayrılma, KVKK metni, parça gönderim, hata kaydı, dışa aktarma, bileşen) ----
+$p5Suffix = (string) time();
+$p5Email1 = 'p5abone1-' . $p5Suffix . '@example.com';
+$p5Email2 = 'p5abone2-' . $p5Suffix . '@example.com';
+[$status, $body] = http_request('GET', $base . '/bulten', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'action="' . $base . '/bulten"') && str_contains($body, 'name="consent"') && str_contains($body, '/kvkk') && str_contains($body, 'KVKK'), 'Bülten sayfası KVKK onaylı kayıt formunu gösterir');
+$p5Token = csrf_token($body);
+[$status] = http_request('POST', $base . '/bulten', http_build_query(['email' => $p5Email1, 'consent' => '1']));
+check($status === 419, 'Bülten kaydı CSRF belirteci olmadan reddedilir (419)');
+[$status, $body, , $loc] = http_request('POST', $base . '/bulten', http_build_query(['_token' => $p5Token, 'email' => $p5Email1]), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5Stmt = $p5Probe->prepare('SELECT COUNT(*) FROM newsletter_subscribers WHERE email = :e');
+$p5Stmt->execute([':e' => $p5Email1]);
+$p5NoConsent = (int) $p5Stmt->fetchColumn();
+$p5Probe = null;
+check($status === 302 && $p5NoConsent === 0, 'KVKK onayı olmadan bülten kaydı oluşmaz');
+[$status, $body] = http_request('GET', $base . '/bulten', null, $sessionCookie);
+$p5Token = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/bulten', http_build_query(['_token' => $p5Token, 'email' => $p5Email1, 'consent' => '1']), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5Row1 = $p5Probe->query("SELECT * FROM newsletter_subscribers WHERE email = '" . $p5Email1 . "'")->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+check($status === 302 && is_array($p5Row1) && $p5Row1['status'] === 'pending' && $p5Row1['confirmed_at'] === null && $p5Row1['consent_text'] !== '' && $p5Row1['created_at'] !== '' && preg_match('/^[a-f0-9]{64}$/', (string) $p5Row1['token']) === 1, 'Bülten kaydı onay bekleyen abone, KVKK metni ve kayıt zamanıyla saklanır');
+$p5Token1 = (string) ($p5Row1['token'] ?? '');
+[$status, $body] = http_request('GET', $base . '/bulten/onayla?token=' . $p5Token1);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5AfterConfirm = $p5Probe->query("SELECT status, confirmed_at FROM newsletter_subscribers WHERE email = '" . $p5Email1 . "'")->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+check($status === 200 && str_contains($body, 'Abonelik onaylandı') && ($p5AfterConfirm['status'] ?? '') === 'confirmed' && !empty($p5AfterConfirm['confirmed_at']), 'Çift onay bağlantısı aboneliği onaylar');
+[$status, $body] = http_request('GET', $base . '/bulten/onayla?token=' . str_repeat('a', 64));
+check($status === 404, 'Geçersiz bülten onay bağlantısı 404 döner');
+
+// İkinci abone: ayrılma testi.
+[$status, $body] = http_request('GET', $base . '/bulten', null, $sessionCookie);
+$p5Token = csrf_token($body);
+http_request('POST', $base . '/bulten', http_build_query(['_token' => $p5Token, 'email' => $p5Email2, 'consent' => '1']), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5Row2 = $p5Probe->query("SELECT * FROM newsletter_subscribers WHERE email = '" . $p5Email2 . "'")->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+$p5Token2 = (string) ($p5Row2['token'] ?? '');
+http_request('GET', $base . '/bulten/onayla?token=' . $p5Token2);
+[$status, $body] = http_request('GET', $base . '/bulten/ayril?token=' . $p5Token2);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5AfterUnsub = $p5Probe->query("SELECT status, unsubscribed_at FROM newsletter_subscribers WHERE email = '" . $p5Email2 . "'")->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+check($status === 200 && str_contains($body, 'aboneliğiniz sona erdi') && ($p5AfterUnsub['status'] ?? '') === 'unsubscribed' && !empty($p5AfterUnsub['unsubscribed_at']), 'Tek tıkla ayrılma bağlantısı aboneliği sona erdirir');
+
+// Parça parça gönderim için 25 onaylı abone hazırla.
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5Insert = $p5Probe->prepare("INSERT INTO newsletter_subscribers (email, status, token, consent_text, ip, created_at, confirmed_at) VALUES (:email, 'confirmed', :token, 'Test onay metni', '127.0.0.1', :now, :now)");
+for ($p5i = 1; $p5i <= 24; $p5i++) {
+    $p5Insert->execute([
+        ':email' => 'p5toplu' . $p5i . '-' . $p5Suffix . '@example.com',
+        ':token' => bin2hex(random_bytes(32)),
+        ':now' => date('Y-m-d H:i:s'),
+    ]);
+}
+$p5Probe = null;
+
+[$status, $body] = http_request('GET', $base . '/admin/bulten', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Bülten özeti') && str_contains($body, 'Aboneleri CSV olarak indir'), 'Bülten yönetim sayfası açılır');
+$p5AdminToken = csrf_token($body);
+$p5Consent = 'Test bülten onay metni ' . $p5Suffix;
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/bulten/ayarlar', http_build_query(['_token' => $p5AdminToken, 'consent_text' => $p5Consent]), $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/bulten', null, $sessionCookie);
+check($status === 200 && str_contains($body, $p5Consent), 'Bülten onay metni panelden güncellenir ve formda görünür');
+[$status] = http_request('POST', $base . '/admin/bulten/kampanya', http_build_query(['subject' => 'CSRF', 'body' => 'x']), $sessionCookie);
+check($status === 419, 'Kampanya oluşturma CSRF belirteci olmadan reddedilir (419)');
+[$status, $body] = http_request('GET', $base . '/admin/bulten', null, $sessionCookie);
+$p5AdminToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/bulten/kampanya', http_build_query([
+    '_token' => $p5AdminToken,
+    'subject' => 'Paket 5 Bülten Testi ' . $p5Suffix,
+    'body' => 'Merhaba aboneler, bu bir test bültenidir.',
+]), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5Campaign = $p5Probe->query("SELECT * FROM newsletter_campaigns WHERE subject = 'Paket 5 Bülten Testi " . $p5Suffix . "'")->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+$p5CampaignId = (int) ($p5Campaign['id'] ?? 0);
+check($status === 302 && $p5CampaignId > 0 && $p5Campaign['status'] === 'draft' && (int) $p5Campaign['total_count'] === 25, 'Bülten kampanyası taslak olarak onaylı abone sayısıyla oluşturulur');
+[$status] = http_request('POST', $base . '/admin/bulten/gonder', http_build_query(['id' => $p5CampaignId]), $sessionCookie);
+check($status === 419, 'Kampanya gönderimi CSRF belirteci olmadan reddedilir (419)');
+
+[$status, $body] = http_request('GET', $base . '/admin/bulten', null, $sessionCookie);
+$p5AdminToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/bulten/gonder', http_build_query(['_token' => $p5AdminToken, 'id' => $p5CampaignId]), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5C1 = $p5Probe->query('SELECT * FROM newsletter_campaigns WHERE id = ' . $p5CampaignId)->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+check($status === 302 && $p5C1['status'] === 'sending' && (int) $p5C1['last_subscriber_id'] > 0 && ((int) $p5C1['sent_count'] + (int) $p5C1['failed_count']) === 20 && $p5C1['finished_at'] === null, 'Kampanya ilk parçada 20 aboneye gönderilir ve gönderiliyor durumunda kalır');
+[$status, $body] = http_request('GET', $base . '/admin/bulten', null, $sessionCookie);
+$p5AdminToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/bulten/gonder', http_build_query(['_token' => $p5AdminToken, 'id' => $p5CampaignId]), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5C2 = $p5Probe->query('SELECT * FROM newsletter_campaigns WHERE id = ' . $p5CampaignId)->fetch(PDO::FETCH_ASSOC);
+$p5Probe = null;
+check($status === 302 && $p5C2['status'] === 'sent' && ((int) $p5C2['sent_count'] + (int) $p5C2['failed_count']) === 25 && !empty($p5C2['finished_at']), 'Kampanya ikinci parçada kalan abonelere gönderilip tamamlanır');
+$p5Failed = (int) ($p5C2['failed_count'] ?? 0);
+$p5ErrContent = is_file($tmp . '/newsletter-error.log') ? (string) file_get_contents($tmp . '/newsletter-error.log') : '';
+check($p5Failed === 0 || (str_contains($p5ErrContent, 'campaign=' . $p5CampaignId) && str_contains($p5ErrContent, 'to=')), 'Başarısız bülten gönderimleri hata günlüğüne yazılır');
+
+[$status, $csvBody] = http_request('GET', $base . '/admin/bulten/disa-aktar', null, $sessionCookie);
+check($status === 200 && str_contains($csvBody, 'eposta,durum,onay_metni') && str_contains($csvBody, $p5Email1) && str_contains($csvBody, 'bülten gönderimleri'), 'Aboneler CSV olarak dışa aktarılır');
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5DelId = (int) $p5Probe->query("SELECT id FROM newsletter_subscribers WHERE email = '" . $p5Email2 . "'")->fetchColumn();
+$p5Probe = null;
+[$status, $body] = http_request('GET', $base . '/admin/bulten', null, $sessionCookie);
+$p5AdminToken = csrf_token($body);
+http_request('POST', $base . '/admin/bulten/abone-sil', http_build_query(['_token' => $p5AdminToken, 'id' => $p5DelId]), $sessionCookie);
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5Gone = (int) $p5Probe->query('SELECT COUNT(*) FROM newsletter_subscribers WHERE id = ' . $p5DelId)->fetchColumn();
+$p5Probe = null;
+check($p5Gone === 0, 'Abone panelden silinir');
+
+// Bileşen olarak bülten formu.
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+$p5AdminToken = csrf_token($body);
+[$status, $body, , $loc] = http_request('POST', $base . '/admin/bilesenler/ekle', http_build_query([
+    '_token' => $p5AdminToken, 'area' => 'sidebar', 'type' => 'newsletter', 'title' => 'Bülten Aboneliği', 'text' => '',
+]), $sessionCookie);
+foreach (glob($tmp . '/cache/pages/*.html') ?: [] as $p5CacheFile) {
+    @unlink($p5CacheFile);
+}
+[$status, $body] = http_request('GET', $base . '/');
+check($status === 200 && str_contains($body, 'widget-newsletter') && str_contains($body, 'Bülten Aboneliği') && str_contains($body, 'name="consent"') && str_contains($body, 'action="' . $base . '/bulten"'), 'Bülten kayıt formu bileşen olarak ön yüzde görünür');
+check(count(glob($tmp . '/cache/pages/*.html') ?: []) === 0, 'Bülten bileşeni varken sayfalar oturuma bağlı formla önbelleğe yazılmaz');
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5WidgetsJson = (string) $p5Probe->query("SELECT value FROM settings WHERE key = 'widgets_sidebar'")->fetchColumn();
+$p5Probe = null;
+$p5WidgetId = '';
+foreach ((array) json_decode($p5WidgetsJson, true) as $p5Widget) {
+    if (is_array($p5Widget) && ($p5Widget['type'] ?? '') === 'newsletter') {
+        $p5WidgetId = (string) ($p5Widget['id'] ?? '');
+    }
+}
+[$status, $body] = http_request('GET', $base . '/admin/bilesenler', null, $sessionCookie);
+$p5AdminToken = csrf_token($body);
+http_request('POST', $base . '/admin/bilesenler/sil', http_build_query(['_token' => $p5AdminToken, 'area' => 'sidebar', 'id' => $p5WidgetId]), $sessionCookie);
+
 // ---- Tema özelleştirme: varsayılanlar tema paletinden gelir, kayıt yalnızca o temayı etkiler ----
 [$status, $body] = http_request('GET', $base . '/admin/tema-ozellestir', null, $sessionCookie);
 $themeToken = csrf_token($body);

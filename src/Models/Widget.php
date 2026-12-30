@@ -22,12 +22,26 @@ final class Widget
         'text' => 'Metin',
         'social' => 'Sosyal bağlantılar',
         'ad' => 'Reklam',
+        'newsletter' => 'Bülten kaydı',
     ];
     public const MAX_ITEMS = 40;
 
     public static function hasCustom(string $area): bool
     {
         return array_key_exists(self::key($area), Settings::all());
+    }
+
+    /** Belirtilen tür bileşen herhangi bir alanda kullanılıyor mu? */
+    public static function hasType(string $type): bool
+    {
+        foreach (array_keys(self::AREAS) as $area) {
+            foreach (self::all($area) as $widget) {
+                if ($widget['type'] === $type) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** @return list<array{id:string, type:string, title:string, text:string}> */
@@ -132,6 +146,9 @@ final class Widget
             }
             return '<section class="widget widget-ad">' . ($title !== '' ? $heading('Reklam') : '') . $ad . '</section>';
         }
+        if ($type === 'newsletter') {
+            return self::renderNewsletter($widget, $area, $heading);
+        }
         if ($type === 'categories') {
             $categories = Category::all();
             $html = '<section class="widget widget-categories">' . $heading('Kategoriler') . '<ul class="widget-list">';
@@ -169,6 +186,26 @@ final class Widget
             $html .= '<li class="muted">Henüz yazı yok.</li>';
         }
         return $html . '</ul></section>';
+    }
+
+    /** @param array{id:string, type:string, title:string, text:string} $widget */
+    private static function renderNewsletter(array $widget, string $area, callable $heading): string
+    {
+        $consent = Newsletter::consentText();
+        $inputId = 'newsletter-email-' . ($widget['id'] !== '' ? $widget['id'] : 'w');
+        $title = trim($widget['title']);
+        $html = '<section class="widget widget-newsletter"' . ($area === 'footer' ? ' aria-label="' . e($title !== '' ? $title : 'Bülten') . '"' : '') . '>'
+            . $heading('Bülten')
+            . '<form method="post" action="' . e(url('/bulten')) . '" class="newsletter-form">'
+            . csrf_field()
+            . '<input type="text" name="website" value="" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">'
+            . '<label class="field-label" for="' . e($inputId) . '">E-posta</label>'
+            . '<input id="' . e($inputId) . '" type="email" name="email" required maxlength="190" placeholder="ornek@site.com" autocomplete="email">'
+            . '<label class="newsletter-consent"><input type="checkbox" name="consent" value="1" required> <span>' . e($consent) . '</span></label>'
+            . '<button type="submit" class="btn btn-primary">Abone ol</button>'
+            . '<p class="hint"><a href="' . e(url('/bulten')) . '">Bülten</a> · <a href="' . e(url('/kvkk')) . '">KVKK</a></p>'
+            . '</form></section>';
+        return $html;
     }
 
     private static function renderText(string $text): string

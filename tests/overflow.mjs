@@ -114,7 +114,7 @@ try {
     '/admin/guncelleme', '/admin/denetim', '/admin/api-tokenler', '/admin/webhooks', '/admin/hesap',
     '/admin/icerik-turleri', '/admin/seo', '/admin/saglik/icerik', '/admin/saglik/medya',
     '/admin/baglantilar', '/admin/yonlendirmeler', '/admin/bot', '/admin/bot/kaynaklar',
-    '/admin/bot/yazarlar', '/admin/posts/takvim', '/admin/ara?q=test'
+    '/admin/bot/yazarlar', '/admin/posts/takvim', '/admin/bulten', '/admin/ara?q=test'
   ]);
   if (job) pages.add('/admin/icerik/wxr?job=' + job);
   for (const p of ['/admin', '/admin/posts', '/admin/icerik', '/admin/temalar', '/admin/ayarlar', '/admin/kullanicilar']) {

@@ -2,6 +2,21 @@
 
 ## Gece 2
 
+### Paket 5 — Bülten
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l` tüm PHP dosyaları, `tests/run.php`, `tests/bot.php`, `tests/installer.php`, `tests/overflow.mjs` (79 PASS, `/admin/bulten` dahil) geçti. Yeni regresyonlar: bülten sayfası ve KVKK onaylı form, CSRF 419 reddi, onay olmadan kayıt oluşmaması, onay bekleyen abonenin KVKK metni ve kayıt zamanıyla saklanması, çift onay bağlantısının onaylaması, geçersiz onay bağlantısının 404 dönmesi, tek tıkla ayrılma, onay metninin panelden güncellenmesi, kampanya taslağının onaylı abone sayısıyla oluşması, kampanya CSRF reddi, 25 aboneye parça parça gönderim (20 + 5) ve tamamlanma durumu, başarısız gönderimin hata günlüğüne yazılması, abonelerin CSV dışa aktarımı, abone silme, bülten formunun bileşen olarak ön yüzde görünmesi ve bileşen varken sayfaların önbelleğe yazılmaması.
+- **Kararlar:**
+  - Şema sürümü 6: `newsletter_subscribers` (e-posta, durum: pending/confirmed/unsubscribed, tekil 64 haneli token, onay metni anlık görüntüsü, IP, kayıt/onay/ayrılma zamanları) ve `newsletter_campaigns` (konu, mesaj, durum, son gönderilen abone kimliği, toplam/başarılı/hatalı sayıları, tarihler) tabloları eklendi; `schema.sql` güncellendi.
+  - Kayıt formu hem `/bulten` sayfasında hem de “Bülten kaydı” bileşeninde var. Form CSRF, honeypot, hız sınırı (IP başına 10 dakikada 5), e-posta doğrulaması ve zorunlu KVKK onay kutusu içerir.
+  - Çift onay: kayıt `pending` olarak saklanır ve e-posta adresine `/bulten/onayla?token=...` bağlantısı gönderilir; bağlantıya tıklanınca `confirmed` olur. Zaten onaylı adres yeniden kayıt olunca yeni e-posta gönderilmez.
+  - Tek tıkla ayrılma: her bülten e-postasının sonuna `/bulten/ayril?token=...` bağlantısı eklenir; tıklanınca abone `unsubscribed` olur. Token tahmin edilemez (32 bayt rastgele); onay ve ayrılma aynı token'ı kullanır.
+  - KVKK onay metni `newsletter_consent_text` ayarında tutulur, panelden düzenlenir; her abonenin kaydında o anki metin kopyası saklanır. Varsayılan metin kullanılır.
+  - Gönderim parça parçadır: her POST en fazla 20 onaylı aboneye e-posta yollar, `last_subscriber_id` ilerletilir; kalan yoksa kampanya `sent` olur. Gönderim `NewsletterSender` servisindedir; `Mailer::send` başarısız olursa `failed_count` artar ve hata `storage_dir/newsletter-error.log` dosyasına yazılır; panelde son 5 hata gösterilir. Kampanya iptal edilebilir.
+  - Yönetim `/admin/bulten` (yalnızca yönetici, CSRF, `AuditLog`): özet, onay metni ayarı, kampanya oluşturma/gönderme/iptal, abone listesi (durum filtresi, silme), CSV dışa aktarma (`/admin/bulten/disa-aktar`, UTF-8 BOM, eposta/durum/onay_metni/kayıt/onay/ayrılma/ip). Panel menüsüne “Bülten” bağlantısı eklendi.
+  - Bülten bileşeni oturuma bağlı CSRF belirteci içerdiği için bu bileşen bir alanda kullanıldığında ön yüz sayfa önbelleği devre dışı kalır (`Widget::hasType('newsletter')`).
+- **Denenmeyenler:** Gerçek e-posta teslimi (yerel `mail()` ile gönderim başarısız olursa hata günlüğü doğrulandı; başarılı SMTP teslimi denenmedi); bülten sayfası ve bileşenin 390/1280 px görünümü tarayıcıda gözle incelenmedi, panel sayfaları taşma testinden geçti.
+
 ### Paket 4 — Kullanıcılar, profil ve yazar sayfası
 
 - **Durum:** Tamamlandı; bu kayıtla aynı commit'te.

@@ -11,7 +11,7 @@ use PDO;
  */
 final class Database
 {
-    private const SCHEMA_VERSION = 5;
+    private const SCHEMA_VERSION = 6;
     private static ?PDO $pdo = null;
 
     public static function init(string $path, string $schemaFile): void

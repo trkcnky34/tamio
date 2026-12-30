@@ -18,6 +18,10 @@ $router->get('/ara', [App\Controllers\SiteController::class, 'search']);
 $router->get('/iletisim', [App\Controllers\ContactController::class, 'show']);
 $router->post('/iletisim', [App\Controllers\ContactController::class, 'submit']);
 $router->get('/kvkk', [App\Controllers\SiteController::class, 'kvkk']);
+$router->get('/bulten', [App\Controllers\NewsletterController::class, 'show']);
+$router->post('/bulten', [App\Controllers\NewsletterController::class, 'subscribe']);
+$router->get('/bulten/onayla', [App\Controllers\NewsletterController::class, 'confirm']);
+$router->get('/bulten/ayril', [App\Controllers\NewsletterController::class, 'unsubscribe']);
 $router->get('/onizleme/{id}/{token}', [App\Controllers\SiteController::class, 'previewDraft']);
 $router->get('/feed.xml', [App\Controllers\SiteController::class, 'feed']);
 $router->get('/sitemap.xml', [App\Controllers\SiteController::class, 'sitemap']);
@@ -209,6 +213,15 @@ $router->post('/admin/hesap/profil', [App\Controllers\AccountAdminController::cl
 $router->post('/admin/hesap/2fa/baslat', [App\Controllers\AccountAdminController::class, 'start2fa']);
 $router->post('/admin/hesap/2fa/etkinlestir', [App\Controllers\AccountAdminController::class, 'enable2fa']);
 $router->post('/admin/hesap/2fa/devre-disi', [App\Controllers\AccountAdminController::class, 'disable2fa']);
+
+// Bülten
+$router->get('/admin/bulten', [App\Controllers\NewsletterAdminController::class, 'index']);
+$router->post('/admin/bulten/ayarlar', [App\Controllers\NewsletterAdminController::class, 'saveSettings']);
+$router->post('/admin/bulten/kampanya', [App\Controllers\NewsletterAdminController::class, 'createCampaign']);
+$router->post('/admin/bulten/gonder', [App\Controllers\NewsletterAdminController::class, 'send']);
+$router->post('/admin/bulten/iptal', [App\Controllers\NewsletterAdminController::class, 'cancel']);
+$router->post('/admin/bulten/abone-sil', [App\Controllers\NewsletterAdminController::class, 'deleteSubscriber']);
+$router->get('/admin/bulten/disa-aktar', [App\Controllers\NewsletterAdminController::class, 'export']);
 
 // Kullanıcılar ve roller
 $router->get('/admin/kullanicilar', [App\Controllers\UserAdminController::class, 'index']);

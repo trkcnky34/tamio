@@ -133,6 +133,7 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
                     <?php endif; ?>
                     <?php if ($isAdmin): ?>
                         <?php $navLink('Mesajlar', '/admin/mesajlar', '✉'); ?>
+                        <?php $navLink('Bülten', '/admin/bulten', '✦'); ?>
                         <?php $navLink('İçerik botu', '/admin/bot', '✳', ['/admin/bot']); ?>
                     <?php endif; ?>
                 </div>

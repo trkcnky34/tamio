@@ -580,7 +580,9 @@ final class SiteController
     private function cachedView(string $template, array $data, string $layout = 'layouts/public'): void
     {
         // Post pages embed a session-bound CSRF token in the public comment form.
+        // Bülten bileşeni oturuma bağlı CSRF belirteci içerir; bu durumda sayfa önbelleğe yazılmaz.
         $canCache = $template !== 'site/post'
+            && !\App\Models\Widget::hasType('newsletter')
             && \App\Core\Auth::user() === null
             && empty($_SESSION['_flash'] ?? []);
         $key = $canCache ? PageCache::key() : null;
