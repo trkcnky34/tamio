@@ -11,6 +11,7 @@ use App\Core\RateLimiter;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Post;
+use App\Models\PostLock;
 use App\Models\Redirect;
 use App\Models\Tag;
 
@@ -73,6 +74,41 @@ final class PostAdminController extends AdminController
     public function createPost(): void
     {
         $this->showForm(null, 'post', [], [], '');
+    }
+
+    public function calendar(): void
+    {
+        Auth::requireRole('editor');
+        $this->render('admin/posts/calendar', [
+            'pageTitle' => 'Yayın takvimi',
+            'items' => Post::scheduled('post'),
+        ]);
+    }
+
+    public function approve(string $id): void
+    {
+        verify_csrf();
+        Auth::requireRole('editor');
+        $post = Post::find((int) $id);
+        if ($post === null || $post['type'] !== 'post') {
+            flash('error', 'Kayıt bulunamadı.');
+            redirect('/admin/posts');
+        }
+        if ($post['status'] !== 'pending') {
+            flash('error', 'Bu yazı onay beklemiyor.');
+            redirect('/admin/posts/' . (int) $post['id'] . '/edit');
+        }
+        $data = $post;
+        $data['status'] = 'published';
+        if (empty($data['published_at'])) {
+            $data['published_at'] = date('Y-m-d H:i:s');
+        }
+        $data['editor_note'] = (string) ($post['editor_note'] ?? '');
+        Post::update((int) $post['id'], $data);
+        AuditLog::record('post.approve', 'post', (int) $post['id'], (string) $post['title']);
+        \App\Services\PublicationService::processPost((int) $post['id']);
+        flash('success', 'Yazı onaylandı ve yayınlandı.');
+        redirect('/admin/posts/' . (int) $post['id'] . '/edit?saved=' . time());
     }
 
     public function generateWithAi(): void
@@ -189,7 +225,15 @@ final class PostAdminController extends AdminController
                 'id' => null, 'title' => '', 'slug' => '', 'excerpt' => '', 'content' => '',
                 'category_id' => null, 'status' => 'draft', 'featured_image' => '', 'is_headline' => 0,
                 'seo_title' => '', 'seo_description' => '', 'focus_keyword' => '', 'robots' => '', 'published_at' => null,
+                'editor_note' => '',
             ];
+        }
+        $currentUser = Auth::user();
+        $currentUserId = $currentUser !== null ? (int) $currentUser['id'] : 0;
+        $otherEditors = [];
+        if ($post !== null) {
+            PostLock::touch((int) $post['id'], $currentUserId, (string) ($currentUser['username'] ?? ''));
+            $otherEditors = PostLock::others((int) $post['id'], $currentUserId);
         }
         if (isset($old['tags'])) {
             $tagNames = (string) $old['tags'];
@@ -211,6 +255,8 @@ final class PostAdminController extends AdminController
             'internalLinks' => $internalLinks,
             'revisions' => $revisions,
             'savedAt' => $savedAt,
+            'otherEditors' => $otherEditors,
+            'isEditor' => Auth::hasRole('editor'),
         ]);
     }
 
@@ -267,6 +313,7 @@ final class PostAdminController extends AdminController
             'robots' => trim((string) ($_POST['robots'] ?? '')),
             'published_at' => ($existing['published_at'] ?? null),
             'type' => $type,
+            'editor_note' => Auth::hasRole('editor') ? trim((string) ($_POST['editor_note'] ?? '')) : (string) ($existing['editor_note'] ?? ''),
         ];
 
         $errors = [];
@@ -294,6 +341,14 @@ final class PostAdminController extends AdminController
         }
         if (!in_array($input['status'], ['draft', 'pending', 'published'], true)) {
             $errors['status'] = 'Geçersiz durum.';
+        }
+        if (!Auth::hasRole('editor') && $input['status'] === 'published') {
+            // Yazar doğrudan yayınlayamaz; yazı editör onayına gider.
+            $input['status'] = 'pending';
+            $input['published_at'] = null;
+        }
+        if (mb_strlen($input['editor_note'], 'UTF-8') > 1000) {
+            $errors['editor_note'] = 'Editör notu en fazla 1000 karakter olabilir.';
         }
         if (mb_strlen($input['excerpt'], 'UTF-8') > 400) {
             $errors['excerpt'] = 'Özet en fazla 400 karakter olabilir.';
@@ -403,9 +458,12 @@ final class PostAdminController extends AdminController
         if ($type === 'post') {
             Tag::syncPost($id, $tagIds);
         }
+        if (Auth::user() !== null) {
+            PostLock::clear($id, (int) Auth::user()['id']);
+        }
         AuditLog::record('post.update', $type, $id, $input['title']);
         \App\Services\PublicationService::processPost($id);
-        flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' güncellendi.');
+        flash('success', ($type === 'page' ? 'Sayfa' : 'Yazı') . ' güncellendi.' . (!Auth::hasRole('editor') && $input['status'] === 'pending' ? ' Editör onayı bekliyor.' : ''));
         redirect(($type === 'page' ? '/admin/pages/' : '/admin/posts/') . $id . '/edit?saved=' . time());
     }
 

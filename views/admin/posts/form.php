@@ -10,6 +10,8 @@ declare(strict_types=1);
 /** @var string $tagsValue */
 /** @var int $savedAt */
 
+$isEditor = $isEditor ?? false;
+$otherEditors = $otherEditors ?? [];
 $basePath = $type === 'page' ? '/admin/pages' : '/admin/posts';
 $action = $editing ? url($basePath . '/' . $post['id']) : url($basePath);
 $featured = (string) ($post['featured_image'] ?? '');
@@ -42,6 +44,13 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
       data-saved-at="<?= (int) ($savedAt ?? 0) ?>"
       data-allowed-tags="<?= e(json_encode(\App\Core\Security::allowedTags(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) ?>">
     <?= csrf_field() ?>
+
+    <?php if ($otherEditors !== []): ?>
+        <div class="alert alert-warning" role="status">Bu yazıyı şu anda <strong><?= e(implode(', ', array_map(static fn (array $u): string => (string) $u['username'], $otherEditors))) ?></strong> da düzenliyor. Kaydederken son hali sizin gönderdiğiniz içerik olur.</div>
+    <?php endif; ?>
+    <?php if (!$isEditor && trim((string) ($post['editor_note'] ?? '')) !== ''): ?>
+        <div class="alert alert-warning" role="status"><strong>Editör notu:</strong> <?= e((string) $post['editor_note']) ?></div>
+    <?php endif; ?>
 
     <div class="editor-grid">
         <div class="editor-main">
@@ -186,7 +195,8 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                         <label class="publish-field-label" for="status">Durum</label>
                         <select id="status" name="status"<?= $fieldAttrs('status', 'status') ?>>
                             <option value="draft"<?= $post['status'] === 'draft' ? ' selected' : '' ?>>Taslak</option>
-                            <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>>Yayında</option>
+                            <option value="pending"<?= $post['status'] === 'pending' ? ' selected' : '' ?>>Editör onayı bekliyor</option>
+                            <option value="published"<?= $post['status'] === 'published' ? ' selected' : '' ?>><?= $isEditor ? 'Yayında' : 'Yayına gönder (editör onayı gerekir)' ?></option>
                         </select>
                         <?= $errorHtml('status', 'status') ?>
                     </div>
@@ -197,10 +207,20 @@ $errorHtml = static function (string $id, string $errorKey) use ($errors): strin
                         <p id="published_at_hint" class="hint">Gelecek bir tarih girerseniz o gün otomatik yayımlanır.</p>
                         <?= $errorHtml('published_at', 'published_at') ?>
                     </div>
+                    <?php if ($isEditor && $type === 'post'): ?>
+                        <div class="publish-field">
+                            <label class="publish-field-label" for="editor_note">Editör notu</label>
+                            <textarea id="editor_note" name="editor_note" rows="2" maxlength="1000"><?= e((string) ($post['editor_note'] ?? '')) ?></textarea>
+                            <?= $errorHtml('editor_note', 'editor_note') ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 <p id="publish-summary" class="publish-summary" role="status" aria-live="polite"></p>
                 <div class="publish-actions">
                     <button type="submit" class="btn btn-primary" data-editor-submit><?= $publishLabel ?></button>
+                    <?php if (!empty($editing) && $type === 'post' && ($post['status'] ?? '') === 'pending' && $isEditor): ?>
+                        <button type="submit" class="btn" formaction="<?= e(url('/admin/posts/' . (int) $post['id'] . '/onayla')) ?>">Onayla ve yayınla</button>
+                    <?php endif; ?>
                     <a class="btn btn-ghost" href="<?= e(url($basePath)) ?>">Vazgeç</a>
                 </div>
             </div>

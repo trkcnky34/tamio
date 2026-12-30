@@ -43,6 +43,8 @@ $router->get('/admin/ara', [App\Controllers\AdminSearchController::class, 'index
 
 // Yazılar
 $router->get('/admin/posts', [App\Controllers\PostAdminController::class, 'posts']);
+$router->get('/admin/posts/takvim', [App\Controllers\PostAdminController::class, 'calendar']);
+$router->post('/admin/posts/{id}/onayla', [App\Controllers\PostAdminController::class, 'approve']);
 $router->get('/admin/posts/new', [App\Controllers\PostAdminController::class, 'createPost']);
 $router->post('/admin/posts/ai-generate', [App\Controllers\PostAdminController::class, 'generateWithAi']);
 $router->post('/admin/posts', [App\Controllers\PostAdminController::class, 'storePost']);

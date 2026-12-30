@@ -288,9 +288,9 @@ final class Post
         $now = date('Y-m-d H:i:s');
         $stmt = Database::pdo()->prepare(
             'INSERT INTO posts (type, title, slug, excerpt, content, category_id, status, featured_image, is_headline,
-                seo_title, seo_description, focus_keyword, robots, source_url, created_at, updated_at, published_at, author_id)
+                seo_title, seo_description, focus_keyword, robots, source_url, created_at, updated_at, published_at, author_id, editor_note)
              VALUES (:type, :title, :slug, :excerpt, :content, :category_id, :status, :featured_image, :is_headline,
-                :seo_title, :seo_description, :focus_keyword, :robots, :source_url, :created_at, :updated_at, :published_at, :author_id)'
+                :seo_title, :seo_description, :focus_keyword, :robots, :source_url, :created_at, :updated_at, :published_at, :author_id, :editor_note)'
         );
         $stmt->execute([
             ':type' => $data['type'],
@@ -311,6 +311,7 @@ final class Post
             ':updated_at' => $now,
             ':published_at' => $data['published_at'],
             ':author_id' => $data['author_id'] ?? null,
+            ':editor_note' => (string) ($data['editor_note'] ?? ''),
         ]);
         $id = (int) Database::pdo()->lastInsertId();
         PageCache::clearAll();
@@ -338,7 +339,7 @@ final class Post
                 content = :content, category_id = :category_id, status = :status,
                 featured_image = :featured_image, is_headline = :is_headline, seo_title = :seo_title,
                 seo_description = :seo_description, focus_keyword = :focus_keyword,
-                robots = :robots, updated_at = :updated_at, published_at = :published_at,
+                robots = :robots, editor_note = :editor_note, updated_at = :updated_at, published_at = :published_at,
                 published_notified_at = CASE
                     WHEN :status != 'published' OR (:published_at IS NOT NULL AND :published_at > :now) THEN NULL
                     ELSE published_notified_at END
@@ -360,6 +361,7 @@ final class Post
             ':robots' => $data['robots'] ?? '',
             ':updated_at' => date('Y-m-d H:i:s'),
             ':published_at' => $data['published_at'],
+            ':editor_note' => (string) ($data['editor_note'] ?? ''),
             ':now' => date('Y-m-d H:i:s'),
             ':id' => $id,
         ]);

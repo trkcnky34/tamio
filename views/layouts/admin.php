@@ -118,7 +118,10 @@ if ($isEditor && $matchesAny(['/admin/seo', '/admin/saglik', '/admin/baglantilar
             <section class="nav-group" data-group="publish">
                 <button type="button" class="nav-group-toggle" aria-expanded="true"><span class="nav-group-label">Yayın</span><span class="nav-group-caret" aria-hidden="true">▾</span></button>
                 <div class="nav-group-items">
-                    <?php $navLink('Yazılar', '/admin/posts', '▤'); ?>
+                    <?php $navLink('Yazılar', '/admin/posts', '▤', ['/admin/posts']); ?>
+                    <?php if ($isEditor): ?>
+                        <?php $navLink('Yayın takvimi', '/admin/posts/takvim', '▦'); ?>
+                    <?php endif; ?>
                     <?php if ($isEditor): ?>
                         <?php $navLink('Sayfalar', '/admin/pages', '▧'); ?>
                         <?php $navLink('Medya', '/admin/medya', '◫'); ?>

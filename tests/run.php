@@ -754,6 +754,40 @@ $ctToken = csrf_token($body);
 [$status, $body] = http_request('GET', $base . '/admin/icerik-turleri', null, $sessionCookie);
 check($status === 200 && !str_contains($body, '/tur/kitap'), 'Boşalan özel içerik türü silinir');
 
+// ---- Paket 7: Yayın akışı (yazar > editör onayı, not, takvim, düzenleme uyarısı) ----
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $authorCookie);
+$flowToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts', http_build_query(['_token' => $flowToken, 'title' => 'Akış Test Yazısı', 'slug' => 'akis-test-yazisi', 'content' => '<p>Akış içeriği</p>', 'status' => 'published']), $authorCookie);
+$flowProbe = new PDO('sqlite:' . $dbPath);
+$flowPost = $flowProbe->query("SELECT * FROM posts WHERE slug = 'akis-test-yazisi'")->fetch(PDO::FETCH_ASSOC);
+$flowProbe = null;
+check($status === 302 && is_array($flowPost) && $flowPost['status'] === 'pending' && empty($flowPost['published_at']), 'Yazarın yayınlama isteği editör onayına düşer');
+$flowId = (int) ($flowPost['id'] ?? 0);
+[$status, $body] = http_request('GET', $base . '/admin/posts/' . $flowId . '/edit', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Onayla ve yayınla') && str_contains($body, 'name="editor_note"'), 'Editör onay düğmesini ve not alanını görür');
+$flowToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts/' . $flowId . '/onayla', http_build_query(['_token' => $flowToken]), $sessionCookie);
+$flowProbe = new PDO('sqlite:' . $dbPath);
+$flowStatus = (string) $flowProbe->query('SELECT status FROM posts WHERE id = ' . $flowId)->fetchColumn();
+$flowProbe = null;
+check($status === 302 && $flowStatus === 'published', 'Editör yazıyı onaylayıp yayınlar');
+[$status, $body] = http_request('GET', $base . '/admin/posts/' . $flowId . '/edit', null, $sessionCookie);
+$flowToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts/' . $flowId, http_build_query(['_token' => $flowToken, 'title' => 'Akış Test Yazısı', 'slug' => 'akis-test-yazisi', 'content' => '<p>Akış içeriği</p>', 'status' => 'published', 'editor_note' => 'Başlığı kısaltın.']), $sessionCookie);
+check($status === 302, 'Editör notu kaydedilir');
+http_request('GET', $base . '/admin/posts/' . $flowId . '/edit', null, $sessionCookie);
+[$status, $body] = http_request('GET', $base . '/admin/posts/' . $flowId . '/edit', null, $authorCookie);
+check($status === 200 && str_contains($body, 'Editör notu') && str_contains($body, 'Başlığı kısaltın.'), 'Yazar editör notunu görür');
+check(str_contains($body, 'düzenliyor') && str_contains($body, 'admin'), 'İki kişi aynı yazıyı açınca düzenleme uyarısı gösterilir');
+[$status, $body] = http_request('GET', $base . '/admin/posts/new', null, $sessionCookie);
+$flowToken = csrf_token($body);
+[$status, $body] = http_request('POST', $base . '/admin/posts', http_build_query(['_token' => $flowToken, 'title' => 'Takvim Test Yazısı', 'slug' => 'takvim-test-yazisi', 'content' => '<p>Planlı içerik</p>', 'status' => 'published', 'published_at' => date('Y-m-d\TH:i', time() + 86400)]), $sessionCookie);
+check($status === 302, 'Zamanlanmış yazı oluşturulur');
+[$status, $body] = http_request('GET', $base . '/admin/posts/takvim', null, $sessionCookie);
+check($status === 200 && str_contains($body, 'Yayın takvimi') && str_contains($body, 'Takvim Test Yazısı'), 'Yayın takvimi zamanlanmış yazıyı gösterir');
+[$status, $body] = http_request('GET', $base . '/admin/posts/takvim', null, $authorCookie);
+check($status === 403, 'Yazar yayın takvimine erişemez (403)');
+
 // ---- Yönlendirme ve güvenlik regresyonları ----
 [$status, $body] = http_request('GET', $base . '/admin/kategoriler', null, $sessionCookie);
 $catToken = csrf_token($body);

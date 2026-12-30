@@ -39,6 +39,7 @@ Content is managed through a web admin panel. The site runs on PHP with SQLite b
 - WordPress WXR importer with preview, chunked processing, resume/cancel, duplicate skip on re-import, comment and author mapping, media import via HttpClient safety checks, 301 redirects for old paths, and DOCTYPE/ENTITY rejection.
 - Sortable sidebar and footer widgets (latest/popular posts, categories, text, social links, ad) managed from the admin panel; the existing default markup is kept until custom widgets are saved.
 - Custom content types with admin-defined fields (text, number, date, image, url, select), entry CRUD, archive/detail pages under `/tur/<type>` and entry slug, search, sitemap, authenticated API, and JSON export with field values.
+- Publishing workflow: author submissions go to editor approval, editor approval action and editor note, scheduled publishing calendar, and a concurrent-editing warning when two users open the same post.
 - Browser-based installer wizard (requirements check, install key, strong admin password, theme and optional demo content) plus shared CLI installer; settings stored in `storage/config.php`.
 - No heavy framework; PDO with prepared statements.
 

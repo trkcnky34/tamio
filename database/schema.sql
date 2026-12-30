@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS posts (
     source_url TEXT NOT NULL DEFAULT '',
     deleted_at TEXT,
     author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    published_notified_at TEXT
+    published_notified_at TEXT,
+    editor_note TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_posts_type_status ON posts (type, status, published_at);
@@ -216,6 +217,14 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     token_hash TEXT NOT NULL,
     last_used_at TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS post_locks (
+    post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    username TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (post_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS post_fields (

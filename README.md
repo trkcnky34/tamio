@@ -41,6 +41,7 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Eklenti altyapısı: head, içerik öncesi/sonrası, içerik filtresi, yazı kaydetme/yayınlama, yorum, panel menüsü, ayar sayfası ve zamanlanmış görev kancaları; hatalı eklenti otomatik devre dışı kalır ve panelde uyarı verir (bkz. `EKLENTI.md`)
 - Bileşenler: kenar çubuğu ve alt alan için panelden eklenip sıralanabilen son/popüler yazılar, kategoriler, metin, sosyal bağlantılar ve reklam bileşenleri; özel bileşen yoksa mevcut görünüm korunur
 - Özel içerik: panelden içerik türü ve alan (metin, sayı, tarih, görsel, bağlantı, seçim) tanımlama; `/tur/<tür>` liste sayfası, detay sayfası, arama, site haritası, API ve dışa aktarma desteği
+- Yayın akışı: yazarın yayınlama isteği editör onayına düşer, editör onayı ve editör notu, yayın takvimi (`/admin/posts/takvim`), aynı yazıyı açan ikinci kişi için düzenleme uyarısı
 - Hesabım: şifre değiştirme, 2FA yönetimi
 - Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
 - Kenar çubuğu: grup başlıklarını aç/kapat ve simge moduna daraltma (tercih tarayıcıda saklanır)
