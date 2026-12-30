@@ -98,7 +98,11 @@ final class Auth
         if (empty($_SESSION['user_id'])) {
             return null;
         }
-        return User::find((int) $_SESSION['user_id']);
+        $user = User::find((int) $_SESSION['user_id']);
+        if ($user === null || User::isSuspended($user)) {
+            return null;
+        }
+        return $user;
     }
 
     public static function logout(): void

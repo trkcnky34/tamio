@@ -35,8 +35,8 @@ final class UserAdminController extends AdminController
         if (!in_array($role, ['author', 'editor', 'admin'], true)) {
             $role = 'author';
         }
-        if ($username === '' || $email === '' || strlen($password) < 8) {
-            flash('error', 'Kullanıcı adı, e-posta ve en az 8 karakterlik şifre zorunludur.');
+        if ($username === '' || $email === '' || strlen($password) < 8 || mb_strlen($username, 'UTF-8') > 60 || strlen($email) > 190) {
+            flash('error', 'Kullanıcı adı (en fazla 60), e-posta (en fazla 190) ve en az 8 karakterlik şifre zorunludur.');
             redirect('/admin/kullanicilar');
         }
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -45,6 +45,10 @@ final class UserAdminController extends AdminController
         }
         if (User::findByUsername($username) !== null) {
             flash('error', 'Bu kullanıcı adı zaten kullanılıyor.');
+            redirect('/admin/kullanicilar');
+        }
+        if (User::findByEmail($email) !== null) {
+            flash('error', 'Bu e-posta adresi zaten kullanılıyor.');
             redirect('/admin/kullanicilar');
         }
         $id = User::create($username, $email, $password, $role);
@@ -140,8 +144,8 @@ final class UserAdminController extends AdminController
             redirect('/admin/kullanicilar');
         }
         $target = $transferToId > 0 && $transferToId !== $id ? User::find($transferToId) : null;
-        if ($target === null) {
-            flash('error', 'Silmeden önce yazıların devredileceği başka bir kullanıcı seçin.');
+        if ($target === null || User::isSuspended($target)) {
+            flash('error', 'Silmeden önce yazıların devredileceği başka ve askıda olmayan bir kullanıcı seçin.');
             redirect('/admin/kullanicilar');
         }
         $postCount = 0;

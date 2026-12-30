@@ -82,7 +82,8 @@ final class AccountAdminController extends AdminController
         }
         $avatar = trim((string) ($_POST['avatar'] ?? ''));
         if ($avatar !== '' && strlen($avatar) <= 500) {
-            $isLocal = str_starts_with($avatar, '/uploads/') && !str_contains($avatar, '..') && !str_contains($avatar, '\\') && !str_starts_with($avatar, '//');
+            $decodedAvatar = rawurldecode($avatar);
+            $isLocal = str_starts_with($avatar, '/uploads/') && !str_starts_with($avatar, '//') && !str_contains($decodedAvatar, '..') && !str_contains($decodedAvatar, '\\') && !str_contains($decodedAvatar, "\0");
             if (!$isLocal && !Security::isSafeUrl($avatar, ['http', 'https'])) {
                 flash('error', 'Fotoğraf adresi geçersiz. /uploads/... veya https:// adresi kullanın.');
                 redirect('/admin/hesap');

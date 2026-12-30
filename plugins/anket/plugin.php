@@ -53,7 +53,7 @@ if (!function_exists('tamio_anket_db')) {
     function tamio_anket_safe_return(string $path): string
     {
         $path = trim($path);
-        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//') || str_contains($path, '\\') || str_contains($path, "\n") || str_contains($path, "\r")) {
+        if ($path === '' || $path[0] !== '/' || str_starts_with($path, '//') || str_contains($path, '\\') || preg_match('/[\x00-\x1F\x7F]/', $path) === 1) {
             return '/';
         }
         return $path;

@@ -1,6 +1,55 @@
 # Gece çalışması günlüğü
 
+## Gece 2 — Sabah özeti
+
+### Tamamlanan
+- Paket 0–7 sırayla uygulandı ve ayrı commit'lerle `feature/gece-2` dalına yazıldı (Paket 7 bu commit). Push yapılmadı; `main` değişmedi.
+- Paket 4: kullanıcı askıya alma, silme + içerik devri, şifre sıfırlama bağlantısı, tüm oturumları kapatma, son yönetici koruması, profiller ve herkese açık yazar sayfası.
+- Paket 5: bülten (KVKK onaylı kayıt, e-posta ile çift onay, tek tıkla ayrılma, parça parça gönderim, hata kaydı, CSV dışa aktarma, “Bülten kaydı” bileşeni, `/admin/bulten`).
+- Paket 6: `plugins/anket` ve `plugins/test` eklentileri; tekrar oy sınırı, puanlama ve sonuç grafikleri; çekirdek kancaları (`routes`, `plugin_activated`, `plugin_deactivated`, `page_cache`) ve güncel `EKLENTI.md`.
+- Paket 7: güvenlik incelemesi ve testli düzeltmeler; zip'ten yeni kullanıcı denemesi (görsel editörde HTML yazmadan görselli yazı yayınlama, menü ekleme, tema etkinleştirme + ek CSS); 1.1.0'dan 1.2.0'a panelden zip güncelleme denemesi; `VERSION` 1.2.0, güncel README/KURULUM, yeni `dist/tamio-1.2.0.zip` (eski 1.1.0 zip kaldırıldı).
+- Tüm testler geçti: `php -l`, `tests/run.php` (358 PASS), `tests/bot.php`, `tests/installer.php`, `node tests/overflow.mjs` (79 PASS); Paket 7 yeni kullanıcı + 1.1.0 güncelleme denemesi 28 PASS.
+
+### Yarım kalan
+- Yok. Paket 0–7 kapsamı tamamlandı.
+
+### Bilinen sorunlar / sınırlamalar
+- Anket ve testlerde tekrar sınırı IP + tarayıcı bilgisi hash'ine dayanır; aynı IP'yi paylaşan farklı ziyaretçiler aynı sayılır.
+- Bülten onay ve ayrılma bağlantıları e-postadan tek tıkla açılan GET adresleridir; bağlantı ön taraması yapan e-posta güvenlik ürünleri aboneliği onaylayabilir/bitirebilir.
+- `tests/run.php` içindeki bilinen tek PHP 8.5 `Deprecated: imagedestroy()` uyarısı önceden vardı ve testi düşürmüyor.
+
+### Beklenen kararlar
+- 1.2.0 sürümünün yayınlanıp yayınlanmayacağı ve `feature/gece-2` dalının `main`e birleştirilip push edilmesi (yapılmadı, kullanıcı kararı bekliyor).
+- Anket/test eklentilerinin varsayılan olarak etkin mi pasif mi gelmesi gerektiği (şu an pasif; panelden etkinleştiriliyor).
+
+### Elle bakılacak en fazla 10 şey
+1. 1.2.0 paketini gerçek sunucuda kurup `storage` ve `public/uploads` izinlerini doğrulayın.
+2. Panelden bülten kampanyası gönderip gerçek e-posta teslimini (SMTP) kontrol edin.
+3. Anket ve test sayfalarının 390/1280 px görünümüne ve sonuç grafiklerine tarayıcıda gözle bakın.
+4. Bülten kayıt sayfası ve “Bülten kaydı” bileşeninin ön yüz görünümüne gözle bakın.
+5. Kullanıcılar sayfası, profil formu ve `/yazar/<kullanici>` sayfasını tarayıcıda gözle kontrol edin.
+6. 1.1.0'dan güncelleme sonrası kendi temanızın/eklentinizin korunduğunu doğrulayın (otomatik testte korundu).
+7. `KURULUM.md` ve `README.md` 1.2.0 metinlerini son bir kez gözden geçirin.
+8. Yayın öncesi `dist/tamio-1.2.0.zip` içinde yalnızca temiz dosyaların olduğunu (test/veritabanı/günlük yok) doğrulayın.
+9. Gerçek e-posta ile şifre sıfırlama bağlantısını uçtan uca deneyin.
+10. Yayınlanacaksa sürüm etiketi/Releases ve push adımlarını kullanıcı onayıyla yapın.
+
 ## Gece 2
+
+### Paket 7 — Son kontrol, güvenlik ve 1.2.0 paketi
+
+- **Durum:** Tamamlandı; bu kayıtla aynı commit'te.
+- **Test:** `php -l` tüm PHP dosyaları, `tests/run.php` (358 PASS), `tests/bot.php`, `tests/installer.php`, `node tests/overflow.mjs` geçti. Ayrıca paket 7 uçtan uca denemesi (28 PASS): `dist/tamio-1.2.0.zip` boş klasöre çıkarılıp sihirbazla kuruldu; yönetici girişi, medyaya PNG yükleme, Brave headless tarayıcıda görsel editörde HTML yazmadan iki paragraf yazıp öne çıkan görseli seçerek yayınlama ve ön yüzde başlık/metin/görsel kontrolü, menüye öğe ekleme, `minimal` temasını etkinleştirme ve ek CSS kaydetme. `dist/tamio-1.1.0.zip` ayrı klasöre kurulup yazı ve görsel eklendi, panelden 1.2.0 zip'i yüklendi; sürüm 1.1.0 → 1.2.0 oldu, eski yazı/görsel/veri korundu, bülten, kullanıcı yönetimi, anket/test eklentileri ve yeni profil kaydı çalıştı.
+- **Kararlar:**
+  - Güvenlik incelemesi sonuçları ve düzeltmeler (her biri testle doğrulandı):
+    - Bülten CSV dışa aktarımında `=`, `+`, `-`, `@` ile başlayan hücrelerde tablo formülü enjeksiyonu engellendi (denetim günlüğü dışa aktarımındaki desen uygulandı); testte `=SUM(A1)` içeren abone eklendi.
+    - Profil fotoğrafı adresinde yüzde kodlu dizin kaçışı (`/uploads/%2e%2e/...`) reddedildi; kontrol `rawurldecode` sonrası `..`, ters bölü ve boş karakteri de kapsar. Kaydetme ve yazar sayfası görünümü aynı kuralı kullanır; testle doğrulandı.
+    - Kullanıcı oluşturmada aynı e-posta ile ikinci hesap engellendi (önce veritabanı hatası oluşuyordu) ve kullanıcı adı/e-posta uzunluk sınırı eklendi; testle doğrulandı. Silme devir alıcısının askıda olmaması zorunlu kılındı.
+    - `Auth::user()` askıdaki kullanıcı için `null` döner (askıdaki oturum çereziyle ön yüzde oturum açık sayılmaz); `Auth::check()` zaten oturumu kapatıyordu.
+    - Anket ve test eklentilerinin `return` dönüş adresi doğrulamasına denetim karakterleri (`0x00–0x1F`, `0x7F`) eklendi; testte anket dönüşü `\x01` içeren adresle denendi ve güvenli köke yönlendi.
+    - Yetki: yeni yönetim denetleyicileri yönetici rolü istiyor; eklenti yönetim işleyicileri `Auth::requireRole('admin')` + `verify_csrf()`; ön yüz formları CSRF korumalı. Yeni kodda sunucu tarafında kullanıcı kontrollü dış adres isteği (SSRF) eklenmedi; profil fotoğrafı/sosyal bağlantılar yalnızca http/https ve tarayıcıda yüklenir. Yeni dosya yükleme uç noktası eklenmedi (avatar adresle çalışır); mevcut medya yükleme kuralları değişmedi. Yeni şablonlarda çıktılar `e()` ile kaçırılıyor, eklenti grafik stilleri sayısal değerlerden üretiliyor.
+  - Belge ve paket: `VERSION` 1.2.0 yapıldı; `README.md` sürüm ve özellik listesi (kullanıcı yönetimi, profiller/yazar sayfası, bülten, anket/test eklentileri ve kancalar) güncellendi; `KURULUM.md` 1.2.0 yenilikleri ve güncelleme notlarıyla güncellendi. `php bin/build-release.php` ile `dist/tamio-1.2.0.zip` üretildi (290 dosya, ~646 KB); eski `dist/tamio-1.1.0.zip` kaldırıldı. Güncelleme denemesi için 1.1.0 zip'i geçici olarak `/tmp` altından kullanıldı.
+- **Denenmeyenler:** Yeni özelliklerin görsel görünümü 390/1280 px ekran görüntüleriyle incelenmedi (panel sayfaları taşma testinden geçti); bülten e-postasının gerçek SMTP teslimi ve 1.1.0'dan güncellemede farklı veritabanı içeriğiyle kapsamlı veri göçü denenmedi (mevcut yazı, görsel, kullanıcı ve ayarlar korundu).
 
 ### Paket 6 — Anket ve Test eklentileri
 

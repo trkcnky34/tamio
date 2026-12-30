@@ -2,7 +2,7 @@
 
 WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve sayfalar) sade bir PHP kod tabanıyla sunan hafif bir CMS. AdSense uyumlu reklam alanları, teknik SEO ve LLM (yapay zekâ) aramaları için hazır yapı içerir.
 
-Çerçeve ve harici bağımlılık yoktur. PHP 8.1+ ve SQLite (PDO) yeterlidir. Güncel sürüm: **1.1.0** (`VERSION`).
+Çerçeve ve harici bağımlılık yoktur. PHP 8.1+ ve SQLite (PDO) yeterlidir. Güncel sürüm: **1.2.0** (`VERSION`).
 
 ## Özellikler
 
@@ -44,7 +44,10 @@ WordPress’in temel özelliklerini (yönetici paneli, veritabanı, ana sayfa ve
 - Yayın akışı: yazarın yayınlama isteği editör onayına düşer, editör onayı ve editör notu, yayın takvimi (`/admin/posts/takvim`), aynı yazıyı açan ikinci kişi için düzenleme uyarısı
 - Editör blokları: araç çubuğundan galeri, düğme, bilgi kutusu ve iki sütunlu düzen ekleme; bloklar güvenli sınıf listesiyle temizlenir, eski yazıların içeriği değişmez
 - Hesabım: şifre değiştirme, 2FA yönetimi
-- Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme
+- Kullanıcı yönetimi: kullanıcı oluşturma ve rol değiştirme, askıya alma (giriş ve yazar sayfası kapalı, oturumlar kapanır), silme ve içerikleri seçilen kullanıcıya devretme, e-posta ile şifre sıfırlama bağlantısı, tüm oturumları kapatma, son yönetici koruması
+- Profiller: görünen ad, fotoğraf (adres), kısa bilgi ve sosyal bağlantılar; her kullanıcı için herkese açık yazar sayfası (`/yazar/<kullanici>`) ve yazılarda yazar bağlantısı
+- Bülten: `/bulten` kayıt formu ve panelden eklenebilen “Bülten kaydı” bileşeni; zorunlu KVKK onayı ve kayıt zamanı, e-posta ile çift onay, tek tıkla ayrılma, parça parça kampanya gönderimi ve hata kaydı, abone listesi ve CSV dışa aktarma (`/admin/bulten`)
+- Eklentiler: `anket` (anket kısa kodu `[anket=ID]`, IP+tarayıcı başına tek oy, yatay çubuk sonuç grafiği, `/admin/anket`) ve `test` (`[test=ID]`, puanlama, soru bazlı sonuç grafiği, tek çözüm sınırı, `/admin/test`); kancalar: `routes`, `plugin_activated`, `plugin_deactivated`, `page_cache`
 - Kenar çubuğu: grup başlıklarını aç/kapat ve simge moduna daraltma (tercih tarayıcıda saklanır)
 
 **Reklam alanları (AdSense uyumlu)**

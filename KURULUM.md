@@ -132,7 +132,7 @@ Bu adresi kimseyle paylaşmayın. Adresi bilen biri zamanlanmış görevi elle �
 
 ## 7. Mevcut Tamio sitesini güncelleme
 
-**Sürüm 1.1.0 yenilikleri:** Panelden yönetilen bileşenler (kenar çubuğu ve alt alan), özel içerik türleri ve alanları, WordPress içe aktarma (WXR), yayın akışı (yazar > editör onayı, editör notu, yayın takvimi, eşzamanlı düzenleme uyarısı) ve editör blokları (galeri, düğme, bilgi kutusu, sütun). Mevcut yazılarınız ve ayarlarınız güncellemede korunur; yeni veritabanı sütunları ve tablolar ilk açılışta otomatik eklenir. Güncellemeden önce yedek almanız önerilir.
+**Sürüm 1.2.0 yenilikleri:** Kullanıcı yönetimi (askıya alma, silme + içerik devri, şifre sıfırlama bağlantısı, tüm oturumları kapatma, son yönetici koruması), profiller ve herkese açık yazar sayfaları, bülten (KVKK onaylı kayıt, e-posta ile çift onay, tek tıkla ayrılma, parça parça gönderim, CSV dışa aktarma, “Bülten kaydı” bileşeni), anket ve test eklentileri (tekrar oy sınırı ve sonuç grafiği) ile eklenti kancaları (`routes`, `plugin_activated`, `plugin_deactivated`, `page_cache`). Mevcut yazılarınız ve ayarlarınız güncellemede korunur; yeni veritabanı sütunları ve tablolar ilk açılışta otomatik eklenir. Güncellemeden önce yedek almanız önerilir.
 
 Daha önce kurulmuş bir siteyi yeni sürümle güncellerken:
 
@@ -143,7 +143,7 @@ Daha önce kurulmuş bir siteyi yeni sürümle güncellerken:
    - `public/uploads` klasörü
 3. Yeni sürümdeki dosyaları sitenize yükleyin. Yeni pakette veritabanı ve yüklenen görseller olmadığı için mevcut verileriniz korunur.
 4. Eski veritabanınızı `storage/database.sqlite` olarak yerine koyun. Görselleri `public/uploads` klasörüne geri kopyalayın.
-5. Siteyi açın. Veritabanında kullanıcı varsa Tamio siteyi kurulu sayar, sihirbaza yönlendirmez ve verilerinizi korur. Veritabanı şeması gerekiyorsa otomatik güncellenir. Sürüm 1.1.0'a geçerken `storage/database.sqlite` yedeğini alın; mevcut yazılar, kategoriler, kullanıcılar ve ayarlar aynen kalır.
+5. Siteyi açın. Veritabanında kullanıcı varsa Tamio siteyi kurulu sayar, sihirbaza yönlendirmez ve verilerinizi korur. Veritabanı şeması gerekiyorsa otomatik güncellenir. Sürüm 1.2.0'a geçerken `storage/database.sqlite` yedeğini alın; mevcut yazılar, kategoriler, kullanıcılar ve ayarlar aynen kalır. Panelden zip ile güncelleme de kullanılabilir; `storage`, `public/uploads` ve özel temalar korunur.
 
 `storage/config.php` yoksa eski ortam değişkenleriniz (örn. `APP_URL`) çalışmaya devam eder. İsterseniz yönetim panelinden ayarlarınızı kontrol edin.
 

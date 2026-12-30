@@ -14,8 +14,9 @@ $displayName = trim((string) ($author['display_name'] ?? ''));
 $name = $displayName !== '' ? $displayName : (string) $author['username'];
 $bio = trim((string) ($author['bio'] ?? ''));
 $avatar = trim((string) ($author['avatar'] ?? ''));
+$decodedAvatar = rawurldecode($avatar);
 $avatarSafe = $avatar !== '' && (
-    (str_starts_with($avatar, '/uploads/') && !str_contains($avatar, '..') && !str_contains($avatar, '//'))
+    (str_starts_with($avatar, '/uploads/') && !str_contains($decodedAvatar, '..') && !str_contains($decodedAvatar, '\\') && !str_contains($decodedAvatar, "\0"))
     || Security::isSafeUrl($avatar, ['http', 'https'])
 );
 $socialLinks = App\Models\User::socialLinks($author);

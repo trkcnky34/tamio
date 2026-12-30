@@ -1503,6 +1503,18 @@ $p4Probe = null;
 $p4Id = (int) ($p4User['id'] ?? 0);
 $p4AdminId = (int) ($p4Admin['id'] ?? 0);
 check($p4Id > 0 && $p4User['suspended_at'] === null, 'Paket 4 test kullanıcısı oluşturulur');
+http_request('POST', $base . '/admin/kullanicilar', http_build_query([
+    'username' => $p4Name . 'kopya',
+    'email' => $p4Name . '@example.com',
+    'password' => 'password123',
+    'role' => 'author',
+    '_token' => $p4Token,
+]), $sessionCookie);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4DupEmail = (int) $p4Probe->query("SELECT COUNT(*) FROM users WHERE LOWER(email) = '" . strtolower($p4Name) . "@example.com'")->fetchColumn();
+$p4DupUser = (int) $p4Probe->query("SELECT COUNT(*) FROM users WHERE username = '" . $p4Name . "kopya'")->fetchColumn();
+$p4Probe = null;
+check($p4DupEmail === 1 && $p4DupUser === 0, 'Aynı e-posta ile ikinci kullanıcı oluşturulmaz');
 
 // Giriş ve profil güncelleme.
 [$status, $body, $p4LoginCookie] = http_request('GET', $base . '/admin/login');
@@ -1543,6 +1555,19 @@ $p4Probe = new PDO('sqlite:' . $dbPath);
 $p4AfterGood = $p4Probe->query('SELECT display_name, bio, avatar, social_links FROM users WHERE id = ' . $p4Id)->fetch(PDO::FETCH_ASSOC);
 $p4Probe = null;
 check($status === 302 && ($p4AfterGood['display_name'] ?? '') === 'Deneme Yazar' && ($p4AfterGood['bio'] ?? '') === 'Kısa bilgi satırı' && ($p4AfterGood['avatar'] ?? '') === '/uploads/foto.png' && str_contains((string) ($p4AfterGood['social_links'] ?? ''), 'github.com/ornek'), 'Profil alanları temizlenerek kaydedilir');
+[$status, $body] = http_request('GET', $base . '/admin/hesap', null, $p4UserSession);
+http_request('POST', $base . '/admin/hesap/profil', http_build_query([
+    '_token' => csrf_token($body),
+    'display_name' => 'Deneme Yazar',
+    'bio' => 'Kısa bilgi satırı',
+    'avatar' => '/uploads/%2e%2e/config.php',
+    'social_website' => '',
+    'social_github' => '',
+]), $p4UserSession);
+$p4Probe = new PDO('sqlite:' . $dbPath);
+$p4AvatarAfter = (string) $p4Probe->query('SELECT avatar FROM users WHERE id = ' . $p4Id)->fetchColumn();
+$p4Probe = null;
+check($p4AvatarAfter === '/uploads/foto.png', 'Kodlanmış dizin kaçışı içeren fotoğraf adresi reddedilir');
 [$status, $authorBody] = http_request('GET', $base . '/yazar/' . $p4Name);
 check($status === 200 && str_contains($authorBody, 'Deneme Yazar') && str_contains($authorBody, 'Kısa bilgi satırı') && str_contains($authorBody, 'https://github.com/ornek') && !str_contains($authorBody, '<b>Yazar</b>') && !str_contains($authorBody, 'javascript:'), 'Ön yüz yazar sayfası profili güvenli biçimde gösterir');
 [$status] = http_request('GET', $base . '/yazar/olmayan-yazar-' . $p4Suffix);
@@ -1743,8 +1768,17 @@ $p5Failed = (int) ($p5C2['failed_count'] ?? 0);
 $p5ErrContent = is_file($tmp . '/newsletter-error.log') ? (string) file_get_contents($tmp . '/newsletter-error.log') : '';
 check($p5Failed === 0 || (str_contains($p5ErrContent, 'campaign=' . $p5CampaignId) && str_contains($p5ErrContent, 'to=')), 'Başarısız bülten gönderimleri hata günlüğüne yazılır');
 
+$p5Probe = new PDO('sqlite:' . $dbPath);
+$p5CsvInsert = $p5Probe->prepare("INSERT INTO newsletter_subscribers (email, status, token, consent_text, ip, created_at, confirmed_at) VALUES (:email, 'confirmed', :token, '=SUM(A1)', '127.0.0.1', :now, :now)");
+$p5CsvInsert->execute([
+    ':email' => 'p5csv-' . $p5Suffix . '@example.com',
+    ':token' => bin2hex(random_bytes(32)),
+    ':now' => date('Y-m-d H:i:s'),
+]);
+$p5Probe = null;
 [$status, $csvBody] = http_request('GET', $base . '/admin/bulten/disa-aktar', null, $sessionCookie);
 check($status === 200 && str_contains($csvBody, 'eposta,durum,onay_metni') && str_contains($csvBody, $p5Email1) && str_contains($csvBody, 'bülten gönderimleri'), 'Aboneler CSV olarak dışa aktarılır');
+check(str_contains($csvBody, "'=SUM(A1)"), 'Bülten CSV dışa aktarımı tablo formüllerini nötrleştirir');
 $p5Probe = new PDO('sqlite:' . $dbPath);
 $p5DelId = (int) $p5Probe->query("SELECT id FROM newsletter_subscribers WHERE email = '" . $p5Email2 . "'")->fetchColumn();
 $p5Probe = null;
@@ -1841,6 +1875,12 @@ $p6Probe = null;
 check($status === 302 && $p6VoteCount === 1 && $p6VoteOption === 0, 'Aynı ziyaretçi ikinci kez oy veremez (tekrar oy sınırı)');
 [$status, $body] = http_request('GET', $base . '/admin/anket', null, $sessionCookie);
 check($status === 200 && str_contains($body, 'anket-admin-chart') && str_contains($body, 'Toplam 1 oy') && str_contains($body, '[anket=' . $p6PollId . ']'), 'Panel anket sonuç grafiğini ve kısa kodu gösterir');
+[$status, $body, $p6EvilCookie] = http_request('GET', $base . '/' . $p6PollSlug, null, '', "User-Agent: TamioReturnTest\r\n");
+$p6EvilToken = csrf_token($body);
+[$status, $body, , $p6EvilLoc] = http_request('POST', $base . '/anket/oy', http_build_query([
+    '_token' => $p6EvilToken, 'poll_id' => $p6PollId, 'option' => '2', 'return' => "/kotu\x01yol",
+]), 'tamio_session=' . $p6EvilCookie, "User-Agent: TamioReturnTest\r\n");
+check($status === 302 && !str_contains((string) $p6EvilLoc, 'kotu'), 'Anket dönüş adresindeki denetim karakteri engellenir');
 
 // Test eklentisi.
 [$status, $body] = http_request('GET', $base . '/admin/test', null, $sessionCookie);

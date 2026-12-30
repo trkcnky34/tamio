@@ -123,17 +123,22 @@ final class NewsletterAdminController extends AdminController
         if ($out === false) {
             return;
         }
+        $safeText = static function (mixed $value): string {
+            $value = (string) ($value ?? '');
+            $first = ltrim($value, " \t\r\n");
+            return preg_match('/^[=+\-@]/', $first) === 1 ? "'" . $value : $value;
+        };
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['eposta', 'durum', 'onay_metni', 'kayit_zamani', 'onay_zamani', 'ayrilma_zamani', 'ip'], ',', '"', '');
         foreach ($rows as $row) {
             fputcsv($out, [
-                (string) $row['email'],
-                (string) $row['status'],
-                (string) $row['consent_text'],
-                (string) $row['created_at'],
-                (string) ($row['confirmed_at'] ?? ''),
-                (string) ($row['unsubscribed_at'] ?? ''),
-                (string) $row['ip'],
+                $safeText($row['email']),
+                $safeText($row['status']),
+                $safeText($row['consent_text']),
+                $safeText($row['created_at']),
+                $safeText($row['confirmed_at'] ?? ''),
+                $safeText($row['unsubscribed_at'] ?? ''),
+                $safeText($row['ip']),
             ], ',', '"', '');
         }
         fclose($out);
